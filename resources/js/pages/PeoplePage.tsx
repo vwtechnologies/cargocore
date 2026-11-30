@@ -156,6 +156,7 @@ export function PeoplePage() {
     return (
         <div className="people-workspace" ref={root}>
             <MasterDetailShell
+                exportEntity="people"
                 title="Person Information"
                 icon={<User size={22} />}
                 isEditing={editing}

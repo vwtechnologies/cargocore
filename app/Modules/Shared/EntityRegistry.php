@@ -111,14 +111,16 @@ class EntityRegistry
 
     public static function modules(): array
     {
-        return array_unique([...array_column(self::all(), 'module'), 'employee-details', 'documents', 'users', 'roles', 'audit']);
+        return array_unique([...array_column(self::all(), 'module'), 'employee-details', 'documents', 'users', 'roles', 'audit', 'appearance', 'bank-statements']);
     }
 
     public static function permissions(): array
     {
         $result = [];
         foreach (self::modules() as $module) {
-            foreach ($module === 'audit' ? ['view'] : ['view', 'create', 'update', 'delete'] as $action) {
+            foreach (match ($module) {
+                'audit' => ['view'], 'appearance' => ['view', 'update'], 'bank-statements' => ['view', 'create', 'delete'], default => ['view', 'create', 'update', 'delete']
+            } as $action) {
                 $result[] = "$module.$action";
             }
         }

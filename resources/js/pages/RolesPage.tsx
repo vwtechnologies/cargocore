@@ -32,6 +32,7 @@ const groups = [
             ],
             ["employee-details", "Person Employee Details"],
             ["person-accounts", "Person Bank Accounts"],
+            ["bank-statements", "Bank Statements"],
             ["documents", "Person Documents, Pictures & Signatures"],
             ["business-types", "Business Roles"],
         ],
@@ -42,6 +43,7 @@ const groups = [
             ["users", "User Management"],
             ["roles", "System Roles & Permissions"],
             ["audit", "Audit History"],
+            ["appearance", "Appearance Settings"],
         ],
     },
 ];

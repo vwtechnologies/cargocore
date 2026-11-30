@@ -19,12 +19,14 @@ import { CompaniesPage } from "./pages/CompaniesPage";
 import { CountriesPage } from "./pages/CountriesPage";
 import { BanksPage } from "./pages/BanksPage";
 import { BankAccountsPage } from "./pages/BankAccountsPage";
+import { BankStatementsPage } from "./pages/BankStatementsPage";
 import { EmployeeTypesPage } from "./pages/EmployeeTypesPage";
 import { BusinessTypesPage } from "./pages/BusinessTypesPage";
 import { MarkasPage } from "./pages/MarkasPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ModulePage } from "./pages/Modules";
 import { UsersPage, RolesPage, AuditPage } from "./pages/Administration";
+import { AppearancePage } from "./pages/AppearancePage";
 function BusinessRoleRedirect() {
     const { id } = useParams();
     return <Navigate replace to={`/business-types${id ? `/${id}` : ""}`} />;
@@ -118,6 +120,14 @@ const router = createBrowserRouter([
                 ),
             },
             {
+                path: "appearance",
+                element: (
+                    <PermissionPage permission="appearance.view">
+                        <AppearancePage />
+                    </PermissionPage>
+                ),
+            },
+            {
                 path: "companies/:id?",
                 element: (
                     <PermissionPage permission="companies.view">
@@ -146,6 +156,14 @@ const router = createBrowserRouter([
                 element: (
                     <PermissionPage permission="person-accounts.view">
                         <BankAccountsPage />
+                    </PermissionPage>
+                ),
+            },
+            {
+                path: "bank-statements/:accountId?",
+                element: (
+                    <PermissionPage permission="bank-statements.view">
+                        <BankStatementsPage />
                     </PermissionPage>
                 ),
             },

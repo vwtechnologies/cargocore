@@ -1,13 +1,17 @@
 <?php
 
 use App\Http\Controllers\Api\AccessController;
+use App\Http\Controllers\Api\AppearanceController;
+use App\Http\Controllers\Api\BankStatementController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\EmployeeController;
+use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\PersonCompanyRoleController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\SessionController;
 use App\Http\Middleware\EnsureAccountReady;
+use App\Modules\Appearance\Appearance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +27,15 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class])->prefix('api/v1')
     Route::get('people/{person}/user-account', [AccessController::class, 'personUser'])->whereNumber('person');
     Route::get('dashboard', [DashboardController::class, 'show']);
     Route::get('audit', [DashboardController::class, 'audit']);
+    Route::get('appearance', [AppearanceController::class, 'show']);
+    Route::put('appearance', [AppearanceController::class, 'update']);
+    Route::get('bank-statements/accounts', [BankStatementController::class, 'accounts']);
+    Route::get('bank-accounts/{account}/statements', [BankStatementController::class, 'index'])->whereNumber('account');
+    Route::post('bank-accounts/{account}/statements', [BankStatementController::class, 'store'])->whereNumber('account');
+    Route::get('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'show'])->whereNumber(['account', 'statement']);
+    Route::get('bank-accounts/{account}/statements/{statement}/download', [BankStatementController::class, 'download'])->whereNumber(['account', 'statement']);
+    Route::delete('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'destroy'])->whereNumber(['account', 'statement']);
+    Route::get('exports/{entity}', [ExportController::class, 'download']);
     Route::match(['get', 'post'], 'users', [AccessController::class, 'users']);
     Route::get('users/linkable-people', [AccessController::class, 'linkablePeople']);
     Route::put('users/{id}', [AccessController::class, 'users'])->whereNumber('id');
@@ -37,4 +50,4 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class])->prefix('api/v1')
     })->whereNumber(['parentId', 'id']);
     Route::match(['get', 'post', 'put', 'patch', 'delete'], '{entity}/{id?}', [RecordController::class, 'handle'])->whereNumber('id');
 });
-Route::get('/{path?}', fn () => view('app'))->where('path', '^(?!api/|sanctum/|user/).*')->name('app');
+Route::get('/{path?}', fn () => view('app', ['appearance' => Appearance::document()]))->where('path', '^(?!api/|sanctum/|user/).*')->name('app');

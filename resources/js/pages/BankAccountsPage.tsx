@@ -9,9 +9,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import {
+    accountCategoryKeys,
     BankAccountSummary,
-    bankAccountCategories,
+    CategoryBadges,
 } from "../components/BankAccountSummary";
+import { BankStatementsSection } from "../components/BankStatements";
 import { RecordForm } from "../components/RecordForm";
 import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
 import { Check, CreditCard, Pencil, Trash2 } from "../components/icons";
@@ -54,11 +56,9 @@ const directoryColumns = [
     {
         key: "categories",
         label: "Categories",
-        render: (item: RecordData) =>
-            bankAccountCategories
-                .filter(([key]) => item[key])
-                .map(([, label]) => label)
-                .join(", ") || "—",
+        render: (item: RecordData) => (
+            <CategoryBadges keys={accountCategoryKeys(item)} />
+        ),
     },
 ];
 
@@ -214,6 +214,7 @@ export function BankAccountsPage() {
     const editing = mode !== "view";
     return (
         <MasterDetailShell
+            exportEntity="bank-accounts"
             title="Bank Accounts"
             icon={<CreditCard size={22} />}
             isCreating={mode === "create"}
@@ -360,6 +361,15 @@ export function BankAccountsPage() {
                     </div>
                 </section>
             )}
+            {mode === "view" &&
+                snapshot &&
+                String(snapshot.id) === id &&
+                session.permissions.includes("bank-statements.view") && (
+                    <BankStatementsSection
+                        key={String(snapshot.id)}
+                        account={snapshot}
+                    />
+                )}
             <Modal
                 open={!!pendingAction}
                 onClose={() => setPendingAction(null)}

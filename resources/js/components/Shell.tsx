@@ -11,7 +11,6 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Box,
-    ArrowLeft,
     Home,
     Database,
     SlidersHorizontal,
@@ -33,6 +32,8 @@ import {
     X,
     Search,
     Check,
+    Palette,
+    FileText,
 } from "./icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -64,6 +65,12 @@ const navigationGroups = [
                 path: "/bank-accounts",
                 icon: CreditCard,
                 module: "person-accounts",
+            },
+            {
+                label: "Bank Statements",
+                path: "/bank-statements",
+                icon: FileText,
+                module: "bank-statements",
             },
             {
                 label: "Employee Types",
@@ -103,6 +110,12 @@ const navigationGroups = [
                 path: "/audit",
                 icon: History,
                 module: "audit",
+            },
+            {
+                label: "Appearance",
+                path: "/appearance",
+                icon: Palette,
+                module: "appearance",
             },
         ],
     },
@@ -489,9 +502,53 @@ export function Shell() {
                                         aria-label="Close navigation"
                                         title="Close Navigation"
                                     >
-                                        <ArrowLeft size={18} />
+                                        <X size={18} />
                                     </button>
                                 </Dialog.Close>
+                            </div>
+                            <div className="sidebar-tools">
+                                <button
+                                    type="button"
+                                    className="sidebar-search"
+                                    onClick={() => {
+                                        setMobile(false);
+                                        setSearch(true);
+                                    }}
+                                >
+                                    <Search size={16} aria-hidden="true" />
+                                    <span>Search records…</span>
+                                </button>
+                                <label className="sidebar-company">
+                                    <span className="sidebar-company-label">
+                                        <Building2
+                                            size={13}
+                                            aria-hidden="true"
+                                        />
+                                        Working in
+                                    </span>
+                                    {session.portal_companies.length > 1 ? (
+                                        <select
+                                            value={String(company)}
+                                            onChange={(event) =>
+                                                setCompany(event.target.value)
+                                            }
+                                            aria-label="Working company"
+                                        >
+                                            {session.portal_companies.map(
+                                                (c) => (
+                                                    <option
+                                                        key={c.id}
+                                                        value={String(c.id)}
+                                                    >
+                                                        {c.name}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                    ) : (
+                                        <strong>{companyDisplayName}</strong>
+                                    )}
+                                </label>
                             </div>
                             <nav
                                 className="sidebar-navigation"
@@ -544,6 +601,15 @@ export function Shell() {
                                         {userRole}
                                     </span>
                                 </div>
+                                <button
+                                    type="button"
+                                    className="sidebar-signout"
+                                    onClick={logout}
+                                    aria-label="Sign out"
+                                    title="Sign out"
+                                >
+                                    <LogOut size={17} />
+                                </button>
                             </div>
                         </aside>
                     </Dialog.Content>
@@ -556,13 +622,22 @@ export function Shell() {
                     <Outlet />
                 </main>
                 <footer className="app-footer">
-                    <span>
-                        CargoCore ERP <span className="footer-dot">·</span>{" "}
-                        Connected business management
+                    <span className="footer-brand">
+                        <strong>CargoCore ERP</strong>
+                        <span className="footer-dot" aria-hidden="true">
+                            ·
+                        </span>
+                        © {new Date().getFullYear()}
                     </span>
-                    <span>
-                        <span className="live-dot" /> Your data stays on your
-                        server
+                    <span className="footer-context">
+                        <span>
+                            <Building2 size={12} aria-hidden="true" /> Working
+                            in <strong>{companyDisplayName}</strong>
+                        </span>
+                        <span>
+                            <User size={12} aria-hidden="true" /> Signed in as{" "}
+                            <strong>{userName}</strong> ({userRole})
+                        </span>
                     </span>
                 </footer>
             </div>

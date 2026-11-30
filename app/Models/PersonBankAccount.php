@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PersonBankAccount extends Record
 {
@@ -32,5 +33,10 @@ class PersonBankAccount extends Record
     public function branch(): BelongsTo
     {
         return $this->belongsTo(BankBranch::class, 'bank_branch_id');
+    }
+
+    public function statements(): HasMany
+    {
+        return $this->hasMany(BankStatement::class);
     }
 }

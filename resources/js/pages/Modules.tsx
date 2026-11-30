@@ -18,6 +18,7 @@ import {
     Landmark,
     Globe2,
     FolderKanban,
+    Layers3,
 } from "../components/icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -37,15 +38,6 @@ import {
     Associations,
     UserAccess,
 } from "./PersonSections";
-const descriptions: Record<string, string> = {
-    companies: "Manage your companies and the businesses beneath them.",
-    countries: "Keep countries and cities connected across your workspace.",
-    banks: "Your banks, branches, and the people behind them.",
-    people: "One person. Every business relationship, in one place.",
-    markas: "A central register for your MARKA codes and descriptions.",
-    "employee-types": "Organize the roles and designations of your team.",
-    "business-types": "Define how people participate in your business.",
-};
 export function ModulePage() {
     const guard = useDirty();
     const { entity = "companies", id } = useParams();
@@ -121,26 +113,9 @@ export function ModulePage() {
     return (
         <>
             <SectionHeader
-                eyebrow={
-                    entity === "people"
-                        ? "PEOPLE & RELATIONSHIPS"
-                        : [
-                                "markas",
-                                "countries",
-                                "employee-types",
-                                "business-types",
-                            ].includes(entity)
-                          ? "MASTER DATA"
-                          : "ORGANIZATION"
-                }
                 title={id && record ? recordLabel(record) : definition.label}
-                description={
-                    id
-                        ? entity !== "employee-types" && record?.code
-                            ? `${record.code} · ${definition.label === "People" ? "Person profile" : "Master record"}`
-                            : "Connected record details"
-                        : descriptions[entity]
-                }
+                icon={<Layers3 size={22} />}
+                backTo={id ? `/${entity}` : "/"}
             />
             {!id ? (
                 <>

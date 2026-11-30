@@ -1,0 +1,427 @@
+import { useMemo, useState } from "react";
+import {
+    Link,
+    useNavigate,
+    useParams,
+    useSearchParams,
+} from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api, dateTime, display } from "../lib/api";
+import type { RecordData } from "../lib/types";
+import {
+    accountCategoryKeys,
+    bankAccountCategories,
+    CategoryBadges,
+} from "../components/BankAccountSummary";
+import { BankStatementsSection, shortDate } from "../components/BankStatements";
+import {
+    Empty,
+    ErrorState,
+    Loading,
+    Pagination,
+    SectionHeader,
+} from "../components/ui";
+import {
+    ChevronRight,
+    CreditCard,
+    ExternalLink,
+    FileText,
+    Search,
+} from "../components/icons";
+
+/** One bank account as listed by the statements overview, with its statement counts. */
+export type StatementAccount = RecordData & {
+    id: number;
+    account_title: string | null;
+    short_title: string | null;
+    account_number: string | null;
+    iban: string | null;
+    bank_name: string | null;
+    branch_name: string | null;
+    statements_count: number;
+    statements_max_period_to: string | null;
+    statements_max_created_at: string | null;
+};
+
+export type StatementCategory =
+    "all" | (typeof bankAccountCategories)[number][0] | "none";
+
+/** Category filters above the table: every category, then accounts without one. */
+export const statementCategories: [StatementCategory, string][] = [
+    ["all", "All Accounts"],
+    ["is_our_account", "Our Accounts"],
+    ["is_cheque", "Cheque"],
+    ["is_beneficiary", "Beneficiary"],
+    ["is_employee", "Employee"],
+    ["is_company", "Company"],
+    ["is_other", "Other"],
+    ["none", "No Category"],
+];
+
+const pageSize = 25;
+
+function inCategory(account: StatementAccount, category: StatementCategory) {
+    if (category === "all") {
+        return true;
+    }
+    if (category === "none") {
+        return !bankAccountCategories.some(([flag]) => account[flag] === true);
+    }
+    return account[category] === true;
+}
+
+/** Accounts matching the search text (title, number, IBAN, bank or branch) and the chosen category. */
+export function filterStatementAccounts(
+    accounts: StatementAccount[],
+    search: string,
+    category: StatementCategory,
+): StatementAccount[] {
+    const term = search.trim().toLowerCase();
+    return accounts.filter(
+        (account) =>
+            inCategory(account, category) &&
+            (!term ||
+                [
+                    account.account_title,
+                    account.short_title,
+                    account.account_number,
+                    account.iban,
+                    account.bank_name,
+                    account.branch_name,
+                ].some((value) => value?.toLowerCase().includes(term))),
+    );
+}
+
+/** How many of the searched accounts fall in each category, for the filter buttons. */
+export function countStatementCategories(
+    accounts: StatementAccount[],
+    search: string,
+): Record<StatementCategory, number> {
+    return Object.fromEntries(
+        statementCategories.map(([key]) => [
+            key,
+            filterStatementAccounts(accounts, search, key).length,
+        ]),
+    ) as Record<StatementCategory, number>;
+}
+
+function useStatementAccounts() {
+    return useQuery({
+        queryKey: ["bank-statements-accounts"],
+        queryFn: () =>
+            api<{ data: StatementAccount[] }>(
+                "/api/v1/bank-statements/accounts",
+            ),
+    });
+}
+
+/** Bank statements by account: the account register, or one account's statements. */
+export function BankStatementsPage() {
+    const { accountId } = useParams();
+    return accountId ? (
+        <AccountStatements accountId={Number(accountId)} />
+    ) : (
+        <StatementAccountsOverview />
+    );
+}
+
+function StatementAccountsOverview() {
+    const navigate = useNavigate();
+    const accounts = useStatementAccounts();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const category = (statementCategories.find(
+        ([key]) => key === searchParams.get("category"),
+    )?.[0] ?? "all") as StatementCategory;
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const all = useMemo(() => accounts.data?.data ?? [], [accounts.data]);
+    const counts = useMemo(
+        () => countStatementCategories(all, search),
+        [all, search],
+    );
+    const filtered = useMemo(
+        () => filterStatementAccounts(all, search, category),
+        [all, search, category],
+    );
+    const last = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const current = Math.min(page, last);
+    const rows = filtered.slice((current - 1) * pageSize, current * pageSize);
+    const open = (account: StatementAccount) =>
+        navigate(`/bank-statements/${account.id}`);
+
+    function chooseCategory(next: StatementCategory) {
+        setPage(1);
+        setSearchParams(next === "all" ? {} : { category: next }, {
+            replace: true,
+        });
+    }
+
+    return (
+        <>
+            <SectionHeader
+                title="Bank Statements"
+                icon={<FileText size={22} />}
+            />
+            <section className="panel statement-register">
+                <div className="table-toolbar statement-register-toolbar">
+                    <div className="search-input">
+                        <Search size={16} />
+                        <input
+                            value={search}
+                            onChange={(event) => {
+                                setSearch(event.target.value);
+                                setPage(1);
+                            }}
+                            placeholder="Search title, account number, IBAN or bank…"
+                            aria-label="Search bank accounts"
+                        />
+                    </div>
+                    <div
+                        className="statement-category-tabs"
+                        role="group"
+                        aria-label="Account category"
+                    >
+                        {statementCategories.map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                aria-pressed={category === key}
+                                onClick={() => chooseCategory(key)}
+                            >
+                                {label}
+                                <span>{counts[key]}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                {accounts.error ? (
+                    <ErrorState
+                        error={accounts.error}
+                        retry={() => void accounts.refetch()}
+                    />
+                ) : accounts.isPending ? (
+                    <Loading />
+                ) : !filtered.length ? (
+                    <Empty
+                        title={
+                            all.length
+                                ? "No matching accounts"
+                                : "No bank accounts yet"
+                        }
+                        description={
+                            all.length
+                                ? "Try another search or category."
+                                : "Add a bank account first, then import its statements here."
+                        }
+                    />
+                ) : (
+                    <>
+                        <div className="table-scroll statement-register-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Account Title</th>
+                                        <th>Account Number</th>
+                                        <th>IBAN</th>
+                                        <th>Bank / Branch</th>
+                                        <th>Categories</th>
+                                        <th className="numeric">Statements</th>
+                                        <th>Latest Period End</th>
+                                        <th>Last Import</th>
+                                        <th aria-label="Open" />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.map((account) => (
+                                        <tr
+                                            key={account.id}
+                                            tabIndex={0}
+                                            aria-label={`Open statements for ${display(account.account_title)}`}
+                                            onClick={() => open(account)}
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") {
+                                                    open(account);
+                                                }
+                                            }}
+                                        >
+                                            <td>
+                                                <strong>
+                                                    {display(
+                                                        account.account_title,
+                                                    )}
+                                                </strong>
+                                            </td>
+                                            <td className="code-value nowrap">
+                                                {display(
+                                                    account.account_number,
+                                                )}
+                                            </td>
+                                            <td className="code-value nowrap">
+                                                {display(account.iban)}
+                                            </td>
+                                            <td>
+                                                {display(account.bank_name)}
+                                                {account.branch_name && (
+                                                    <small className="muted block">
+                                                        {account.branch_name}
+                                                    </small>
+                                                )}
+                                            </td>
+                                            <td>
+                                                <CategoryBadges
+                                                    keys={accountCategoryKeys(
+                                                        account,
+                                                    )}
+                                                />
+                                            </td>
+                                            <td className="numeric">
+                                                <span
+                                                    className={
+                                                        account.statements_count
+                                                            ? "statement-count"
+                                                            : "statement-count none"
+                                                    }
+                                                >
+                                                    {account.statements_count}
+                                                </span>
+                                            </td>
+                                            <td className="nowrap">
+                                                {shortDate(
+                                                    account.statements_max_period_to,
+                                                )}
+                                            </td>
+                                            <td className="nowrap">
+                                                {account.statements_max_created_at
+                                                    ? dateTime(
+                                                          account.statements_max_created_at,
+                                                      )
+                                                    : "—"}
+                                            </td>
+                                            <td className="statement-open">
+                                                <ChevronRight
+                                                    size={15}
+                                                    aria-hidden="true"
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="statement-register-foot">
+                            <span className="muted">
+                                Showing {(current - 1) * pageSize + 1}–
+                                {(current - 1) * pageSize + rows.length} of{" "}
+                                {filtered.length} account
+                                {filtered.length === 1 ? "" : "s"}
+                            </span>
+                            {last > 1 && (
+                                <Pagination
+                                    page={current}
+                                    last={last}
+                                    total={filtered.length}
+                                    onChange={setPage}
+                                />
+                            )}
+                        </div>
+                    </>
+                )}
+            </section>
+        </>
+    );
+}
+
+function AccountStatements({ accountId }: { accountId: number }) {
+    const accounts = useStatementAccounts();
+    const account = accounts.data?.data.find((item) => item.id === accountId);
+
+    return (
+        <>
+            <SectionHeader
+                title={
+                    account ? display(account.account_title) : "Bank Statements"
+                }
+                icon={<CreditCard size={22} />}
+                backTo="/bank-statements"
+                actions={
+                    account && (
+                        <Link
+                            className="btn secondary"
+                            to={`/bank-accounts/${account.id}`}
+                        >
+                            <ExternalLink size={14} aria-hidden="true" /> Open
+                            Bank Account
+                        </Link>
+                    )
+                }
+            />
+            {accounts.error ? (
+                <ErrorState
+                    error={accounts.error}
+                    retry={() => void accounts.refetch()}
+                />
+            ) : accounts.isPending ? (
+                <Loading />
+            ) : !account ? (
+                <Empty
+                    title="Bank account not found"
+                    description="It may have been removed, or you do not have access to it."
+                />
+            ) : (
+                <>
+                    <div className="statement-account-categories">
+                        <span>Categories</span>
+                        <CategoryBadges
+                            keys={accountCategoryKeys(account)}
+                            empty="No category selected"
+                        />
+                    </div>
+                    <dl className="statement-account-strip">
+                        <div>
+                            <dt>Account Number</dt>
+                            <dd className="code-value">
+                                {display(account.account_number)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>IBAN</dt>
+                            <dd className="code-value">
+                                {display(account.iban)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Bank / Branch</dt>
+                            <dd>
+                                {display(account.bank_name)}
+                                {account.branch_name
+                                    ? ` · ${account.branch_name}`
+                                    : ""}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Latest Period End</dt>
+                            <dd>
+                                {shortDate(account.statements_max_period_to)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Last Import</dt>
+                            <dd>
+                                {account.statements_max_created_at
+                                    ? dateTime(
+                                          account.statements_max_created_at,
+                                      )
+                                    : "—"}
+                            </dd>
+                        </div>
+                    </dl>
+                    <BankStatementsSection
+                        key={account.id}
+                        account={account}
+                        downloadOnRowClick
+                    />
+                </>
+            )}
+        </>
+    );
+}

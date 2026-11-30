@@ -3,7 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ReferenceSelect } from "../components/ReferenceSelect";
 import { RelatedDetailTable } from "../components/RelatedDetailTable";
-import { bankAccountCategories } from "../components/BankAccountSummary";
+import {
+    accountCategoryKeys,
+    CategoryBadges,
+} from "../components/BankAccountSummary";
 import { display, managementApi, params } from "../lib/api";
 import { useSession } from "../lib/session";
 import type { PageResult, RecordData } from "../lib/types";
@@ -127,23 +130,9 @@ function CompanyBankAccounts({ company }: { company: number }) {
                                         )}
                                     </td>
                                     <td>
-                                        <div className="bank-account-categories">
-                                            {bankAccountCategories
-                                                .filter(([key]) => account[key])
-                                                .map(([key, label]) => (
-                                                    <span
-                                                        key={key}
-                                                        className={
-                                                            key ===
-                                                            "is_our_account"
-                                                                ? "our-account-badge"
-                                                                : "value-chip"
-                                                        }
-                                                    >
-                                                        {label}
-                                                    </span>
-                                                ))}
-                                        </div>
+                                        <CategoryBadges
+                                            keys={accountCategoryKeys(account)}
+                                        />
                                     </td>
                                 </tr>
                             ))}

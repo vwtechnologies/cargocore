@@ -11,6 +11,39 @@ export const bankAccountCategories = [
     ["is_other", "Other"],
 ] as const;
 
+/** The category flags set on a bank account, in the standard order. */
+export function accountCategoryKeys(record: RecordData): string[] {
+    return bankAccountCategories
+        .filter(([key]) => record[key] === true)
+        .map(([key]) => key);
+}
+
+/** Coloured badges for bank account categories, one colour per category so they stand out in lists. */
+export function CategoryBadges({
+    keys,
+    empty = "—",
+}: {
+    keys: string[];
+    empty?: string;
+}) {
+    const chosen = bankAccountCategories.filter(([key]) => keys.includes(key));
+    if (!chosen.length) {
+        return <span className="muted">{empty}</span>;
+    }
+    return (
+        <span className="category-badges">
+            {chosen.map(([key, label]) => (
+                <span
+                    key={key}
+                    className={`category-badge ${key.replace("is_", "")}`}
+                >
+                    {label}
+                </span>
+            ))}
+        </span>
+    );
+}
+
 function withCode(name: unknown, code: unknown): string {
     const label = display(name);
     return code ? `${label} (${String(code)})` : label;
@@ -18,7 +51,6 @@ function withCode(name: unknown, code: unknown): string {
 
 /** Read-only view of one record from the unified bank account register. */
 export function BankAccountSummary({ record }: { record: RecordData }) {
-    const categories = bankAccountCategories.filter(([key]) => record[key]);
     const rows: [string, ReactNode, string?][] = [
         ["Bank", withCode(record.bank_name, record.bank_code)],
         ["Branch", withCode(record.branch_name, record.branch_code)],
@@ -33,7 +65,11 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
         ["Account Type", display(record.account_type)],
         ["Status", record.status === false ? "Inactive" : "Active"],
         ["Account Holder", display(record.account_holder_name)],
-        ["Holder CNIC / NIC", display(record.account_holder_cnic), "code-value"],
+        [
+            "Holder CNIC / NIC",
+            display(record.account_holder_cnic),
+            "code-value",
+        ],
         ["Authorized Signatory", display(record.authorized_signatory_name)],
         [
             "Signatory CNIC",
@@ -47,19 +83,10 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
     return (
         <div className="bank-account-summary">
             <div className="bank-account-categories">
-                {record.is_our_account === true && (
-                    <span className="our-account-badge">
-                        Our Company Account
-                    </span>
-                )}
-                {categories.map(([key, label]) => (
-                    <span key={key} className="value-chip">
-                        {label}
-                    </span>
-                ))}
-                {!categories.length && (
-                    <span className="muted">No category selected</span>
-                )}
+                <CategoryBadges
+                    keys={accountCategoryKeys(record)}
+                    empty="No category selected"
+                />
             </div>
             {!!record.company_id && (
                 <section

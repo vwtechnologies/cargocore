@@ -200,6 +200,7 @@ export function BusinessTypesPage() {
             : mode === "edit" && capabilities.update) && !busy;
     return (
         <MasterDetailShell
+            exportEntity="business-types"
             title={title}
             icon={<Tag size={22} />}
             isCreating={mode === "create"}

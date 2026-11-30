@@ -13,6 +13,8 @@ import {
     Users,
     KeyRound,
     Database,
+    Palette,
+    FileText,
 } from "../components/icons";
 import { useSession } from "../lib/session";
 
@@ -54,6 +56,12 @@ const dashboardGroups = [
                 module: "person-accounts",
             },
             {
+                label: "Bank Statements",
+                path: "/bank-statements",
+                icon: FileText,
+                module: "bank-statements",
+            },
+            {
                 label: "Employee Types",
                 path: "/employee-types",
                 icon: Contact,
@@ -91,6 +99,12 @@ const dashboardGroups = [
                 icon: KeyRound,
                 module: "roles",
                 superAdminOnly: true,
+            },
+            {
+                label: "Appearance",
+                path: "/appearance",
+                icon: Palette,
+                module: "appearance",
             },
         ] satisfies DashboardCardDefinition[],
     },

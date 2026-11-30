@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
         $super = Role::firstOrCreate(['name' => 'Super Admin'], ['is_system' => true]);
         $admin = Role::firstOrCreate(['name' => 'Admin'], ['is_system' => true]);
         if ($admin->wasRecentlyCreated) {
-            $admin->permissions()->sync(Permission::where('name', 'not like', 'roles.%')->where('name', 'not like', 'audit.%')->pluck('id'));
+            $admin->permissions()->sync(Permission::where('name', 'not like', 'roles.%')->where('name', 'not like', 'audit.%')->where('name', 'not like', 'appearance.%')->pluck('id'));
         }
         if (! Role::where('name', 'USER')->exists()) {
             $this->callWith(UserRoleSeeder::class, ['audit' => false]);

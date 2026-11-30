@@ -66,12 +66,12 @@ class ClientDemoSeeder extends Seeder
                 $role = Role::updateOrCreate(['name' => $profile['name']], ['status' => $profile['status'], 'is_system' => $profile['is_system']]);
                 $permissions = $profile['name'] === 'Super Admin' ? EntityRegistry::permissions() : $profile['permissions'];
                 if ($profile['name'] === 'Admin') {
-                    $permissions = array_values(array_filter($permissions, fn (string $permission): bool => ! str_starts_with($permission, 'audit.') && ! str_starts_with($permission, 'roles.')));
+                    $permissions = array_values(array_filter($permissions, fn (string $permission): bool => ! str_starts_with($permission, 'audit.') && ! str_starts_with($permission, 'roles.') && ! str_starts_with($permission, 'appearance.')));
                 }
                 $role->permissions()->sync(Permission::whereIn('name', $permissions)->pluck('id'));
             }
             Role::where('name', 'Super Admin')->firstOrFail()->permissions()->sync(Permission::pluck('id'));
-            Role::where('name', 'Admin')->firstOrFail()->permissions()->detach(Permission::where(fn (Builder $query): Builder => $query->where('name', 'like', 'audit.%')->orWhere('name', 'like', 'roles.%'))->pluck('id'));
+            Role::where('name', 'Admin')->firstOrFail()->permissions()->detach(Permission::where(fn (Builder $query): Builder => $query->where('name', 'like', 'audit.%')->orWhere('name', 'like', 'roles.%')->orWhere('name', 'like', 'appearance.%'))->pluck('id'));
 
             $pakistan = Country::create(['code' => 'CTY-DEMO-PK', 'name' => 'PAKISTAN', 'short_name' => 'PK', 'currency' => 'PKR', 'dial_code' => '+92', 'display_sequence' => 1]);
             $emirates = Country::create(['code' => 'CTY-DEMO-AE', 'name' => 'UNITED ARAB EMIRATES', 'short_name' => 'AE', 'currency' => 'AED', 'dial_code' => '+971', 'display_sequence' => 2]);

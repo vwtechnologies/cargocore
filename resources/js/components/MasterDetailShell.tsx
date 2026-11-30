@@ -21,6 +21,7 @@ import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { PageActions } from "./PageActions";
 import { MobileRecordBrowser } from "./MobileRecordBrowser";
 import { useDirectoryDialog } from "../lib/use-directory-dialog";
+import { ExportCsvButton, type ExportEntity } from "./ExportCsvButton";
 
 export interface MasterColumn<T = RecordData> {
     key: string;
@@ -86,6 +87,9 @@ export interface MasterDetailShellProps<T extends RecordData = RecordData> {
     viewAllColumns?: ViewAllColumn<T>[];
     onSelectFromViewAll?: (item: T) => void;
 
+    /** When set, the list header offers the whole list as a CSV download. */
+    exportEntity?: ExportEntity;
+
     // Delete Modal
     isDeleting?: boolean;
     onCloseDelete?: () => void;
@@ -139,6 +143,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
     viewAllItems,
     viewAllColumns,
     onSelectFromViewAll,
+    exportEntity,
 
     isDeleting = false,
     onCloseDelete,
@@ -501,20 +506,28 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                         <span className="company-list-heading">
                             {titleCaseLabel(listHeading || title)}
                         </span>
-                        <button
-                            type="button"
-                            className="company-view-all-btn"
-                            onClick={() => {
-                                setViewAllOpen(true);
-                                setViewAllSearch("");
-                                setHighlightedIndex(0);
-                            }}
-                            title={`View all ${title.toLowerCase()} in full table popup`}
-                            aria-label={`View all ${title.toLowerCase()}`}
-                        >
-                            <Maximize2 size={13} />
-                            <span>View All</span>
-                        </button>
+                        <span className="company-list-actions">
+                            {exportEntity && (
+                                <ExportCsvButton
+                                    entity={exportEntity}
+                                    label={title.toLowerCase()}
+                                />
+                            )}
+                            <button
+                                type="button"
+                                className="company-view-all-btn"
+                                onClick={() => {
+                                    setViewAllOpen(true);
+                                    setViewAllSearch("");
+                                    setHighlightedIndex(0);
+                                }}
+                                title={`View all ${title.toLowerCase()} in full table popup`}
+                                aria-label={`View all ${title.toLowerCase()}`}
+                            >
+                                <Maximize2 size={13} />
+                                <span>View All</span>
+                            </button>
+                        </span>
                     </div>
 
                     <div className="company-search-box">

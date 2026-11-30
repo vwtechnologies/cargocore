@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import { ExportCsvButton } from "../components/ExportCsvButton";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     ArrowLeft,
@@ -1103,20 +1104,26 @@ export function CompaniesPage() {
                 <aside className="company-list-panel" ref={listPanelRef}>
                     <div className="company-list-topbar">
                         <span className="company-list-heading">Companies</span>
-                        <button
-                            type="button"
-                            className="company-view-all-btn"
-                            onClick={() => {
-                                setViewAllOpen(true);
-                                setViewAllSearch("");
-                                setHighlightedIndex(0);
-                            }}
-                            title="View All Companies In Full Table Popup"
-                            aria-label="View all companies"
-                        >
-                            <Maximize2 size={13} />
-                            <span>View All</span>
-                        </button>
+                        <span className="company-list-actions">
+                            <ExportCsvButton
+                                entity="companies"
+                                label="companies"
+                            />
+                            <button
+                                type="button"
+                                className="company-view-all-btn"
+                                onClick={() => {
+                                    setViewAllOpen(true);
+                                    setViewAllSearch("");
+                                    setHighlightedIndex(0);
+                                }}
+                                title="View All Companies In Full Table Popup"
+                                aria-label="View all companies"
+                            >
+                                <Maximize2 size={13} />
+                                <span>View All</span>
+                            </button>
+                        </span>
                     </div>
 
                     <div className="company-search-box">
@@ -2388,7 +2395,8 @@ export function CompaniesPage() {
                                                     textAlign: "center",
                                                     padding: "40px",
                                                     color: "var(--text-muted)",
-                                                    fontSize: "var(--text-base)",
+                                                    fontSize:
+                                                        "var(--text-base)",
                                                 }}
                                             >
                                                 No companies found matching

@@ -190,6 +190,7 @@ export function MarkasPage() {
             : mode === "edit" && capabilities.update) && !busy;
     return (
         <MasterDetailShell
+            exportEntity="markas"
             title="Marka"
             icon={<Tag size={22} />}
             isCreating={mode === "create"}

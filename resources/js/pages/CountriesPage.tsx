@@ -475,6 +475,7 @@ export function CountriesPage() {
 
     return (
         <MasterDetailShell
+            exportEntity="countries"
             title="Countries"
             icon={<Globe size={22} />}
             backTo="/"

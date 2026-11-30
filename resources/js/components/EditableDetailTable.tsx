@@ -263,20 +263,14 @@ export function EditableDetailTable<T extends object>({
             const scroller = tableRef.current.parentElement;
             const bounds = cell.getBoundingClientRect();
             const viewport = scroller.getBoundingClientRect();
-            if (keyboardNavigation.current) {
-                const headerBottom =
-                    document.querySelector(".topbar")?.getBoundingClientRect()
-                        .bottom ?? 64;
-                if (bounds.top < headerBottom + 8)
-                    window.scrollBy(0, bounds.top - headerBottom - 8);
-                else if (bounds.bottom > window.innerHeight - 12)
-                    window.scrollBy(0, bounds.bottom - window.innerHeight + 12);
-            }
-            keyboardNavigation.current = false;
             if (bounds.left < viewport.left)
                 scroller.scrollLeft += bounds.left - viewport.left;
             else if (bounds.right > viewport.right)
                 scroller.scrollLeft += bounds.right - viewport.right;
+            if (keyboardNavigation.current) {
+                cell.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+            }
+            keyboardNavigation.current = false;
         }
         suppressFocus.current = true;
         input?.focus({ preventScroll: true });

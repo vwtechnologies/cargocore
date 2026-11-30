@@ -355,6 +355,7 @@ export function EmployeeTypesPage() {
     return (
         <div className="employee-types-workspace">
             <MasterDetailShell
+                exportEntity="employee-types"
                 title="Employee Types"
                 icon={<Contact size={22} />}
                 backTo="/"

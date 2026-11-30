@@ -6,6 +6,8 @@ import { config, type IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
 import {
     faAddressCard,
+    faPalette,
+    faRotateLeft,
     faAnglesLeft,
     faAnglesRight,
     faArrowLeft,
@@ -132,6 +134,8 @@ export const LogOut = makeIcon(faRightFromBracket);
 export const Maximize2 = makeIcon(faExpand);
 export const Menu = makeIcon(faBars);
 export const Network = makeIcon(faDiagramProject);
+export const Palette = makeIcon(faPalette);
+export const RotateLeft = makeIcon(faRotateLeft);
 export const Pencil = makeIcon(faPenToSquare);
 export const Phone = makeIcon(faPhone);
 export const Plus = makeIcon(faPlus);

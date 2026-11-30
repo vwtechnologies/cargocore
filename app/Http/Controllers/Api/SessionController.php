@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Modules\Appearance\Appearance;
 use App\Modules\Shared\EntityRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class SessionController extends Controller
 
         return response()->json(['user' => ['id' => $user->id, 'name' => $user->name, 'username' => $user->username, 'role' => $user->role->name],
             'permissions' => array_values(array_filter(EntityRegistry::permissions(), fn ($p) => $user->permits($p) && (! str_starts_with($p, 'roles.') || $user->isSuperAdmin()))),
-            'companies' => $companies->where('companies.status', true)->get(['companies.id', 'companies.name', 'companies.short_name', 'companies.is_default']), 'portal_companies' => $portalCompanies, 'entities' => $definitions]);
+            'companies' => $companies->where('companies.status', true)->get(['companies.id', 'companies.name', 'companies.short_name', 'companies.is_default']), 'portal_companies' => $portalCompanies, 'entities' => $definitions,
+            'appearance' => Appearance::variables(Appearance::current())]);
     }
 }

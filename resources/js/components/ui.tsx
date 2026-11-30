@@ -1,11 +1,13 @@
 import { titleCaseLabel } from "../lib/labels";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { PageActions } from "./PageActions";
 import { useIsSaving } from "../lib/saving";
 import {
     AlertCircle,
+    ArrowLeft,
     ArrowUpRight,
     Check,
     CircleCheck,
@@ -310,26 +312,40 @@ export function useDebounced<T>(value: T, ms = 300) {
     }, [value, ms]);
     return result;
 }
+/** The standard top of every page: Back button, page icon and title, with page actions on the right. */
 export function SectionHeader({
-    eyebrow,
     title,
-    description,
+    icon,
+    backTo = "/",
     actions,
 }: {
-    eyebrow?: string;
     title: string;
-    description?: string;
+    icon: ReactNode;
+    backTo?: string;
     actions?: ReactNode;
 }) {
     return (
-        <div className="page-heading">
-            <div>
-                {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-                <h1>{titleCaseLabel(title)}</h1>
-                {description && <p>{description}</p>}
+        <header className="company-header">
+            <div className="company-header-left">
+                <Link
+                    to={backTo}
+                    className="company-back-btn"
+                    aria-label="Back"
+                >
+                    <ArrowLeft size={16} />
+                    <span>Back</span>
+                </Link>
+                <div className="company-icon-badge">{icon}</div>
+                <div className="company-title-wrap">
+                    <h1 className="company-page-title">{title}</h1>
+                </div>
             </div>
-            {actions && <PageActions>{actions}</PageActions>}
-        </div>
+            {actions && (
+                <PageActions className="company-header-actions">
+                    {actions}
+                </PageActions>
+            )}
+        </header>
     );
 }
 export function PanelTitle({

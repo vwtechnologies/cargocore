@@ -8,6 +8,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { subscribeToRecordChanges } from "./live-data";
+import { applySavedAppearance } from "./appearance";
 import { ApiError, type Session } from "./types";
 const Context = createContext<{
     session: Session;
@@ -78,6 +79,14 @@ export function SessionProvider({
     useEffect(() => {
         if (company !== selectedCompany) setSelectedCompany(company);
     }, [company, selectedCompany]);
+    const appearance = JSON.stringify(query.data?.appearance ?? null);
+    useEffect(() => {
+        const variables = JSON.parse(appearance) as Record<
+            string,
+            string
+        > | null;
+        if (variables) applySavedAppearance(variables);
+    }, [appearance]);
     if (query.isPending) return loading;
     if (!query.data) return login;
     return (

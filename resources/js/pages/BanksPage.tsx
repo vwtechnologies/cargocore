@@ -682,6 +682,7 @@ export function BanksPage() {
     return (
         <div className="bank-workspace">
             <MasterDetailShell
+                exportEntity="banks"
                 title="Banks"
                 icon={<Landmark size={22} />}
                 isEditing={editing}

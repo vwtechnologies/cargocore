@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Clock3, ChevronRight } from "../components/icons";
+import { Search, Clock3, ChevronRight, History } from "../components/icons";
 import { api, dateTime, params, display } from "../lib/api";
 import type { RecordData, PageResult } from "../lib/types";
 import {
@@ -27,11 +27,7 @@ export function AuditPage() {
     });
     return (
         <>
-            <SectionHeader
-                eyebrow="Administration"
-                title="Audit History"
-                description="A traceable history of important changes and security events."
-            />
+            <SectionHeader title="Audit History" icon={<History size={22} />} />
             <section className="panel">
                 <PanelTitle
                     title="Activity Log"

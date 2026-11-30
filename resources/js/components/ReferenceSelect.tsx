@@ -246,17 +246,20 @@ export function ReferenceSelect({
                         aria-label={`Search ${label ?? entity}`}
                     />
                     <div className="reference-options">
-                        <button
-                            type="button"
-                            data-mobile-icon-only
-                            aria-label="Clear selection"
-                            onClick={() => {
-                                onChange(multiple ? [] : null);
-                                setOpen(false);
-                            }}
-                        >
-                            <X className="mobile-action-icon" /> Clear selection
-                        </button>
+                        {multiple && (
+                            <button
+                                type="button"
+                                data-mobile-icon-only
+                                aria-label="Clear selection"
+                                onClick={() => {
+                                    onChange([]);
+                                    setOpen(false);
+                                }}
+                            >
+                                <X className="mobile-action-icon" /> Clear
+                                selection
+                            </button>
+                        )}
                         {query.isPending ? (
                             <Spinner />
                         ) : query.error ? (
@@ -281,7 +284,9 @@ export function ReferenceSelect({
                                                           (v) => v !== r.id,
                                                       )
                                                     : [...vals, r.id]
-                                                : r.id,
+                                                : Number(value) === r.id
+                                                  ? null
+                                                  : r.id,
                                         );
                                         if (!multiple) setOpen(false);
                                     }}
@@ -301,13 +306,15 @@ export function ReferenceSelect({
                             <p>Type to narrow the results.</p>
                         )}
                     </div>
-                    <button
-                        className="reference-done"
-                        type="button"
-                        onClick={() => setOpen(false)}
-                    >
-                        <Check className="mobile-action-icon" /> Done
-                    </button>
+                    {multiple && (
+                        <button
+                            className="reference-done"
+                            type="button"
+                            onClick={() => setOpen(false)}
+                        >
+                            <Check className="mobile-action-icon" /> Done
+                        </button>
+                    )}
                 </SelectPopover>
             )}
         </div>

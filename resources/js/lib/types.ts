@@ -42,6 +42,8 @@ export type Session = {
     companies: SessionCompany[];
     portal_companies: SessionCompany[];
     entities: Record<string, EntityDefinition>;
+    /** Saved appearance settings as CSS custom properties. */
+    appearance?: Record<string, string>;
 };
 export type PageResult<T = RecordData> = {
     data: T[];
