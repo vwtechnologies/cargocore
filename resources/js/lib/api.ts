@@ -126,9 +126,16 @@ export function money(value: unknown): string {
     }).format(BigInt(match[2]));
     return `PKR ${match[1]}${integer}.${(match[3] ?? "").padEnd(2, "0")}`;
 }
+/** A date and time such as "30 Nov 2026, 1:58 PM": 12-hour clock, Pakistan time. */
 export const dateTime = (value: unknown) =>
     new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
         timeZone: "Asia/Karachi",
-    }).format(new Date(String(value)));
+    })
+        .format(value instanceof Date ? value : new Date(String(value)))
+        .replace(/\b(am|pm)\b/i, (meridiem) => meridiem.toUpperCase());

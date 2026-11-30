@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { money } from "../../resources/js/lib/api";
+import { dateTime, money } from "../../resources/js/lib/api";
 describe("PKR presentation", () => {
     it("preserves fixed-precision amounts beyond the JavaScript safe-integer range", () => {
         expect(money("99999999999999999.99")).toBe(
@@ -139,5 +139,15 @@ describe("CSRF session recovery", () => {
             api("/login", { method: "POST", body: "{}" }),
         ).rejects.toMatchObject({ status: 503 });
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("dateTime", () => {
+    it("shows Pakistan time on a 12-hour clock with AM and PM", () => {
+        expect(dateTime("2026-11-30T08:58:00Z")).toBe("30 Nov 2026, 1:58 PM");
+        expect(dateTime("2026-11-29T19:05:00Z")).toBe("30 Nov 2026, 12:05 AM");
+        expect(dateTime(new Date("2026-11-30T06:30:00Z"))).toBe(
+            "30 Nov 2026, 11:30 AM",
+        );
     });
 });
