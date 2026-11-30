@@ -59,3 +59,24 @@ describe("bank statement account register", () => {
         expect(countStatementCategories(accounts, "main").all).toBe(1);
     });
 });
+
+describe("totalBalance", () => {
+    it("adds calculated balances exactly and skips accounts without one", async () => {
+        const { totalBalance } =
+            await import("../../resources/js/pages/BankStatementsPage");
+        const withBalance = (id: number, value: string | null) =>
+            ({
+                ...account(id, `Account ${id}`),
+                balance: { calculated_balance: value },
+            }) as unknown as StatementAccount;
+        expect(
+            totalBalance([
+                withBalance(1, "0.10"),
+                withBalance(2, "0.20"),
+                withBalance(3, "-1000.5"),
+                withBalance(4, null),
+                account(5, "No statements"),
+            ]),
+        ).toEqual({ total: "-1000.20", counted: 3 });
+    });
+});

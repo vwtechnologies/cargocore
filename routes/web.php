@@ -32,6 +32,7 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class])->prefix('api/v1')
     Route::get('bank-statements/accounts', [BankStatementController::class, 'accounts']);
     Route::get('bank-accounts/{account}/statements', [BankStatementController::class, 'index'])->whereNumber('account');
     Route::post('bank-accounts/{account}/statements', [BankStatementController::class, 'store'])->whereNumber('account');
+    Route::get('bank-accounts/{account}/balance', [BankStatementController::class, 'balance'])->whereNumber('account');
     Route::get('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'show'])->whereNumber(['account', 'statement']);
     Route::get('bank-accounts/{account}/statements/{statement}/download', [BankStatementController::class, 'download'])->whereNumber(['account', 'statement']);
     Route::delete('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'destroy'])->whereNumber(['account', 'statement']);

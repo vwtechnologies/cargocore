@@ -26,6 +26,7 @@ import {
     CategoryBadges,
 } from "./BankAccountSummary";
 import { Confirm, ErrorState, Modal, Spinner } from "./ui";
+import { AccountBalancePanel, balanceQueryKey } from "./AccountBalance";
 import {
     AlertCircle,
     ArrowLeft,
@@ -85,6 +86,17 @@ export function shortDate(value: string | null | undefined): string {
     }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
 }
 
+/** "15 days" for a statement period, both ends included. */
+function periodDays(statement: Statement): string {
+    const days =
+        Math.round(
+            (Date.parse(`${statement.period_to.slice(0, 10)}T00:00:00Z`) -
+                Date.parse(`${statement.period_from.slice(0, 10)}T00:00:00Z`)) /
+                86_400_000,
+        ) + 1;
+    return days === 1 ? "1 day" : `${days} days`;
+}
+
 function categoryLabels(keys: string[]): string {
     return (
         bankAccountCategories
@@ -115,13 +127,16 @@ function downloadExample() {
 /**
  * Imported statements for one bank account, with import, view, download and delete.
  * With downloadOnRowClick, clicking anywhere on a statement row downloads its original file.
+ * With showBalance off, the page shows the account's balance itself and this card lists only statements.
  */
 export function BankStatementsSection({
     account,
     downloadOnRowClick = false,
+    showBalance = true,
 }: {
     account: RecordData;
     downloadOnRowClick?: boolean;
+    showBalance?: boolean;
 }) {
     const { session } = useSession();
     const can = (action: string) =>
@@ -136,6 +151,9 @@ export function BankStatementsSection({
         });
         void cache.invalidateQueries({
             queryKey: ["bank-statements-accounts"],
+        });
+        void cache.invalidateQueries({
+            queryKey: balanceQueryKey(account.id),
         });
     };
     const download = useStatementPdf(account);
@@ -190,6 +208,7 @@ export function BankStatementsSection({
                 </div>
             </div>
             <div className="company-card-body">
+                {showBalance && <AccountBalancePanel account={account} />}
                 {statements.error ? (
                     <ErrorState
                         error={statements.error}
@@ -216,6 +235,7 @@ export function BankStatementsSection({
                                     <th className="numeric">Rows</th>
                                     <th className="numeric">Debits</th>
                                     <th className="numeric">Credits</th>
+                                    <th className="numeric">Closing Balance</th>
                                     <th>Imported</th>
                                     <th aria-label="Actions" />
                                 </tr>
@@ -235,16 +255,24 @@ export function BankStatementsSection({
                                                 : undefined
                                         }
                                     >
-                                        <td>
-                                            {shortDate(statement.period_from)} –{" "}
-                                            {shortDate(statement.period_to)}
+                                        <td data-label="Period">
+                                            <span className="statement-period">
+                                                {shortDate(
+                                                    statement.period_from,
+                                                )}{" "}
+                                                –{" "}
+                                                {shortDate(statement.period_to)}
+                                            </span>
+                                            <small className="muted block">
+                                                {periodDays(statement)}
+                                            </small>
                                         </td>
-                                        <td>
+                                        <td data-label="Categories">
                                             <CategoryBadges
                                                 keys={statement.categories}
                                             />
                                         </td>
-                                        <td>
+                                        <td data-label="File">
                                             <span className="statement-file">
                                                 <FileText
                                                     size={14}
@@ -265,16 +293,35 @@ export function BankStatementsSection({
                                                 </span>
                                             </span>
                                         </td>
-                                        <td className="numeric">
+                                        <td
+                                            data-label="Rows"
+                                            className="numeric"
+                                        >
                                             {statement.line_count}
                                         </td>
-                                        <td className="numeric nowrap">
+                                        <td
+                                            data-label="Debits"
+                                            className="numeric nowrap amount-debit"
+                                        >
                                             {money(statement.total_debit)}
                                         </td>
-                                        <td className="numeric nowrap">
+                                        <td
+                                            data-label="Credits"
+                                            className="numeric nowrap amount-credit"
+                                        >
                                             {money(statement.total_credit)}
                                         </td>
-                                        <td>
+                                        <td
+                                            data-label="Closing Balance"
+                                            className="numeric nowrap"
+                                        >
+                                            <strong>
+                                                {money(
+                                                    statement.closing_balance,
+                                                )}
+                                            </strong>
+                                        </td>
+                                        <td data-label="Imported">
                                             {display(
                                                 statement.imported_by_name,
                                             )}
@@ -282,7 +329,7 @@ export function BankStatementsSection({
                                                 {dateTime(statement.created_at)}
                                             </small>
                                         </td>
-                                        <td>
+                                        <td className="statement-actions-cell">
                                             <div
                                                 className="statement-actions"
                                                 onClick={(event) =>
@@ -715,9 +762,11 @@ function ImportStatementModal({
               ? "Enter the statement period."
               : periodTo < periodFrom
                 ? "Period To must be on or after Period From."
-                : accountCategories.length && !categories.length
-                  ? "Select at least one account category."
-                  : "");
+                : overlapping.length
+                  ? "Change the period so it does not overlap a statement already imported."
+                  : accountCategories.length && !categories.length
+                    ? "Select at least one account category."
+                    : "");
     const amountsMapped =
         mapping.debit !== null ||
         mapping.credit !== null ||
@@ -1027,7 +1076,10 @@ function ImportStatementModal({
                                             `${shortDate(statement.period_from)} – ${shortDate(statement.period_to)}`,
                                     )
                                     .join(", ")}{" "}
-                                already imported for this account.
+                                already imported for this account. Its
+                                transactions would be counted twice in the
+                                balance, so delete that statement first or
+                                change the period.
                             </p>
                         )}
                         <fieldset className="field span-two statement-categories">

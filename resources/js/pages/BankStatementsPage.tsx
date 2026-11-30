@@ -6,7 +6,7 @@ import {
     useSearchParams,
 } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, dateTime, display } from "../lib/api";
+import { api, dateTime, display, money } from "../lib/api";
 import type { RecordData } from "../lib/types";
 import {
     accountCategoryKeys,
@@ -14,6 +14,14 @@ import {
     CategoryBadges,
 } from "../components/BankAccountSummary";
 import { BankStatementsSection, shortDate } from "../components/BankStatements";
+import {
+    BalanceBreakdown,
+    BalanceHero,
+    BalanceIssues,
+    BalanceStatusBadge,
+    useAccountBalance,
+    type AccountBalanceSummary,
+} from "../components/AccountBalance";
 import {
     Empty,
     ErrorState,
@@ -41,7 +49,35 @@ export type StatementAccount = RecordData & {
     statements_count: number;
     statements_max_period_to: string | null;
     statements_max_created_at: string | null;
+    balance?: AccountBalanceSummary;
 };
+
+/** Adds up calculated balances exactly, in cents; accounts without a balance are left out. */
+export function totalBalance(accounts: StatementAccount[]): {
+    total: string;
+    counted: number;
+} {
+    let cents = 0n;
+    let counted = 0;
+    for (const account of accounts) {
+        const value = account.balance?.calculated_balance;
+        if (!value) {
+            continue;
+        }
+        const negative = value.startsWith("-");
+        const [whole, fraction = ""] = value.replace("-", "").split(".");
+        const amount =
+            BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+        cents += negative ? -amount : amount;
+        counted++;
+    }
+    const negative = cents < 0n;
+    const absolute = negative ? -cents : cents;
+    return {
+        total: `${negative ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`,
+        counted,
+    };
+}
 
 export type StatementCategory =
     "all" | (typeof bankAccountCategories)[number][0] | "none";
@@ -146,6 +182,7 @@ function StatementAccountsOverview() {
     const last = Math.max(1, Math.ceil(filtered.length / pageSize));
     const current = Math.min(page, last);
     const rows = filtered.slice((current - 1) * pageSize, current * pageSize);
+    const total = useMemo(() => totalBalance(filtered), [filtered]);
     const open = (account: StatementAccount) =>
         navigate(`/bank-statements/${account.id}`);
 
@@ -226,7 +263,10 @@ function StatementAccountsOverview() {
                                         <th>Bank / Branch</th>
                                         <th>Categories</th>
                                         <th className="numeric">Statements</th>
-                                        <th>Latest Period End</th>
+                                        <th className="numeric">
+                                            Current Balance
+                                        </th>
+                                        <th>Balance As Of</th>
                                         <th>Last Import</th>
                                         <th aria-label="Open" />
                                     </tr>
@@ -285,9 +325,28 @@ function StatementAccountsOverview() {
                                                     {account.statements_count}
                                                 </span>
                                             </td>
+                                            <td className="numeric nowrap">
+                                                <strong className="register-balance">
+                                                    {money(
+                                                        account.balance
+                                                            ?.calculated_balance,
+                                                    )}
+                                                </strong>
+                                                {account.balance && (
+                                                    <span className="block">
+                                                        <BalanceStatusBadge
+                                                            status={
+                                                                account.balance
+                                                                    .status
+                                                            }
+                                                        />
+                                                    </span>
+                                                )}
+                                            </td>
                                             <td className="nowrap">
                                                 {shortDate(
-                                                    account.statements_max_period_to,
+                                                    account.balance?.as_of ??
+                                                        account.statements_max_period_to,
                                                 )}
                                             </td>
                                             <td className="nowrap">
@@ -314,6 +373,17 @@ function StatementAccountsOverview() {
                                 {(current - 1) * pageSize + rows.length} of{" "}
                                 {filtered.length} account
                                 {filtered.length === 1 ? "" : "s"}
+                                {total.counted > 0 && (
+                                    <>
+                                        {" "}
+                                        · Total balance{" "}
+                                        <strong className="register-total">
+                                            {money(total.total)}
+                                        </strong>{" "}
+                                        across {total.counted} account
+                                        {total.counted === 1 ? "" : "s"}
+                                    </>
+                                )}
                             </span>
                             {last > 1 && (
                                 <Pagination
@@ -368,60 +438,111 @@ function AccountStatements({ accountId }: { accountId: number }) {
                     description="It may have been removed, or you do not have access to it."
                 />
             ) : (
-                <>
-                    <div className="statement-account-categories">
-                        <span>Categories</span>
-                        <CategoryBadges
-                            keys={accountCategoryKeys(account)}
-                            empty="No category selected"
-                        />
+                <div className="statement-account-page">
+                    <div className="statement-account-top">
+                        <AccountBalanceCard account={account} />
+                        <section
+                            className="statement-account-details"
+                            aria-label="Account details"
+                        >
+                            <div className="statement-account-details-head">
+                                <h2>Account Details</h2>
+                                <CategoryBadges
+                                    keys={accountCategoryKeys(account)}
+                                    empty="No category selected"
+                                />
+                            </div>
+                            <dl>
+                                <div>
+                                    <dt>Account Number</dt>
+                                    <dd className="code-value">
+                                        {display(account.account_number)}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>IBAN</dt>
+                                    <dd className="code-value">
+                                        {display(account.iban)}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Bank</dt>
+                                    <dd>{display(account.bank_name)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Branch</dt>
+                                    <dd>{display(account.branch_name)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Latest Period End</dt>
+                                    <dd>
+                                        {shortDate(
+                                            account.statements_max_period_to,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Last Import</dt>
+                                    <dd>
+                                        {account.statements_max_created_at
+                                            ? dateTime(
+                                                  account.statements_max_created_at,
+                                              )
+                                            : "—"}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </section>
                     </div>
-                    <dl className="statement-account-strip">
-                        <div>
-                            <dt>Account Number</dt>
-                            <dd className="code-value">
-                                {display(account.account_number)}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>IBAN</dt>
-                            <dd className="code-value">
-                                {display(account.iban)}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Bank / Branch</dt>
-                            <dd>
-                                {display(account.bank_name)}
-                                {account.branch_name
-                                    ? ` · ${account.branch_name}`
-                                    : ""}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Latest Period End</dt>
-                            <dd>
-                                {shortDate(account.statements_max_period_to)}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Last Import</dt>
-                            <dd>
-                                {account.statements_max_created_at
-                                    ? dateTime(
-                                          account.statements_max_created_at,
-                                      )
-                                    : "—"}
-                            </dd>
-                        </div>
-                    </dl>
+                    <AccountBalanceWorking account={account} />
                     <BankStatementsSection
                         key={account.id}
                         account={account}
                         downloadOnRowClick
+                        showBalance={false}
                     />
-                </>
+                </div>
             )}
         </>
+    );
+}
+
+/** The current balance, prominently, beside the account details. */
+function AccountBalanceCard({ account }: { account: StatementAccount }) {
+    const balance = useAccountBalance(account);
+    const data = balance.data?.data;
+    return (
+        <section
+            className="statement-balance-card"
+            aria-label="Current balance"
+        >
+            {data ? (
+                <BalanceHero data={data} />
+            ) : balance.error ? (
+                <p className="muted">The balance could not be loaded.</p>
+            ) : (
+                <p className="muted">Working out the balance…</p>
+            )}
+        </section>
+    );
+}
+
+/** How the balance is worked out, and anything that makes it unreliable. */
+function AccountBalanceWorking({ account }: { account: StatementAccount }) {
+    const data = useAccountBalance(account).data?.data;
+    if (!data || data.status === "no-statements") {
+        return null;
+    }
+    return (
+        <section
+            className="statement-balance-working"
+            aria-label="How the balance is worked out"
+        >
+            <div className="statement-balance-working-head">
+                <h2>How the balance is worked out</h2>
+                <BalanceIssues data={data} inline />
+            </div>
+            <BalanceBreakdown data={data} />
+        </section>
     );
 }

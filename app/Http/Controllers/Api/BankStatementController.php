@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankStatement;
 use App\Models\PersonBankAccount;
 use App\Modules\Access\Access;
+use App\Modules\BankStatements\AccountBalance;
 use App\Modules\Shared\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class BankStatementController extends Controller
         Access::authorize($request->user(), 'person-accounts', 'view');
         Access::authorize($request->user(), 'bank-statements', 'view');
         $accounts = Access::query('bank-accounts', $request->user())
-            ->select(['id', 'account_title', 'short_title', 'account_number', 'iban', 'account_type', 'status', 'bank_branch_id', ...PersonBankAccount::CATEGORIES])
+            ->select(['id', 'account_title', 'short_title', 'account_number', 'iban', 'account_type', 'status', 'bank_branch_id', 'opening_balance', 'opening_balance_date', ...PersonBankAccount::CATEGORIES])
             ->selectSub('select name from bank_branches where bank_branches.id = person_bank_accounts.bank_branch_id', 'branch_name')
             ->selectSub('select banks.name from banks join bank_branches on bank_branches.bank_id = banks.id where bank_branches.id = person_bank_accounts.bank_branch_id', 'bank_name')
             ->withCount('statements')
@@ -46,8 +47,15 @@ class BankStatementController extends Controller
             ->withCasts(['statements_max_created_at' => 'datetime'])
             ->orderBy('account_title')->orderBy('id')
             ->get();
+        $balances = AccountBalance::forAccounts($accounts);
 
-        return response()->json(['data' => $accounts]);
+        return response()->json(['data' => $accounts->map(fn (PersonBankAccount $account): array => $account->toArray() + ['balance' => $balances[$account->id]])]);
+    }
+
+    /** The account's current balance worked out from its opening balance and imported statements, with any problems found. */
+    public function balance(Request $request, int $account): JsonResponse
+    {
+        return response()->json(['data' => AccountBalance::forAccount($this->account($request, $account, 'view'))]);
     }
 
     public function index(Request $request, int $account): JsonResponse
@@ -97,6 +105,8 @@ class BankStatementController extends Controller
             $statement = DB::transaction(function () use ($bankAccount, $data, $file, $contents, $isPdf, $lines, $sha256, $path, $request): BankStatement {
                 PersonBankAccount::whereKey($bankAccount->id)->lockForUpdate()->first();
                 abort_if(BankStatement::where('person_bank_account_id', $bankAccount->id)->where('sha256', $sha256)->exists(), 409, 'This statement file has already been imported for this bank account.');
+                $overlap = BankStatement::where('person_bank_account_id', $bankAccount->id)->where('period_from', '<=', $data['period_to'])->where('period_to', '>=', $data['period_from'])->orderBy('period_from')->first();
+                abort_if($overlap !== null, 409, 'This period overlaps the statement for '.$overlap?->period_from->format('d M Y').' – '.$overlap?->period_to->format('d M Y').' already imported for this account. Delete that statement first, or change the period, so no transaction is counted twice in the balance.');
                 $first = $lines[0];
                 $last = $lines[array_key_last($lines)];
                 $statement = BankStatement::create([
@@ -112,7 +122,7 @@ class BankStatementController extends Controller
                     'line_count' => count($lines),
                     'total_debit' => $this->sum(array_column($lines, 'debit')),
                     'total_credit' => $this->sum(array_column($lines, 'credit')),
-                    'opening_balance' => $first['balance'] === null ? null : $this->amount($this->cents($first['balance']) - $this->cents($first['credit']) + $this->cents($first['debit'])),
+                    'opening_balance' => $first['balance'] === null ? null : AccountBalance::amount(AccountBalance::cents($first['balance']) - AccountBalance::cents($first['credit']) + AccountBalance::cents($first['debit'])),
                     'closing_balance' => $last['balance'],
                     'column_mapping' => isset($data['column_mapping']) ? json_decode($data['column_mapping'], true) : null,
                     'notes' => $data['notes'] ?? null,
@@ -198,6 +208,10 @@ class BankStatementController extends Controller
         ]);
         $validator->validate();
 
+        if ($rows[0]['transaction_date'] > $rows[array_key_last($rows)]['transaction_date']) {
+            $rows = array_reverse($rows);
+        }
+
         return array_map(fn (array $row, int $index): array => [
             'line_number' => $index + 1,
             'transaction_date' => $row['transaction_date'],
@@ -215,24 +229,7 @@ class BankStatementController extends Controller
      */
     private function sum(array $amounts): string
     {
-        return $this->amount(array_sum(array_map(fn (?string $amount): int => $this->cents($amount), $amounts)));
-    }
-
-    /** Converts a checked amount such as "-1234.5" to whole cents, so totals never pick up rounding errors. */
-    private function cents(?string $amount): int
-    {
-        if ($amount === null || $amount === '') {
-            return 0;
-        }
-        $negative = str_starts_with($amount, '-');
-        [$whole, $fraction] = array_pad(explode('.', ltrim($amount, '-')), 2, '');
-
-        return ($negative ? -1 : 1) * ((int) $whole * 100 + (int) str_pad($fraction, 2, '0'));
-    }
-
-    private function amount(int $cents): string
-    {
-        return ($cents < 0 ? '-' : '').intdiv(abs($cents), 100).'.'.str_pad((string) (abs($cents) % 100), 2, '0', STR_PAD_LEFT);
+        return AccountBalance::amount(array_sum(array_map(AccountBalance::cents(...), $amounts)));
     }
 
     /**
