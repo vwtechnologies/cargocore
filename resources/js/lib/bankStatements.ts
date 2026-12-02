@@ -636,6 +636,34 @@ export function suggestPeriod(
         : null;
 }
 
+const datePattern =
+    /\b(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[\s-]+[a-z]{3,9}\.?[\s,-]+\d{2,4}|[a-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})\b/gi;
+
+/**
+ * The period a statement states in its heading, such as "Statement Period: 01/10/2026 to 31/10/2026"
+ * or "From 01-Oct-2026 To 31-Oct-2026". Looks at the text lines above the transactions.
+ */
+export function statedPeriod(
+    lines: string[],
+    dateFormat: DateFormat,
+): { from: string; to: string } | null {
+    for (const line of lines.slice(0, 40)) {
+        if (!/period|from|between|duration|statement/i.test(line)) {
+            continue;
+        }
+        const dates = [...line.matchAll(datePattern)]
+            .map((match) => parseDate(match[1], dateFormat))
+            .filter((date): date is string => date !== null);
+        if (dates.length >= 2) {
+            const [first, second] = dates;
+            return first <= second
+                ? { from: first, to: second }
+                : { from: second, to: first };
+        }
+    }
+    return null;
+}
+
 /** Adds two-decimal amounts exactly using whole cents. */
 export function sumAmounts(values: (string | null)[]): string {
     const cents = values.reduce((total, value) => {

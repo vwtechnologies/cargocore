@@ -26,7 +26,10 @@ const account = (
 describe("bank statement account register", () => {
     const accounts = [
         account(1, "Main Current", { is_our_account: true, is_cheque: true }),
-        account(2, "Payroll", { is_employee: true }),
+        {
+            ...account(2, "Payroll", { is_employee: true }),
+            person_name: "Nasir (Bilal, Ijaz)",
+        },
         account(3, "Loose Account"),
     ];
     const ids = (list: StatementAccount[]) => list.map((item) => item.id);
@@ -41,10 +44,13 @@ describe("bank statement account register", () => {
         expect(ids(filterStatementAccounts(accounts, "", "none"))).toEqual([3]);
     });
 
-    it("searches title, number or bank and counts each category", () => {
+    it("searches title, person, number or bank and counts each category", () => {
         expect(
             ids(filterStatementAccounts(accounts, "payroll", "all")),
         ).toEqual([2]);
+        expect(ids(filterStatementAccounts(accounts, "ijaz", "all"))).toEqual([
+            2,
+        ]);
         expect(ids(filterStatementAccounts(accounts, "003", "all"))).toEqual([
             3,
         ]);

@@ -88,11 +88,12 @@ class AccountBalanceTest extends ErpTestCase
         Storage::fake('local');
         $this->administrator();
         $account = PersonBankAccount::factory()->create(['opening_balance' => '0.00', 'opening_balance_date' => '2026-10-01']);
+        $owner = $this->statementOwner($account);
         $payload = fn (string $name, string $from, string $to, array $lines): array => [
             'file' => UploadedFile::fake()->createWithContent($name, "Date,Description\n".$name),
             'period_from' => $from, 'period_to' => $to,
             'lines' => json_encode($lines),
-        ];
+        ] + $owner;
         $line = fn (string $date, ?string $debit, ?string $credit, string $balance): array => ['transaction_date' => $date, 'value_date' => null, 'description' => 'Row', 'reference' => null, 'debit' => $debit, 'credit' => $credit, 'balance' => $balance];
 
         $this->post("/api/v1/bank-accounts/{$account->id}/statements", $payload('october.csv', '2026-10-01', '2026-10-31', [

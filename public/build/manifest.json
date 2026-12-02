@@ -1,36 +1,36 @@
 {
-  "_forms-DPyJIba_.js": {
-    "file": "assets/forms-DPyJIba_.js",
+  "_forms-BxgADgHd.js": {
+    "file": "assets/forms-BxgADgHd.js",
     "name": "forms",
     "imports": [
-      "_query-CrgLJvf5.js"
+      "_query-BXbo7OxU.js"
     ]
   },
-  "_pdfmake-BHjFZ-It.js": {
-    "file": "assets/pdfmake-BHjFZ-It.js",
+  "_pdfmake-B_X1c-q9.js": {
+    "file": "assets/pdfmake-B_X1c-q9.js",
     "name": "pdfmake",
     "isDynamicEntry": true,
     "imports": [
-      "_query-CrgLJvf5.js"
+      "_query-BXbo7OxU.js"
     ]
   },
-  "_query-CrgLJvf5.js": {
-    "file": "assets/query-CrgLJvf5.js",
+  "_query-BXbo7OxU.js": {
+    "file": "assets/query-BXbo7OxU.js",
     "name": "query"
   },
-  "_react-CD8k5dKr.js": {
-    "file": "assets/react-CD8k5dKr.js",
+  "_react-DrmlOjSw.js": {
+    "file": "assets/react-DrmlOjSw.js",
     "name": "react",
     "imports": [
-      "_query-CrgLJvf5.js"
+      "_query-BXbo7OxU.js"
     ]
   },
-  "_vfs_fonts-CJl3Z8_-.js": {
-    "file": "assets/vfs_fonts-CJl3Z8_-.js",
+  "_vfs_fonts-BZ6aE7uY.js": {
+    "file": "assets/vfs_fonts-BZ6aE7uY.js",
     "name": "vfs_fonts",
     "isDynamicEntry": true,
     "imports": [
-      "_query-CrgLJvf5.js"
+      "_query-BXbo7OxU.js"
     ]
   },
   "node_modules/pdfjs-dist/build/pdf.mjs": {
@@ -46,33 +46,47 @@
     "isDynamicEntry": true
   },
   "resources/js/app.tsx": {
-    "file": "assets/app-BIzk-Pcj.js",
+    "file": "assets/app-BOmGDK6A.js",
     "name": "app",
     "src": "resources/js/app.tsx",
     "isEntry": true,
     "imports": [
-      "_query-CrgLJvf5.js",
-      "_react-CD8k5dKr.js",
-      "_forms-DPyJIba_.js"
+      "_query-BXbo7OxU.js",
+      "_react-DrmlOjSw.js",
+      "_forms-BxgADgHd.js"
     ],
     "dynamicImports": [
       "resources/js/lib/statementPdf.ts",
-      "resources/js/lib/pdfStatement.ts"
+      "resources/js/lib/pdfStatement.ts",
+      "resources/js/lib/ledgerPdf.ts"
     ],
     "css": [
-      "assets/app-DDWmjfzd.css"
+      "assets/app-BzoSxmBT.css"
+    ]
+  },
+  "resources/js/lib/ledgerPdf.ts": {
+    "file": "assets/ledgerPdf-DlXOrF-u.js",
+    "name": "ledgerPdf",
+    "src": "resources/js/lib/ledgerPdf.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "resources/js/lib/statementPdf.ts",
+      "_query-BXbo7OxU.js",
+      "_react-DrmlOjSw.js",
+      "_forms-BxgADgHd.js"
     ]
   },
   "resources/js/lib/pdfStatement.ts": {
-    "file": "assets/pdfStatement-Bc5IIqvN.js",
+    "file": "assets/pdfStatement-BP5zvqN1.js",
     "name": "pdfStatement",
     "src": "resources/js/lib/pdfStatement.ts",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.tsx",
-      "_query-CrgLJvf5.js",
-      "_react-CD8k5dKr.js",
-      "_forms-DPyJIba_.js"
+      "_query-BXbo7OxU.js",
+      "_react-DrmlOjSw.js",
+      "_forms-BxgADgHd.js"
     ],
     "dynamicImports": [
       "node_modules/pdfjs-dist/build/pdf.mjs",
@@ -80,19 +94,19 @@
     ]
   },
   "resources/js/lib/statementPdf.ts": {
-    "file": "assets/statementPdf-BGmbXhkS.js",
+    "file": "assets/statementPdf-BFut-uOX.js",
     "name": "statementPdf",
     "src": "resources/js/lib/statementPdf.ts",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.tsx",
-      "_query-CrgLJvf5.js",
-      "_react-CD8k5dKr.js",
-      "_forms-DPyJIba_.js"
+      "_query-BXbo7OxU.js",
+      "_react-DrmlOjSw.js",
+      "_forms-BxgADgHd.js"
     ],
     "dynamicImports": [
-      "_pdfmake-BHjFZ-It.js",
-      "_vfs_fonts-CJl3Z8_-.js"
+      "_pdfmake-B_X1c-q9.js",
+      "_vfs_fonts-BZ6aE7uY.js"
     ]
   }
 }

@@ -10,6 +10,9 @@ class PersonBankAccount extends Record
     /** @var list<string> */
     public const CATEGORIES = ['is_cheque', 'is_beneficiary', 'is_employee', 'is_company', 'is_our_account', 'is_other'];
 
+    /** The categories in the order they are shown everywhere: our account, cheque, beneficiary, employee, company, other. */
+    public const CATEGORIES_IN_ORDER = ['is_our_account', 'is_cheque', 'is_beneficiary', 'is_employee', 'is_company', 'is_other'];
+
     protected function casts(): array
     {
         return [...parent::casts(), ...array_fill_keys(self::CATEGORIES, 'boolean'), 'opening_balance_date' => 'date:Y-m-d'];

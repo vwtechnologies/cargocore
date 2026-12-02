@@ -1483,19 +1483,21 @@ tbody tr:hover {
 .detail-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 23px 28px;
-    padding: 24px;
+    gap: 12px 24px;
+    padding: 16px 18px;
     margin: 0;
 }
 .detail-grid dt {
     font-size: var(--text-xs);
+    font-weight: 600;
     color: var(--text-muted);
-    margin-bottom: 6px;
+    margin-bottom: 2px;
 }
 .detail-grid dd {
     margin: 0;
     font-size: var(--text-sm);
-    color: var(--text-secondary);
+    font-weight: 500;
+    color: var(--ink);
     overflow-wrap: anywhere;
     white-space: pre-line;
     min-height: 19px;
@@ -2378,8 +2380,8 @@ tbody tr:hover {
         display: none;
     }
     .detail-grid {
-        padding: 20px;
-        gap: 19px;
+        padding: 14px;
+        gap: 10px 16px;
     }
     .record-form {
         padding: 18px;
@@ -3592,8 +3594,10 @@ body {
 .company-view-all-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 11px;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     background: var(--surface-muted);
     border: 1px solid #bde7d2;
     border-radius: 6px;
@@ -6144,7 +6148,10 @@ select,
 }
 .bank-account-summary {
     display: grid;
-    gap: 16px;
+    gap: 10px;
+}
+.bank-account-summary > .detail-grid {
+    padding: 4px 2px;
 }
 .bank-account-categories {
     display: flex;
@@ -6157,7 +6164,7 @@ select,
     font-size: var(--text-sm);
 }
 .bank-account-company {
-    padding: 12px 14px;
+    padding: 10px 14px;
     border: 1px solid var(--line-strong);
     border-left: 4px solid var(--brand);
     border-radius: 6px;
@@ -6165,6 +6172,7 @@ select,
 }
 .bank-account-company .detail-grid {
     margin: 0;
+    padding: 0;
 }
 
 /* Bank account category views: compact chips under the master list search. */
@@ -6575,6 +6583,19 @@ small.block {
 .statement-categories .checkbox-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.statement-period-source {
+    align-self: end;
+    margin: 0 0 10px;
+}
+.statement-categories .statement-category-choice + small {
+    display: block;
+    margin-top: 6px;
+}
+@media (max-width: 640px) {
+    .statement-period-source {
+        margin: -6px 0 0;
+    }
+}
 .statement-warning {
     display: flex;
     gap: 8px;
@@ -6807,6 +6828,60 @@ small.block {
 .category-badge.other {
     --category: #5b6470;
 }
+/* Statement list: category filter with the debits and credits of the statements shown. */
+.statement-category-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+}
+.statement-category-totals {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+/* Import: one account category per statement, picked from the account's categories. */
+.statement-category-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.statement-category-choice .category-badge {
+    position: relative;
+    gap: 6px;
+    padding: 6px 14px;
+    background: color-mix(in srgb, var(--category) 8%, #fff);
+    border-color: color-mix(in srgb, var(--category) 40%, transparent);
+    color: var(--category);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.statement-category-choice .category-badge:hover {
+    background: color-mix(in srgb, var(--category) 16%, #fff);
+}
+.statement-category-choice .category-badge:has(input:checked) {
+    background: var(--category);
+    border-color: var(--category);
+    color: #fff;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--category) 30%, transparent);
+}
+.statement-category-choice .category-badge:has(input:focus-visible) {
+    outline: 2px solid var(--category);
+    outline-offset: 2px;
+}
+.statement-category-choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
 .statement-account-categories {
     display: flex;
     flex-wrap: wrap;
@@ -7002,6 +7077,7 @@ html[data-ap~="heading-color"]
 html[data-ap~="label-font"]
     :is(
         .field > label,
+        .field > legend,
         .company-field label,
         .login-field label,
         .company-toggle-label,
@@ -7013,6 +7089,7 @@ html[data-ap~="label-font"]
 html[data-ap~="label-size"]
     :is(
         .field > label,
+        .field > legend,
         .company-field label,
         .login-field label,
         .company-toggle-label,
@@ -7024,6 +7101,7 @@ html[data-ap~="label-size"]
 html[data-ap~="label-color"]
     :is(
         .field > label,
+        .field > legend,
         .company-field label,
         .login-field label,
         .company-toggle-label,
@@ -7886,9 +7964,9 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 .balance-breakdown dl > div {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 10px 14px;
     background: #fff;
 }
 .balance-breakdown dt {
@@ -7991,7 +8069,7 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 .statement-balance-card,
 .statement-account-details,
 .statement-balance-working {
-    padding: 18px 22px;
+    padding: 14px 18px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: #fff;
@@ -8026,7 +8104,7 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
     align-items: center;
     justify-content: space-between;
     gap: 8px 12px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 :is(.statement-account-details, .statement-balance-working) h2 {
     margin: 0;
@@ -8037,7 +8115,7 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 .statement-account-details dl {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 20px;
+    gap: 10px 20px;
     margin: 0;
 }
 .statement-account-details dt {
@@ -8046,7 +8124,7 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
     font-weight: 600;
 }
 .statement-account-details dd {
-    margin: 3px 0 0;
+    margin: 2px 0 0;
     color: var(--ink);
     font-size: var(--text-sm);
     font-weight: 600;
@@ -8202,4 +8280,553 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
         border-radius: 10px;
         white-space: normal;
     }
+}
+
+/* Linked parties on the person form */
+.person-linked-parties {
+    grid-column: 1 / -1;
+}
+.field-hint {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+}
+.value-chip.inactive {
+    opacity: 0.65;
+    text-decoration: line-through;
+}
+
+/* Business role a statement was imported for */
+.statement-role {
+    display: block;
+    margin-bottom: 5px;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    color: var(--text);
+}
+.statement-fixed-value {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-subtle);
+    font-weight: 550;
+}
+
+/* Full-table list, then full-width record form */
+.record-table-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+}
+.record-table-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.record-table-toolbar > .company-search-box {
+    flex: 1 1 280px;
+    background: #ffffff;
+    border-radius: 8px;
+    min-width: 0;
+    margin: 0;
+}
+.record-table-toolbar > .company-list-actions {
+    margin-left: auto;
+}
+.record-table-wrap {
+    flex: 0 1 auto;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    max-height: calc(100vh - 290px);
+    min-height: 160px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.record-table-wrap:focus-visible {
+    outline: 2px solid var(--brand-bright);
+    outline-offset: 2px;
+}
+.record-table .view-all-badge {
+    white-space: nowrap;
+}
+.record-table .view-all-row {
+    background: #ffffff;
+}
+.record-table .view-all-row:hover {
+    background: var(--surface-subtle);
+}
+.record-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.record-table .view-all-row.record-row-highlight {
+    background: var(--surface-subtle);
+}
+.record-table-wrap:focus-within .view-all-row.record-row-highlight {
+    background: #def7eb;
+    box-shadow: inset 3px 0 0 var(--brand-bright);
+}
+.record-table .company-row-btn {
+    font-weight: 600;
+    color: var(--ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.record-table .people-list-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.record-table-footer {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.record-directory-btn {
+    flex-shrink: 0;
+    margin-left: 4px;
+    color: var(--brand-bright);
+    cursor: pointer;
+}
+.record-form-panel {
+    width: 100%;
+}
+@media (max-width: 768px) {
+    .record-table-wrap {
+        max-height: none;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+    .record-table-wrap .view-all-table tbody {
+        padding: 0;
+    }
+}
+.people-company-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 220px;
+}
+.people-company-chip {
+    display: inline-block;
+    max-width: 300px;
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.people-company-chip.more {
+    background: #def7eb;
+    border-color: #b2eccd;
+    color: var(--brand-bright);
+}
+@media (min-width: 769px) {
+    .record-table td {
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+}
+@media (min-width: 769px) {
+    .record-table td.record-nowrap-cell {
+        white-space: nowrap;
+    }
+}
+/* Short record forms shown in a popup over the table */
+.record-form-modal {
+    padding: 20px 25px 20px;
+}
+.record-form-modal .company-card {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+}
+.record-form-modal .company-card-header {
+    display: none;
+}
+.record-form-modal .company-card-body {
+    padding: 0;
+}
+.record-form-modal .country-fields-grid {
+    grid-template-columns: 1fr;
+}
+.record-form-modal-actions {
+    border-top: 1px solid var(--line);
+}
+.record-form-modal-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.record-form-modal-delete {
+    margin-right: auto;
+}
+.record-form-modal .marka-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Ledgers */
+.ledger-company {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.ledger-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+}
+.record-table-panel > .ledger-facts {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 16px;
+}
+/* Compact fact strip: each label sits beside its value, and the pairs wrap onto the next line when needed. */
+.ledger-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 28px;
+    margin: 0;
+}
+.ledger-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+}
+.ledger-facts dt {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.ledger-facts dd {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+.ledger-facts a {
+    color: inherit;
+}
+.ledger-facts .people-company-chips {
+    min-width: 0;
+    gap: 4px;
+}
+.ledger-facts .people-company-chip {
+    padding: 1px 8px;
+    font-size: 12px;
+}
+.people-company-chip.more {
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.people-company-chip.more:hover {
+    color: var(--ink);
+    border-color: currentColor;
+}
+.ledger-role-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+.ledger-role-bar-label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.ledger-roles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+/* Business role filters: each role in its own colour, filled in when it is the one being shown. */
+.ledger-role {
+    --tag: var(--brand);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 3px 12px;
+    border: 1.5px solid color-mix(in srgb, var(--tag) 45%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tag) 8%, #fff);
+    color: var(--tag);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+.ledger-role:hover {
+    border-color: var(--tag);
+    background: color-mix(in srgb, var(--tag) 16%, #fff);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--tag) 22%, transparent);
+    transform: translateY(-1px);
+}
+.ledger-role:focus-visible {
+    outline: 2px solid var(--tag);
+    outline-offset: 2px;
+}
+.ledger-role[aria-pressed="true"] {
+    border-color: var(--tag);
+    background: var(--tag);
+    color: #fff;
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--tag) 35%, transparent);
+}
+.ledger-role-inactive {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    font-size: var(--text-xs);
+    font-weight: 600;
+}
+.ledger-totals {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+/* Ledger totals: one card per figure, each with its own accent so the four read apart at a glance. */
+.ledger-total {
+    --accent: var(--brand);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 18px 20px 16px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 36, 26, 0.04);
+}
+.ledger-total::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--accent);
+}
+.ledger-total.debit {
+    --accent: #b42318;
+}
+.ledger-total.credit {
+    --accent: #15803d;
+}
+.ledger-total.closing {
+    border-color: color-mix(in srgb, var(--brand) 35%, var(--line));
+    background: color-mix(in srgb, var(--brand) 5%, #fff);
+}
+.ledger-total-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.ledger-total-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--accent) 12%, #fff);
+    color: var(--accent);
+}
+.ledger-total-label {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.ledger-total-value {
+    color: var(--ink);
+    font-size: 24px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ledger-total-currency {
+    margin-right: 5px;
+    font-size: 0.55em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.75;
+}
+.ledger-total.debit .ledger-total-value,
+.ledger-total.credit .ledger-total-value {
+    color: var(--accent);
+}
+.ledger-total-value.negative {
+    color: var(--danger, #b42318);
+}
+.ledger-total-scope {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+@media (max-width: 768px) {
+    .ledger-total {
+        padding: 14px 14px 12px;
+    }
+    .ledger-total-head {
+        min-height: 40px;
+    }
+    .ledger-total-value {
+        font-size: 18px;
+    }
+}
+.ledger-negative {
+    color: var(--danger, #b42318);
+}
+.record-table th.numeric,
+.record-table td.numeric {
+    text-align: right;
+}
+.record-table .ledger-static-row {
+    cursor: default;
+}
+@media (max-width: 768px) {
+    .ledger-totals {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .record-table td.numeric {
+        text-align: left;
+    }
+}
+@media (max-width: 768px) {
+    /* Tag lists take the full width of a mobile record card instead of spilling into the next column. */
+    .view-all-table .view-all-row td:has(.people-company-chips),
+    .view-all-table .view-all-row td:has(.colour-tags) {
+        grid-column: 1 / -1;
+    }
+    .people-company-chips {
+        min-width: 0;
+    }
+    .people-company-chip {
+        max-width: 100%;
+    }
+    /* Long names wrap before the status badge pinned to the card's top-right corner. */
+    .view-all-table
+        .view-all-row:has(.view-all-status-cell)
+        .view-all-primary-cell {
+        padding-right: 84px;
+    }
+}
+/* Colour tags: companies and business roles, each in its own colour wherever they are listed. */
+.colour-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.colour-tag {
+    --tag: var(--brand);
+    display: inline-block;
+    max-width: 100%;
+    padding: 3px 10px;
+    border: 1px solid color-mix(in srgb, var(--tag) 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tag) 10%, #fff);
+    color: var(--tag);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 650;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (min-width: 769px) {
+    .colour-tag {
+        max-width: 300px;
+    }
+}
+button.colour-tag {
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+button.colour-tag:hover {
+    border-color: var(--tag);
+    background: color-mix(in srgb, var(--tag) 18%, #fff);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--tag) 22%, transparent);
+}
+button.colour-tag:focus-visible {
+    outline: 2px solid var(--tag);
+    outline-offset: 1px;
+}
+.colour-tag.more {
+    --tag: var(--brand-bright);
+    border-style: dashed;
+}
+.company-tag-list {
+    display: grid;
+    gap: 8px;
+    max-height: min(60vh, 520px);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+.company-tag-list li {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-subtle);
+}
+.company-tag-list li > .colour-tag {
+    justify-self: start;
+    font-size: var(--text-base);
+}
+.company-tag-list .colour-tag {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
 }

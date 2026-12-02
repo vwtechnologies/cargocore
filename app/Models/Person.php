@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -53,5 +54,19 @@ class Person extends Record
     public function user(): HasOne
     {
         return $this->hasOne(User::class);
+    }
+
+    /** Existing parties this person is linked to, shown after the person's name. */
+    public function linkedPeople(): BelongsToMany
+    {
+        return $this->belongsToMany(Person::class, 'person_links', 'person_id', 'linked_person_id')->withTimestamps()->orderBy('people.name')->orderBy('people.id');
+    }
+
+    /** The person's name followed by the linked parties, such as "Nasir (Bilal, Ijaz)". */
+    public function displayName(): string
+    {
+        $linked = $this->linkedPeople->pluck('name')->filter()->implode(', ');
+
+        return $linked === '' ? (string) $this->name : $this->name.' ('.$linked.')';
     }
 }

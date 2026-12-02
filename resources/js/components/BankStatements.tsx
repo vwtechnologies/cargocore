@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 import { api, dateTime, display, money } from "../lib/api";
 import {
     autoMap,
@@ -12,6 +13,7 @@ import {
     exampleCsv,
     parseCsv,
     statementFields,
+    statedPeriod,
     suggestPeriod,
     sumAmounts,
     type ColumnMapping,
@@ -24,8 +26,10 @@ import {
     accountCategoryKeys,
     bankAccountCategories,
     CategoryBadges,
+    CategoryFilter,
 } from "./BankAccountSummary";
 import { Confirm, ErrorState, Modal, Spinner } from "./ui";
+import { ReferenceSelect } from "./ReferenceSelect";
 import { AccountBalancePanel, balanceQueryKey } from "./AccountBalance";
 import {
     AlertCircle,
@@ -44,7 +48,7 @@ type Statement = {
     id: number;
     period_from: string;
     period_to: string;
-    categories: string[];
+    category: string | null;
     original_name: string;
     mime_type: string;
     size: number;
@@ -57,6 +61,26 @@ type Statement = {
     version: number;
     created_at: string;
     imported_by_name: string | null;
+    person_id: number | null;
+    person_classification_id: number | null;
+    person_name: string | null;
+    business_role_name: string | null;
+};
+
+/** A business role of a person: one company and one role, such as "Al Noor Traders · Supplier". */
+type BusinessRoleOption = {
+    id: number;
+    company_id: number;
+    company_name: string | null;
+    business_type_id: number;
+    business_type_name: string | null;
+    name: string;
+};
+
+type ImportOptions = {
+    person: { id: number; name: string; display_name: string };
+    accounts: RecordData[];
+    roles: BusinessRoleOption[];
 };
 
 type StatementLineRow = {
@@ -97,12 +121,11 @@ function periodDays(statement: Statement): string {
     return days === 1 ? "1 day" : `${days} days`;
 }
 
-function categoryLabels(keys: string[]): string {
+/** The label of an account category key, such as "Cheque" for `is_cheque`. */
+export function categoryLabel(key: string | null | undefined): string {
     return (
-        bankAccountCategories
-            .filter(([key]) => keys.includes(key))
-            .map(([, label]) => label)
-            .join(", ") || "—"
+        bankAccountCategories.find(([item]) => item === key)?.[1] ??
+        "No category"
     );
 }
 
@@ -174,7 +197,40 @@ export function BankStatementsSection({
         },
         onError: (error) => toast.error(error.message),
     });
-    const rows = statements.data?.data ?? [];
+    const [searchParams, setSearchParams] = useSearchParams();
+    const category = bankAccountCategories.some(
+        ([key]) => key === searchParams.get("category"),
+    )
+        ? (searchParams.get("category") as string)
+        : "";
+    /** Kept in the URL, so the overview can open an account already filtered to a category. */
+    const setCategory = (next: string) =>
+        setSearchParams(
+            (current) => {
+                const params = new URLSearchParams(current);
+                if (next) {
+                    params.set("category", next);
+                } else {
+                    params.delete("category");
+                }
+                return params;
+            },
+            { replace: true },
+        );
+    const all = statements.data?.data ?? [];
+    const rows = category
+        ? all.filter((statement) => statement.category === category)
+        : all;
+    const categoryCounts = [
+        ...new Set(all.map((statement) => statement.category)),
+    ].map((key) => ({
+        key,
+        count: all.filter((statement) => statement.category === key).length,
+    }));
+    const cents = (values: string[]) =>
+        values.reduce((sum, value) => sum + Math.round(Number(value) * 100), 0);
+    const shownDebit = cents(rows.map((statement) => statement.total_debit));
+    const shownCredit = cents(rows.map((statement) => statement.total_credit));
     return (
         <section
             className="company-card bank-statements-card"
@@ -184,7 +240,7 @@ export function BankStatementsSection({
                 <div className="company-card-header-left">
                     <h2 className="company-card-title">Bank Statements</h2>
                     <span className="company-sub-count-badge">
-                        {rows.length}
+                        {all.length}
                     </span>
                 </div>
                 <div className="company-card-actions">
@@ -216,184 +272,236 @@ export function BankStatementsSection({
                     />
                 ) : statements.isPending ? (
                     <p className="muted">Loading statements…</p>
-                ) : !rows.length ? (
+                ) : !all.length ? (
                     <p className="muted bank-statements-empty">
                         No statements imported for this account yet.
                         {can("create") &&
                             " Use Import Statement to add a CSV or PDF statement."}
                     </p>
                 ) : (
-                    <div
-                        className={`table-scroll bank-statements-table${downloadOnRowClick ? " rows-download" : ""}`}
-                    >
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Period</th>
-                                    <th>Categories</th>
-                                    <th>File</th>
-                                    <th className="numeric">Rows</th>
-                                    <th className="numeric">Debits</th>
-                                    <th className="numeric">Credits</th>
-                                    <th className="numeric">Closing Balance</th>
-                                    <th>Imported</th>
-                                    <th aria-label="Actions" />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((statement) => (
-                                    <tr
-                                        key={statement.id}
-                                        title={
-                                            downloadOnRowClick
-                                                ? "Download statement PDF"
-                                                : undefined
-                                        }
-                                        onClick={
-                                            downloadOnRowClick
-                                                ? () => void download(statement)
-                                                : undefined
-                                        }
-                                    >
-                                        <td data-label="Period">
-                                            <span className="statement-period">
-                                                {shortDate(
-                                                    statement.period_from,
-                                                )}{" "}
-                                                –{" "}
-                                                {shortDate(statement.period_to)}
-                                            </span>
-                                            <small className="muted block">
-                                                {periodDays(statement)}
-                                            </small>
-                                        </td>
-                                        <td data-label="Categories">
-                                            <CategoryBadges
-                                                keys={statement.categories}
-                                            />
-                                        </td>
-                                        <td data-label="File">
-                                            <span className="statement-file">
-                                                <FileText
-                                                    size={14}
-                                                    aria-hidden="true"
-                                                />
-                                                <span>
-                                                    {statement.original_name}
-                                                    <small>
-                                                        {statement.mime_type ===
-                                                        "application/pdf"
-                                                            ? "PDF"
-                                                            : "CSV"}{" "}
-                                                        ·{" "}
-                                                        {fileSize(
-                                                            statement.size,
-                                                        )}
-                                                    </small>
+                    <>
+                        {categoryCounts.some((item) => item.key) && (
+                            <div className="statement-category-bar">
+                                <CategoryFilter
+                                    counts={categoryCounts}
+                                    value={category}
+                                    onChange={setCategory}
+                                    noun={["statement", "statements"]}
+                                />
+                                <span className="statement-category-totals">
+                                    {category
+                                        ? categoryLabel(category)
+                                        : "All categories"}
+                                    {" · "}
+                                    <span className="amount-debit">
+                                        Debits{" "}
+                                        {money((shownDebit / 100).toFixed(2))}
+                                    </span>
+                                    {" · "}
+                                    <span className="amount-credit">
+                                        Credits{" "}
+                                        {money((shownCredit / 100).toFixed(2))}
+                                    </span>
+                                </span>
+                            </div>
+                        )}
+                        <div
+                            className={`table-scroll bank-statements-table${downloadOnRowClick ? " rows-download" : ""}`}
+                        >
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Period</th>
+                                        <th>Business Role / Category</th>
+                                        <th>File</th>
+                                        <th className="numeric">Rows</th>
+                                        <th className="numeric">Debits</th>
+                                        <th className="numeric">Credits</th>
+                                        <th className="numeric">
+                                            Closing Balance
+                                        </th>
+                                        <th>Imported</th>
+                                        <th aria-label="Actions" />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.map((statement) => (
+                                        <tr
+                                            key={statement.id}
+                                            title={
+                                                downloadOnRowClick
+                                                    ? "Download statement PDF"
+                                                    : undefined
+                                            }
+                                            onClick={
+                                                downloadOnRowClick
+                                                    ? () =>
+                                                          void download(
+                                                              statement,
+                                                          )
+                                                    : undefined
+                                            }
+                                        >
+                                            <td data-label="Period">
+                                                <span className="statement-period">
+                                                    {shortDate(
+                                                        statement.period_from,
+                                                    )}{" "}
+                                                    –{" "}
+                                                    {shortDate(
+                                                        statement.period_to,
+                                                    )}
                                                 </span>
-                                            </span>
-                                        </td>
-                                        <td
-                                            data-label="Rows"
-                                            className="numeric"
-                                        >
-                                            {statement.line_count}
-                                        </td>
-                                        <td
-                                            data-label="Debits"
-                                            className="numeric nowrap amount-debit"
-                                        >
-                                            {money(statement.total_debit)}
-                                        </td>
-                                        <td
-                                            data-label="Credits"
-                                            className="numeric nowrap amount-credit"
-                                        >
-                                            {money(statement.total_credit)}
-                                        </td>
-                                        <td
-                                            data-label="Closing Balance"
-                                            className="numeric nowrap"
-                                        >
-                                            <strong>
-                                                {money(
-                                                    statement.closing_balance,
-                                                )}
-                                            </strong>
-                                        </td>
-                                        <td data-label="Imported">
-                                            {display(
-                                                statement.imported_by_name,
-                                            )}
-                                            <small className="muted block">
-                                                {dateTime(statement.created_at)}
-                                            </small>
-                                        </td>
-                                        <td className="statement-actions-cell">
-                                            <div
-                                                className="statement-actions"
-                                                onClick={(event) =>
-                                                    event.stopPropagation()
-                                                }
+                                                <small className="muted block">
+                                                    {periodDays(statement)}
+                                                </small>
+                                            </td>
+                                            <td data-label="Business Role / Category">
+                                                <span className="statement-role">
+                                                    {statement.business_role_name ??
+                                                        "No business role"}
+                                                </span>
+                                                <CategoryBadges
+                                                    keys={
+                                                        statement.category
+                                                            ? [
+                                                                  statement.category,
+                                                              ]
+                                                            : []
+                                                    }
+                                                    empty="No category"
+                                                />
+                                            </td>
+                                            <td data-label="File">
+                                                <span className="statement-file">
+                                                    <FileText
+                                                        size={14}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        {
+                                                            statement.original_name
+                                                        }
+                                                        <small>
+                                                            {statement.mime_type ===
+                                                            "application/pdf"
+                                                                ? "PDF"
+                                                                : "CSV"}{" "}
+                                                            ·{" "}
+                                                            {fileSize(
+                                                                statement.size,
+                                                            )}
+                                                        </small>
+                                                    </span>
+                                                </span>
+                                            </td>
+                                            <td
+                                                data-label="Rows"
+                                                className="numeric"
                                             >
-                                                <button
-                                                    type="button"
-                                                    className="btn subtle small"
-                                                    title="View transactions"
-                                                    aria-label={`View transactions for ${statement.original_name}`}
-                                                    onClick={() =>
-                                                        setViewing(statement)
+                                                {statement.line_count}
+                                            </td>
+                                            <td
+                                                data-label="Debits"
+                                                className="numeric nowrap amount-debit"
+                                            >
+                                                {money(statement.total_debit)}
+                                            </td>
+                                            <td
+                                                data-label="Credits"
+                                                className="numeric nowrap amount-credit"
+                                            >
+                                                {money(statement.total_credit)}
+                                            </td>
+                                            <td
+                                                data-label="Closing Balance"
+                                                className="numeric nowrap"
+                                            >
+                                                <strong>
+                                                    {money(
+                                                        statement.closing_balance,
+                                                    )}
+                                                </strong>
+                                            </td>
+                                            <td data-label="Imported">
+                                                {display(
+                                                    statement.imported_by_name,
+                                                )}
+                                                <small className="muted block">
+                                                    {dateTime(
+                                                        statement.created_at,
+                                                    )}
+                                                </small>
+                                            </td>
+                                            <td className="statement-actions-cell">
+                                                <div
+                                                    className="statement-actions"
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
                                                     }
                                                 >
-                                                    <Eye size={14} />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="btn subtle small"
-                                                    title="Download statement PDF"
-                                                    aria-label={`Download statement PDF for ${statement.original_name}`}
-                                                    onClick={() =>
-                                                        void download(statement)
-                                                    }
-                                                >
-                                                    <Download size={14} />
-                                                </button>
-                                                <a
-                                                    className="btn subtle small"
-                                                    title="Download original uploaded file"
-                                                    aria-label={`Download original file ${statement.original_name}`}
-                                                    href={`${statementUrl(account.id, statement.id)}/download`}
-                                                >
-                                                    <FileText size={14} />
-                                                </a>
-                                                {can("delete") && (
                                                     <button
                                                         type="button"
-                                                        className="btn subtle small danger-text"
-                                                        title="Delete statement"
-                                                        aria-label={`Delete ${statement.original_name}`}
+                                                        className="btn subtle small"
+                                                        title="View transactions"
+                                                        aria-label={`View transactions for ${statement.original_name}`}
                                                         onClick={() =>
-                                                            setDeleting(
+                                                            setViewing(
                                                                 statement,
                                                             )
                                                         }
                                                     >
-                                                        <Trash2 size={14} />
+                                                        <Eye size={14} />
                                                     </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className="btn subtle small"
+                                                        title="Download statement PDF"
+                                                        aria-label={`Download statement PDF for ${statement.original_name}`}
+                                                        onClick={() =>
+                                                            void download(
+                                                                statement,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Download size={14} />
+                                                    </button>
+                                                    <a
+                                                        className="btn subtle small"
+                                                        title="Download original uploaded file"
+                                                        aria-label={`Download original file ${statement.original_name}`}
+                                                        href={`${statementUrl(account.id, statement.id)}/download`}
+                                                    >
+                                                        <FileText size={14} />
+                                                    </a>
+                                                    {can("delete") && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn subtle small danger-text"
+                                                            title="Delete statement"
+                                                            aria-label={`Delete ${statement.original_name}`}
+                                                            onClick={() =>
+                                                                setDeleting(
+                                                                    statement,
+                                                                )
+                                                            }
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
             {importing && (
                 <ImportStatementModal
                     account={account}
-                    existing={rows}
                     onClose={() => setImporting(false)}
                     onImported={() => {
                         setImporting(false);
@@ -460,7 +568,9 @@ function useStatementPdf(account: RecordData) {
                 },
                 statement: {
                     ...detail.data,
-                    categories: categoryLabels(detail.data.categories),
+                    categories: detail.data.category
+                        ? categoryLabel(detail.data.category)
+                        : "—",
                 },
                 lines: detail.data.lines,
             });
@@ -513,9 +623,16 @@ function StatementLinesModal({
                         <dd>{money(statement.closing_balance)}</dd>
                     </div>
                     <div>
-                        <dt>Categories</dt>
+                        <dt>Category</dt>
                         <dd>
-                            <CategoryBadges keys={statement.categories} />
+                            <CategoryBadges
+                                keys={
+                                    statement.category
+                                        ? [statement.category]
+                                        : []
+                                }
+                                empty="No category"
+                            />
                         </dd>
                     </div>
                     <div>
@@ -630,20 +747,103 @@ function TransactionTable({
     );
 }
 
-function ImportStatementModal({
-    account,
-    existing,
+/**
+ * Imports one statement. The user first chooses the person, then one of that person's bank accounts,
+ * then the person's business role the statement is for, so ledgers can be kept per person and role.
+ * Opened from a bank account, the person and account come from that account and only the role is chosen.
+ */
+/** A person and company fixed in advance, as when importing from that person's ledger in the company. */
+export type StatementOwner = {
+    personId: number;
+    personName: string;
+    companyId: number;
+    companyName: string;
+    roleId?: number | null;
+};
+
+export function ImportStatementModal({
+    account: fixedAccount,
+    owner,
     onClose,
     onImported,
 }: {
-    account: RecordData;
-    existing: Statement[];
+    account?: RecordData;
+    owner?: StatementOwner;
     onClose: () => void;
-    onImported: () => void;
+    onImported: (accountId: number) => void;
 }) {
-    const accountCategories = bankAccountCategories.filter(
-        ([key]) => account[key] === true,
+    const cache = useQueryClient();
+    const [personId, setPersonId] = useState<number | null>(
+        owner
+            ? owner.personId
+            : fixedAccount?.person_id
+              ? Number(fixedAccount.person_id)
+              : null,
     );
+    const [accountId, setAccountId] = useState<number | null>(
+        fixedAccount ? Number(fixedAccount.id) : null,
+    );
+    const [roleId, setRoleId] = useState<number | null>(owner?.roleId ?? null);
+    const options = useQuery({
+        queryKey: ["bank-statement-import-options", personId],
+        queryFn: () =>
+            api<{ data: ImportOptions }>(
+                `/api/v1/bank-statements/people/${personId}/import-options`,
+            ),
+        enabled: personId !== null,
+    });
+    const personAccounts = options.data?.data.accounts ?? [];
+    const roles = useMemo(
+        () =>
+            (options.data?.data.roles ?? []).filter(
+                (role) => !owner || role.company_id === owner.companyId,
+            ),
+        [options.data, owner],
+    );
+    const account =
+        fixedAccount ??
+        personAccounts.find((item) => Number(item.id) === accountId) ??
+        null;
+    const existingQuery = useQuery({
+        queryKey: ["bank-statements", accountId],
+        queryFn: () => api<{ data: Statement[] }>(statementUrl(accountId)),
+        enabled: accountId !== null,
+    });
+    const existing = useMemo(
+        () => existingQuery.data?.data ?? [],
+        [existingQuery.data],
+    );
+    const accountCategories = bankAccountCategories.filter(
+        ([key]) => account?.[key] === true,
+    );
+    useEffect(() => {
+        if (!options.data) {
+            return;
+        }
+        if (
+            !fixedAccount &&
+            accountId === null &&
+            options.data.data.accounts.length === 1
+        ) {
+            setAccountId(Number(options.data.data.accounts[0].id));
+        }
+        if (roleId === null && roles.length === 1) {
+            setRoleId(roles[0].id);
+        }
+    }, [options.data, roles, fixedAccount, accountId, roleId]);
+    useEffect(() => {
+        const available = bankAccountCategories.filter(
+            ([key]) => account?.[key] === true,
+        );
+        setCategory(available.length === 1 ? available[0][0] : "");
+    }, [account]);
+
+    function choosePerson(value: unknown) {
+        setPersonId(value ? Number(value) : null);
+        setAccountId(null);
+        setRoleId(null);
+    }
+
     const [step, setStep] = useState<"details" | "mapping">("details");
     const [file, setFile] = useState<File | null>(null);
     const [reading, setReading] = useState(false);
@@ -655,9 +855,10 @@ function ImportStatementModal({
     const [dateFormat, setDateFormat] = useState<DateFormat>("DMY");
     const [periodFrom, setPeriodFrom] = useState("");
     const [periodTo, setPeriodTo] = useState("");
-    const [categories, setCategories] = useState<string[]>(
-        accountCategories.length === 1 ? [accountCategories[0][0]] : [],
-    );
+    const [periodSource, setPeriodSource] = useState<
+        "stated" | "transactions" | null
+    >(null);
+    const [category, setCategory] = useState("");
     const [notes, setNotes] = useState("");
     const [skipProblems, setSkipProblems] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
@@ -686,7 +887,8 @@ function ImportStatementModal({
             statement.period_to.slice(0, 10) >= periodFrom,
     );
 
-    function applyRows(next: string[][], from = periodFrom, to = periodTo) {
+    /** Reads the file's rows and takes the period from the file: its stated period, else its first and last transactions. */
+    function applyRows(next: string[][], text: string[]) {
         const header = detectHeaderRow(next);
         const nextMapping = autoMap(
             next[header] ?? [],
@@ -703,15 +905,21 @@ function ImportStatementModal({
         setHeaderRow(header);
         setMapping(nextMapping);
         setDateFormat(format);
-        const suggested = suggestPeriod(
-            next.slice(header + 1),
-            nextMapping,
+        const headingLine = text.indexOf((next[header] ?? []).join(" "));
+        const stated = statedPeriod(
+            headingLine === -1 ? text : text.slice(0, headingLine),
             format,
         );
-        if (suggested && !from && !to) {
+        const suggested =
+            stated ??
+            suggestPeriod(next.slice(header + 1), nextMapping, format);
+        if (suggested) {
             setPeriodFrom(suggested.from);
             setPeriodTo(suggested.to);
         }
+        setPeriodSource(
+            suggested ? (stated ? "stated" : "transactions") : null,
+        );
     }
 
     async function chooseFile(chosen: File | null) {
@@ -731,11 +939,12 @@ function ImportStatementModal({
             chosen.name.toLowerCase().endsWith(".pdf");
         setReading(true);
         try {
-            const next = isPdf
+            const read = isPdf
                 ? await (
                       await import("../lib/pdfStatement")
                   ).readPdfStatement(chosen)
-                : parseCsv(await chosen.text());
+                : null;
+            const next = read ? read.rows : parseCsv(await chosen.text());
             if (next.length < 2) {
                 setReadError(
                     isPdf
@@ -744,7 +953,10 @@ function ImportStatementModal({
                 );
                 return;
             }
-            applyRows(next);
+            applyRows(
+                next,
+                read ? read.text : next.map((row) => row.join(" ")),
+            );
         } catch (error) {
             setReadError(
                 `The file could not be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -754,19 +966,41 @@ function ImportStatementModal({
         }
     }
 
-    const detailsProblem = !file
-        ? "Choose the statement file."
-        : readError ||
-          (reading ? "Reading the file…" : "") ||
-          (!periodFrom || !periodTo
-              ? "Enter the statement period."
-              : periodTo < periodFrom
-                ? "Period To must be on or after Period From."
-                : overlapping.length
-                  ? "Change the period so it does not overlap a statement already imported."
-                  : accountCategories.length && !categories.length
-                    ? "Select at least one account category."
-                    : "");
+    const ownerProblem =
+        fixedAccount && !fixedAccount.person_id
+            ? "Link a person to this bank account first: edit the bank account and choose its Linked Person."
+            : personId === null
+              ? "Select the person."
+              : options.isPending
+                ? "Loading the person's accounts and business roles…"
+                : options.error
+                  ? options.error.message
+                  : !account
+                    ? personAccounts.length
+                        ? "Select the person's bank account."
+                        : "This person has no bank account yet. Add one on the person's Bank Accounts first."
+                    : !roles.length
+                      ? owner
+                          ? `This person has no active business role in ${owner.companyName}. Add one under the person's Company Associations first.`
+                          : "This person has no active business role. Add one under the person's Company Associations first."
+                      : roleId === null
+                        ? "Select the business role this statement is for."
+                        : "";
+    const detailsProblem = ownerProblem
+        ? ownerProblem
+        : !file
+          ? "Choose the statement file."
+          : readError ||
+            (reading ? "Reading the file…" : "") ||
+            (!periodFrom || !periodTo
+                ? "Enter the statement period."
+                : periodTo < periodFrom
+                  ? "Period To must be on or after Period From."
+                  : overlapping.length
+                    ? "Change the period so it does not overlap a statement already imported."
+                    : accountCategories.length && !category
+                      ? "Select the account category (type of money) this statement is for."
+                      : "");
     const amountsMapped =
         mapping.debit !== null ||
         mapping.credit !== null ||
@@ -787,12 +1021,14 @@ function ImportStatementModal({
     const save = useMutation({
         mutationFn: () => {
             const form = new FormData();
+            form.append("person_id", String(personId));
+            form.append("person_classification_id", String(roleId));
             form.append("file", file!);
             form.append("period_from", periodFrom);
             form.append("period_to", periodTo);
-            categories.forEach((category) =>
-                form.append("categories[]", category),
-            );
+            if (category) {
+                form.append("category", category);
+            }
             form.append("notes", notes.trim());
             form.append(
                 "column_mapping",
@@ -818,7 +1054,7 @@ function ImportStatementModal({
                     }),
                 ),
             );
-            return api(statementUrl(account.id), {
+            return api(statementUrl(accountId), {
                 method: "POST",
                 body: form,
             });
@@ -827,7 +1063,16 @@ function ImportStatementModal({
             toast.success(
                 `Imported ${built.lines.length} transaction${built.lines.length === 1 ? "" : "s"}`,
             );
-            onImported();
+            void cache.invalidateQueries({
+                queryKey: ["bank-statements", accountId],
+            });
+            void cache.invalidateQueries({
+                queryKey: ["bank-statements-accounts"],
+            });
+            void cache.invalidateQueries({
+                queryKey: balanceQueryKey(accountId),
+            });
+            onImported(accountId!);
         },
         onError: (error) => {
             if (error instanceof ApiError && Object.keys(error.errors).length) {
@@ -870,268 +1115,472 @@ function ImportStatementModal({
             title="Import Bank Statement"
             description={
                 step === "details"
-                    ? "Step 1 of 2 · Choose the statement file, its period and the account categories it covers."
+                    ? owner
+                        ? `Step 1 of 2 · Choose the bank account and ${owner.personName}'s business role in ${owner.companyName}, then the statement file, its period and its account category.`
+                        : "Step 1 of 2 · Choose the person, their bank account and business role, then the statement file, its period and its account category."
                     : "Step 2 of 2 · Check which file column goes into each field. Columns were matched automatically; change any that are wrong."
             }
         >
             <div className="statement-import">
                 {step === "details" ? (
                     <div className="form-grid">
-                        <div className="field span-two">
-                            <label>Bank Account</label>
-                            <div className="statement-account">
-                                <div className="statement-account-head">
-                                    <span
-                                        className="statement-account-icon"
-                                        aria-hidden="true"
-                                    >
-                                        <Landmark size={18} />
-                                    </span>
-                                    <div className="statement-account-name">
-                                        <strong>
-                                            {display(account.account_title)}
-                                        </strong>
-                                        {account.short_title ? (
-                                            <small>
-                                                {String(account.short_title)}
-                                            </small>
-                                        ) : null}
-                                    </div>
-                                    <CategoryBadges
-                                        keys={accountCategoryKeys(account)}
-                                        empty="No category"
-                                    />
-                                </div>
-                                <dl className="statement-account-facts">
-                                    <div>
-                                        <dt>Account Number</dt>
-                                        <dd className="code-value">
-                                            {display(account.account_number)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt>IBAN</dt>
-                                        <dd className="code-value">
-                                            {display(account.iban)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt>Bank</dt>
-                                        <dd>{display(account.bank_name)}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>Branch</dt>
-                                        <dd>{display(account.branch_name)}</dd>
-                                    </div>
-                                </dl>
-                            </div>
-                        </div>
-                        <div className="field span-two">
-                            <label htmlFor="statement-file">
-                                Statement File{" "}
-                                <span className="required">*</span>
+                        <div className="field">
+                            <label htmlFor="statement-person">
+                                Person <span className="required">*</span>
                             </label>
-                            <div
-                                className={`statement-file-drop${dragging ? " dragging" : ""}${file ? " has-file" : ""}${readError ? " has-error" : ""}`}
-                                onDragOver={(event) => {
-                                    event.preventDefault();
-                                    setDragging(true);
-                                }}
-                                onDragLeave={() => setDragging(false)}
-                                onDrop={(event) => {
-                                    event.preventDefault();
-                                    setDragging(false);
-                                    void chooseFile(
-                                        event.dataTransfer.files?.[0] ?? null,
-                                    );
-                                }}
-                            >
-                                <input
-                                    id="statement-file"
-                                    className="visually-hidden"
-                                    type="file"
-                                    accept=".csv,.txt,.pdf,text/csv,application/pdf"
-                                    onChange={(event) => {
-                                        void chooseFile(
-                                            event.target.files?.[0] ?? null,
-                                        );
-                                        event.target.value = "";
-                                    }}
-                                />
-                                <span
-                                    className="statement-file-icon"
-                                    aria-hidden="true"
-                                >
-                                    {file ? (
-                                        <FileText size={20} />
-                                    ) : (
-                                        <Upload size={20} />
-                                    )}
-                                </span>
-                                {file ? (
-                                    <div className="statement-file-text">
-                                        <strong>{file.name}</strong>
-                                        <small>
-                                            {fileKind(file)} ·{" "}
-                                            {fileSize(file.size)}
-                                        </small>
-                                        {reading ? (
-                                            <span className="muted">
-                                                <Spinner /> Reading the file…
-                                            </span>
-                                        ) : readError ? (
-                                            <span className="field-error">
-                                                {readError}
-                                            </span>
-                                        ) : rows.length ? (
-                                            <span className="statement-file-ok">
-                                                <Check size={12} /> Read{" "}
-                                                {dataRows.length} transaction
-                                                row
-                                                {dataRows.length === 1
-                                                    ? ""
-                                                    : "s"}{" "}
-                                                in {columnCount} columns
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                ) : (
-                                    <div className="statement-file-text">
-                                        <strong>
-                                            Drag the statement file here, or
-                                            choose it from your computer
-                                        </strong>
-                                        <small>
-                                            A CSV or PDF exported from online
-                                            banking · up to 10 MB
-                                        </small>
-                                    </div>
-                                )}
-                                <label
-                                    htmlFor="statement-file"
-                                    className={`btn ${file ? "secondary" : "primary"} statement-file-button`}
-                                >
-                                    {file ? "Change file" : "Choose file"}
-                                </label>
-                            </div>
-                            {(!file || readError) && (
-                                <div className="statement-template-hint">
-                                    <span>
-                                        <strong>No CSV yet?</strong> Download
-                                        the example to see the columns the
-                                        import expects: date, description,
-                                        debit, credit and balance.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className="btn secondary"
-                                        onClick={downloadExample}
-                                    >
-                                        <Download
-                                            size={14}
-                                            aria-hidden="true"
-                                        />{" "}
-                                        Example CSV
-                                    </button>
+                            {owner ? (
+                                <div className="statement-fixed-value">
+                                    {owner.personName}
                                 </div>
+                            ) : fixedAccount ? (
+                                <div className="statement-fixed-value">
+                                    {fixedAccount.person_id
+                                        ? display(fixedAccount.person_name)
+                                        : "No person linked"}
+                                </div>
+                            ) : (
+                                <ReferenceSelect
+                                    id="statement-person"
+                                    label="Person"
+                                    entity="people"
+                                    showCode={false}
+                                    value={personId}
+                                    onChange={choosePerson}
+                                />
                             )}
                         </div>
                         <div className="field">
-                            <label htmlFor="statement-from">
-                                Period From <span className="required">*</span>
+                            <label htmlFor="statement-bank-account">
+                                Bank Account <span className="required">*</span>
                             </label>
-                            <input
-                                id="statement-from"
-                                type="date"
-                                value={periodFrom}
-                                onChange={(event) =>
-                                    setPeriodFrom(event.target.value)
-                                }
-                            />
+                            {fixedAccount ? (
+                                <div className="statement-fixed-value">
+                                    {display(fixedAccount.account_title)}
+                                </div>
+                            ) : (
+                                <select
+                                    id="statement-bank-account"
+                                    value={accountId ?? ""}
+                                    disabled={
+                                        personId === null ||
+                                        !personAccounts.length
+                                    }
+                                    onChange={(event) =>
+                                        setAccountId(
+                                            event.target.value
+                                                ? Number(event.target.value)
+                                                : null,
+                                        )
+                                    }
+                                >
+                                    <option value="">
+                                        {personId === null
+                                            ? "Select the person first"
+                                            : options.isPending
+                                              ? "Loading…"
+                                              : personAccounts.length
+                                                ? "Select a bank account"
+                                                : "No bank account for this person"}
+                                    </option>
+                                    {personAccounts.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {display(item.account_title)}
+                                            {item.account_number
+                                                ? ` · ${String(item.account_number)}`
+                                                : ""}
+                                            {item.bank_name
+                                                ? ` · ${String(item.bank_name)}`
+                                                : ""}
+                                            {item.status === false
+                                                ? " (inactive)"
+                                                : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
                         </div>
-                        <div className="field">
-                            <label htmlFor="statement-to">
-                                Period To <span className="required">*</span>
-                            </label>
-                            <input
-                                id="statement-to"
-                                type="date"
-                                value={periodTo}
-                                min={periodFrom || undefined}
-                                onChange={(event) =>
-                                    setPeriodTo(event.target.value)
-                                }
-                            />
-                        </div>
-                        {overlapping.length > 0 && (
-                            <p
-                                className="statement-warning span-two"
-                                role="status"
-                            >
-                                <AlertCircle size={15} aria-hidden="true" />{" "}
-                                This period overlaps{" "}
-                                {overlapping
-                                    .map(
-                                        (statement) =>
-                                            `${shortDate(statement.period_from)} – ${shortDate(statement.period_to)}`,
-                                    )
-                                    .join(", ")}{" "}
-                                already imported for this account. Its
-                                transactions would be counted twice in the
-                                balance, so delete that statement first or
-                                change the period.
-                            </p>
-                        )}
-                        <fieldset className="field span-two statement-categories">
+                        <fieldset className="field statement-categories">
                             <legend>
-                                Account Categories Covered
+                                Account Category
                                 {accountCategories.length > 0 && (
                                     <span className="required"> *</span>
                                 )}
                             </legend>
-                            {accountCategories.length ? (
-                                <div className="checkbox-grid">
-                                    {accountCategories.map(([key, label]) => (
-                                        <label key={key}>
-                                            <input
-                                                type="checkbox"
-                                                checked={categories.includes(
-                                                    key,
-                                                )}
-                                                onChange={(event) =>
-                                                    setCategories((current) =>
-                                                        event.target.checked
-                                                            ? [...current, key]
-                                                            : current.filter(
-                                                                  (item) =>
-                                                                      item !==
-                                                                      key,
-                                                              ),
-                                                    )
-                                                }
-                                            />
-                                            {label}
-                                        </label>
-                                    ))}
-                                </div>
+                            {!account ? (
+                                <span className="muted">
+                                    Select the bank account first.
+                                </span>
+                            ) : accountCategories.length ? (
+                                <>
+                                    <div
+                                        className="statement-category-choice"
+                                        role="radiogroup"
+                                        aria-label="Account category"
+                                    >
+                                        {accountCategories.map(
+                                            ([key, label]) => (
+                                                <label
+                                                    key={key}
+                                                    className={`category-badge ${key.replace("is_", "")}`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="statement-category"
+                                                        value={key}
+                                                        checked={
+                                                            category === key
+                                                        }
+                                                        onChange={() =>
+                                                            setCategory(key)
+                                                        }
+                                                    />
+                                                    {label}
+                                                </label>
+                                            ),
+                                        )}
+                                    </div>
+                                    <small className="muted">
+                                        The type of money in this statement.
+                                    </small>
+                                </>
                             ) : (
                                 <span className="muted">
                                     This account has no categories linked.
                                 </span>
                             )}
                         </fieldset>
+                        {owner && (
+                            <div className="field span-two">
+                                <label>Company</label>
+                                <div className="statement-fixed-value">
+                                    {owner.companyName}
+                                </div>
+                            </div>
+                        )}
                         <div className="field span-two">
-                            <label htmlFor="statement-notes">Notes</label>
-                            <textarea
-                                id="statement-notes"
-                                rows={2}
-                                maxLength={1000}
-                                value={notes}
+                            <label htmlFor="statement-business-role">
+                                Business Role{" "}
+                                <span className="required">*</span>
+                            </label>
+                            <select
+                                id="statement-business-role"
+                                value={roleId ?? ""}
+                                disabled={personId === null || !roles.length}
                                 onChange={(event) =>
-                                    setNotes(event.target.value)
+                                    setRoleId(
+                                        event.target.value
+                                            ? Number(event.target.value)
+                                            : null,
+                                    )
                                 }
-                            />
+                            >
+                                <option value="">
+                                    {personId === null
+                                        ? "Select the person first"
+                                        : options.isPending
+                                          ? "Loading…"
+                                          : roles.length
+                                            ? owner
+                                                ? "Select the business role"
+                                                : "Select the company and role"
+                                            : owner
+                                              ? "No active business role in this company"
+                                              : "No active business role for this person"}
+                                </option>
+                                {roles.map((role) => (
+                                    <option key={role.id} value={role.id}>
+                                        {owner
+                                            ? (role.business_type_name ??
+                                              role.name)
+                                            : role.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <small className="field-hint">
+                                The person's ledger for this company and role is
+                                kept from this statement.
+                            </small>
                         </div>
+                        {ownerProblem &&
+                        personId !== null &&
+                        !options.isPending ? (
+                            <p
+                                className="statement-warning span-two"
+                                role="status"
+                            >
+                                <AlertCircle size={15} aria-hidden="true" />{" "}
+                                {ownerProblem}
+                            </p>
+                        ) : null}
+                        {fixedAccount && !fixedAccount.person_id ? (
+                            <p
+                                className="statement-warning span-two"
+                                role="status"
+                            >
+                                <AlertCircle size={15} aria-hidden="true" />{" "}
+                                {ownerProblem}
+                            </p>
+                        ) : null}
+                        {account && (
+                            <>
+                                <div className="field span-two">
+                                    <label>Account Details</label>
+                                    <div className="statement-account">
+                                        <div className="statement-account-head">
+                                            <span
+                                                className="statement-account-icon"
+                                                aria-hidden="true"
+                                            >
+                                                <Landmark size={18} />
+                                            </span>
+                                            <div className="statement-account-name">
+                                                <strong>
+                                                    {display(
+                                                        account.account_title,
+                                                    )}
+                                                </strong>
+                                                {account.short_title ? (
+                                                    <small>
+                                                        {String(
+                                                            account.short_title,
+                                                        )}
+                                                    </small>
+                                                ) : null}
+                                            </div>
+                                            <CategoryBadges
+                                                keys={accountCategoryKeys(
+                                                    account,
+                                                )}
+                                                empty="No category"
+                                            />
+                                        </div>
+                                        <dl className="statement-account-facts">
+                                            <div>
+                                                <dt>Account Number</dt>
+                                                <dd className="code-value">
+                                                    {display(
+                                                        account.account_number,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>IBAN</dt>
+                                                <dd className="code-value">
+                                                    {display(account.iban)}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>Bank</dt>
+                                                <dd>
+                                                    {display(account.bank_name)}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>Branch</dt>
+                                                <dd>
+                                                    {display(
+                                                        account.branch_name,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </div>
+                                </div>
+                                <div className="field span-two">
+                                    <label htmlFor="statement-file">
+                                        Statement File{" "}
+                                        <span className="required">*</span>
+                                    </label>
+                                    <div
+                                        className={`statement-file-drop${dragging ? " dragging" : ""}${file ? " has-file" : ""}${readError ? " has-error" : ""}`}
+                                        onDragOver={(event) => {
+                                            event.preventDefault();
+                                            setDragging(true);
+                                        }}
+                                        onDragLeave={() => setDragging(false)}
+                                        onDrop={(event) => {
+                                            event.preventDefault();
+                                            setDragging(false);
+                                            void chooseFile(
+                                                event.dataTransfer.files?.[0] ??
+                                                    null,
+                                            );
+                                        }}
+                                    >
+                                        <input
+                                            id="statement-file"
+                                            className="visually-hidden"
+                                            type="file"
+                                            accept=".csv,.txt,.pdf,text/csv,application/pdf"
+                                            onChange={(event) => {
+                                                void chooseFile(
+                                                    event.target.files?.[0] ??
+                                                        null,
+                                                );
+                                                event.target.value = "";
+                                            }}
+                                        />
+                                        <span
+                                            className="statement-file-icon"
+                                            aria-hidden="true"
+                                        >
+                                            {file ? (
+                                                <FileText size={20} />
+                                            ) : (
+                                                <Upload size={20} />
+                                            )}
+                                        </span>
+                                        {file ? (
+                                            <div className="statement-file-text">
+                                                <strong>{file.name}</strong>
+                                                <small>
+                                                    {fileKind(file)} ·{" "}
+                                                    {fileSize(file.size)}
+                                                </small>
+                                                {reading ? (
+                                                    <span className="muted">
+                                                        <Spinner /> Reading the
+                                                        file…
+                                                    </span>
+                                                ) : readError ? (
+                                                    <span className="field-error">
+                                                        {readError}
+                                                    </span>
+                                                ) : rows.length ? (
+                                                    <span className="statement-file-ok">
+                                                        <Check size={12} /> Read{" "}
+                                                        {dataRows.length}{" "}
+                                                        transaction row
+                                                        {dataRows.length === 1
+                                                            ? ""
+                                                            : "s"}{" "}
+                                                        in {columnCount} columns
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                        ) : (
+                                            <div className="statement-file-text">
+                                                <strong>
+                                                    Drag the statement file
+                                                    here, or choose it from your
+                                                    computer
+                                                </strong>
+                                                <small>
+                                                    A CSV or PDF exported from
+                                                    online banking · up to 10 MB
+                                                </small>
+                                            </div>
+                                        )}
+                                        <label
+                                            htmlFor="statement-file"
+                                            className={`btn ${file ? "secondary" : "primary"} statement-file-button`}
+                                        >
+                                            {file
+                                                ? "Change file"
+                                                : "Choose file"}
+                                        </label>
+                                    </div>
+                                    {(!file || readError) && (
+                                        <div className="statement-template-hint">
+                                            <span>
+                                                <strong>No CSV yet?</strong>{" "}
+                                                Download the example to see the
+                                                columns the import expects:
+                                                date, description, debit, credit
+                                                and balance.
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className="btn secondary"
+                                                onClick={downloadExample}
+                                            >
+                                                <Download
+                                                    size={14}
+                                                    aria-hidden="true"
+                                                />{" "}
+                                                Example CSV
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="field">
+                                    <label htmlFor="statement-from">
+                                        Period From{" "}
+                                        <span className="required">*</span>
+                                    </label>
+                                    <input
+                                        id="statement-from"
+                                        type="date"
+                                        value={periodFrom}
+                                        onChange={(event) => {
+                                            setPeriodFrom(event.target.value);
+                                            setPeriodSource(null);
+                                        }}
+                                    />
+                                </div>
+                                <div className="field">
+                                    <label htmlFor="statement-to">
+                                        Period To{" "}
+                                        <span className="required">*</span>
+                                    </label>
+                                    <input
+                                        id="statement-to"
+                                        type="date"
+                                        value={periodTo}
+                                        min={periodFrom || undefined}
+                                        onChange={(event) => {
+                                            setPeriodTo(event.target.value);
+                                            setPeriodSource(null);
+                                        }}
+                                    />
+                                </div>
+                                <p className="field-hint statement-period-source">
+                                    {periodSource === "stated"
+                                        ? "Period taken from the statement file's heading. Change it if it is wrong."
+                                        : periodSource === "transactions"
+                                          ? "Period taken from the first and last transaction dates in the file. Change it if the statement covers a longer period."
+                                          : file
+                                            ? "Enter the period this statement covers."
+                                            : "Filled in from the statement file once you attach it."}
+                                </p>
+                                {overlapping.length > 0 && (
+                                    <p
+                                        className="statement-warning span-two"
+                                        role="status"
+                                    >
+                                        <AlertCircle
+                                            size={15}
+                                            aria-hidden="true"
+                                        />{" "}
+                                        This period overlaps{" "}
+                                        {overlapping
+                                            .map(
+                                                (statement) =>
+                                                    `${shortDate(statement.period_from)} – ${shortDate(statement.period_to)}`,
+                                            )
+                                            .join(", ")}{" "}
+                                        already imported for this account. Its
+                                        transactions would be counted twice in
+                                        the balance, so delete that statement
+                                        first or change the period.
+                                    </p>
+                                )}
+                                <div className="field span-two">
+                                    <label htmlFor="statement-notes">
+                                        Notes
+                                    </label>
+                                    <textarea
+                                        id="statement-notes"
+                                        rows={2}
+                                        maxLength={1000}
+                                        value={notes}
+                                        onChange={(event) =>
+                                            setNotes(event.target.value)
+                                        }
+                                    />
+                                </div>
+                            </>
+                        )}
                     </div>
                 ) : (
                     <>

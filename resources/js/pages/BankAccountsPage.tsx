@@ -62,6 +62,17 @@ const directoryColumns = [
     },
 ];
 
+const tableColumns = [
+    ...directoryColumns.slice(0, 4),
+    {
+        key: "person_name",
+        label: "Person / Company",
+        render: (item: RecordData) =>
+            display(item.person_name ?? item.company_name) || "—",
+    },
+    ...directoryColumns.slice(4),
+];
+
 export function BankAccountsPage() {
     const { id } = useParams();
     const { pathname } = useLocation();
@@ -92,7 +103,6 @@ export function BankAccountsPage() {
     );
     const [saveThen, setSaveThen] = useState<(() => void) | null>(null);
     const filters = flag ? { [flag]: 1 } : {};
-    const query = view === "all" ? "" : `?view=${view}`;
     const list = useQuery({
         queryKey: ["bank-account-master", view, term, page],
         queryFn: () =>
@@ -118,13 +128,6 @@ export function BankAccountsPage() {
         setMode("view");
         setDirty(false);
     }
-    useEffect(() => {
-        if (!id && !destination && mode !== "create" && list.data?.data[0]) {
-            navigate(`/bank-accounts/${list.data.data[0].id}${query}`, {
-                replace: true,
-            });
-        }
-    }, [id, mode, list.data, navigate, destination, query]);
     useEffect(() => {
         if (destination === pathname) {
             setDestination(null);
@@ -163,6 +166,13 @@ export function BankAccountsPage() {
         attempt(() => {
             discard();
             setDestination(`/bank-accounts/${item.id}`);
+        });
+    }
+    function backToList() {
+        attempt(() => {
+            discard();
+            setSnapshot(undefined);
+            setDestination("/bank-accounts");
         });
     }
     function changeView(next: AccountView) {
@@ -215,6 +225,9 @@ export function BankAccountsPage() {
     return (
         <MasterDetailShell
             exportEntity="bank-accounts"
+            recordOpen={mode === "create" || !!id}
+            onBackToList={backToList}
+            tableColumns={tableColumns}
             title="Bank Accounts"
             icon={<CreditCard size={22} />}
             isCreating={mode === "create"}
@@ -342,6 +355,7 @@ export function BankAccountsPage() {
                                 }
                                 formId={formId}
                                 hideActions
+                                allowCreatePerson={false}
                                 onDirty={setDirty}
                                 onDone={(wasSaved, savedRecord) => {
                                     if (wasSaved) {

@@ -13,7 +13,13 @@ import {
     bankAccountCategories,
     CategoryBadges,
 } from "../components/BankAccountSummary";
-import { BankStatementsSection, shortDate } from "../components/BankStatements";
+import {
+    BankStatementsSection,
+    categoryLabel,
+    ImportStatementModal,
+    shortDate,
+} from "../components/BankStatements";
+import { useSession } from "../lib/session";
 import {
     BalanceBreakdown,
     BalanceHero,
@@ -35,6 +41,7 @@ import {
     ExternalLink,
     FileText,
     Search,
+    Upload,
 } from "../components/icons";
 
 /** One bank account as listed by the statements overview, with its statement counts. */
@@ -46,7 +53,10 @@ export type StatementAccount = RecordData & {
     iban: string | null;
     bank_name: string | null;
     branch_name: string | null;
+    person_name?: string | null;
     statements_count: number;
+    /** How many of the account's statements were imported under each category. */
+    statement_categories?: Record<string, number>;
     statements_max_period_to: string | null;
     statements_max_created_at: string | null;
     balance?: AccountBalanceSummary;
@@ -124,6 +134,7 @@ export function filterStatementAccounts(
                     account.iban,
                     account.bank_name,
                     account.branch_name,
+                    account.person_name,
                 ].some((value) => value?.toLowerCase().includes(term))),
     );
 }
@@ -152,6 +163,31 @@ function useStatementAccounts() {
 }
 
 /** Bank statements by account: the account register, or one account's statements. */
+/** The account's statement count; with a category chosen, only the statements imported under that category. */
+function StatementCount({
+    account,
+    category,
+}: {
+    account: StatementAccount;
+    category: string | null;
+}) {
+    const count = category
+        ? (account.statement_categories?.[category] ?? 0)
+        : account.statements_count;
+    return (
+        <span
+            className={count ? "statement-count" : "statement-count none"}
+            title={
+                category
+                    ? `${count} of ${account.statements_count} statements imported as ${categoryLabel(category)}`
+                    : undefined
+            }
+        >
+            {count}
+        </span>
+    );
+}
+
 export function BankStatementsPage() {
     const { accountId } = useParams();
     return accountId ? (
@@ -170,6 +206,9 @@ function StatementAccountsOverview() {
     )?.[0] ?? "all") as StatementCategory;
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
+    const [importing, setImporting] = useState(false);
+    const { session } = useSession();
+    const canImport = session.permissions.includes("bank-statements.create");
     const all = useMemo(() => accounts.data?.data ?? [], [accounts.data]);
     const counts = useMemo(
         () => countStatementCategories(all, search),
@@ -183,8 +222,11 @@ function StatementAccountsOverview() {
     const current = Math.min(page, last);
     const rows = filtered.slice((current - 1) * pageSize, current * pageSize);
     const total = useMemo(() => totalBalance(filtered), [filtered]);
+    const isCategoryKey = category !== "all" && category !== "none";
     const open = (account: StatementAccount) =>
-        navigate(`/bank-statements/${account.id}`);
+        navigate(
+            `/bank-statements/${account.id}${isCategoryKey ? `?category=${category}` : ""}`,
+        );
 
     function chooseCategory(next: StatementCategory) {
         setPage(1);
@@ -198,7 +240,28 @@ function StatementAccountsOverview() {
             <SectionHeader
                 title="Bank Statements"
                 icon={<FileText size={22} />}
+                actions={
+                    canImport ? (
+                        <button
+                            type="button"
+                            className="btn primary"
+                            onClick={() => setImporting(true)}
+                        >
+                            <Upload size={15} aria-hidden="true" /> Import
+                            Statement
+                        </button>
+                    ) : undefined
+                }
             />
+            {importing && (
+                <ImportStatementModal
+                    onClose={() => setImporting(false)}
+                    onImported={(accountId) => {
+                        setImporting(false);
+                        navigate(`/bank-statements/${accountId}`);
+                    }}
+                />
+            )}
             <section className="panel statement-register">
                 <div className="table-toolbar statement-register-toolbar">
                     <div className="search-input">
@@ -209,7 +272,7 @@ function StatementAccountsOverview() {
                                 setSearch(event.target.value);
                                 setPage(1);
                             }}
-                            placeholder="Search title, account number, IBAN or bank…"
+                            placeholder="Search title, person, account number, IBAN or bank…"
                             aria-label="Search bank accounts"
                         />
                     </div>
@@ -290,6 +353,11 @@ function StatementAccountsOverview() {
                                                         account.account_title,
                                                     )}
                                                 </strong>
+                                                {account.person_name && (
+                                                    <small className="muted block">
+                                                        {account.person_name}
+                                                    </small>
+                                                )}
                                             </td>
                                             <td className="code-value nowrap">
                                                 {display(
@@ -315,15 +383,14 @@ function StatementAccountsOverview() {
                                                 />
                                             </td>
                                             <td className="numeric">
-                                                <span
-                                                    className={
-                                                        account.statements_count
-                                                            ? "statement-count"
-                                                            : "statement-count none"
+                                                <StatementCount
+                                                    account={account}
+                                                    category={
+                                                        isCategoryKey
+                                                            ? category
+                                                            : null
                                                     }
-                                                >
-                                                    {account.statements_count}
-                                                </span>
+                                                />
                                             </td>
                                             <td className="numeric nowrap">
                                                 <strong className="register-balance">

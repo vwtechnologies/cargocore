@@ -27,8 +27,7 @@ export function ExportCsvButton({
             title={`Download every ${label} as a CSV file`}
             aria-label={`Export ${label} as CSV`}
         >
-            <Download size={13} />
-            <span>Export CSV</span>
+            <Download size={15} />
         </a>
     );
 }

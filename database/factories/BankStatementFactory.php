@@ -17,7 +17,7 @@ class BankStatementFactory extends Factory
             'person_bank_account_id' => PersonBankAccount::factory(),
             'period_from' => '2026-10-01',
             'period_to' => '2026-10-31',
-            'categories' => [],
+            'category' => null,
             'original_name' => 'statement.csv',
             'path' => 'bank-statements/missing.csv',
             'mime_type' => 'text/csv',

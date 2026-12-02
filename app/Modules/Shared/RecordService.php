@@ -4,6 +4,8 @@ namespace App\Modules\Shared;
 
 use App\Models\Bank;
 use App\Models\EmployeeProfile;
+use App\Models\Person;
+use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\Record;
 use App\Modules\Access\Access;
@@ -50,7 +52,23 @@ class RecordService
             $data['primary_address'] = $record->addresses->first()?->address_line_1;
         }
         if ($entity === 'people') {
-            $record->loadMissing('city.country');
+            $record->loadMissing('city.country', 'linkedPeople', 'associations.company', 'associations.classifications.businessType');
+            $activeAssociations = $record->associations->filter(fn (PersonCompany $association): bool => (bool) $association->status && (bool) $association->company?->status);
+            $data['company_names'] = $activeAssociations->map(fn (PersonCompany $association): string => $association->company->name)->unique()->sort()->values()->all();
+            $data['companies'] = $activeAssociations
+                ->sortBy(fn (PersonCompany $association): string => mb_strtolower($association->company->name))
+                ->map(fn (PersonCompany $association): array => [
+                    'id' => $association->company_id,
+                    'name' => $association->company->name,
+                    'roles' => $association->classifications->filter(fn (PersonClassification $role): bool => (bool) $role->status)->sortBy('id')->map(fn (PersonClassification $role): array => [
+                        'id' => $role->id,
+                        'business_type_id' => $role->business_type_id,
+                        'name' => $role->businessType?->name ?? 'Unavailable role',
+                    ])->values()->all(),
+                ])->values()->all();
+            $data['linked_people'] = $record->linkedPeople->map(fn (Person $linked): array => ['id' => $linked->id, 'name' => $linked->name, 'status' => (bool) $linked->status])->values()->all();
+            $data['linked_person_ids'] = $record->linkedPeople->pluck('id')->all();
+            $data['display_name'] = $record->displayName();
             $data['city_name'] = $record->city?->status && $record->city?->country?->status ? $record->city->name : null;
         }
         if ($entity === 'banks') {
@@ -65,19 +83,19 @@ class RecordService
             $data['city_name'] = $record->city->name;
         }
         if ($entity === 'officers') {
-            $record->loadMissing('person', 'branch');
-            $data['person_name'] = $record->person?->name;
+            $record->loadMissing('person.linkedPeople', 'branch');
+            $data['person_name'] = $record->person?->displayName();
             $data['branch_name'] = $record->branch?->name ?? 'Bank-wide';
         }
         if ($entity === 'company-addresses') {
             $data['name'] = $record->title.' — '.$record->address_line_1;
         }
         if ($entity === 'accounts' || $entity === 'bank-accounts') {
-            $record->loadMissing('branch.bank', 'branch.city.country', 'company', 'companyAddress', 'person');
+            $record->loadMissing('branch.bank', 'branch.city.country', 'company', 'companyAddress', 'person.linkedPeople');
             $data['company_name'] = $record->company?->name;
             $data['company_address_title'] = $record->companyAddress?->title;
             $data['company_address'] = $record->companyAddress ? trim($record->companyAddress->address_line_1.' '.$record->companyAddress->address_line_2) : null;
-            $data['person_name'] = $record->person?->name;
+            $data['person_name'] = $record->person?->displayName();
             $branch = $record->branch;
             $data += ['bank_id' => $branch?->bank_id, 'country_id' => $branch?->city?->country_id, 'city_id' => $branch?->city_id, 'country_name' => $branch?->city?->country?->name, 'bank_name' => $branch?->bank?->name, 'bank_code' => $branch?->bank?->bank_code, 'city_name' => $branch?->city?->name, 'branch_name' => $branch?->name, 'branch_code' => $branch?->branch_code];
         }
@@ -181,6 +199,8 @@ class RecordService
                 $rules['employee.type_ids'] = ['present_with:employee', 'array', 'max:100'];
                 $rules['employee.type_ids.*'] = ['integer', 'distinct', Rule::exists('employee_types', 'id')->whereNull('deleted_at')->where('status', true)];
                 $rules['employee.version'] = ['present_with:employee', 'integer', 'min:0'];
+                $rules['linked_person_ids'] = ['sometimes', 'array', 'max:50'];
+                $rules['linked_person_ids.*'] = ['integer', 'distinct', Rule::exists('people', 'id')->whereNull('deleted_at'), Rule::notIn(array_filter([$id]))];
             }
             if ($id) {
                 $rules['version'] = ['required', 'integer'];
@@ -191,7 +211,8 @@ class RecordService
             }
             unset($data['version']);
             $employee = $data['employee'] ?? null;
-            unset($data['employee']);
+            $linkedPersonIds = array_key_exists('linked_person_ids', $data) ? array_map('intval', $data['linked_person_ids']) : null;
+            unset($data['employee'], $data['linked_person_ids']);
             if ($entity === 'people' && ($employee !== null || (array_key_exists('is_employee', $data) && (bool) $data['is_employee'] !== (bool) $record?->is_employee))) {
                 Access::authorize($request->user(), 'employee-details', $record && EmployeeProfile::where('person_id', $record->id)->exists() ? 'update' : 'create');
             }
@@ -226,6 +247,9 @@ class RecordService
                 }
             }
             $before = $record?->toArray() ?? [];
+            if ($entity === 'people' && $record) {
+                $before['linked_person_ids'] = $record->linkedPeople()->pluck('people.id')->all();
+            }
             $record ??= new $definition['model'];
             $record->fill($data);
             if ($id) {
@@ -235,6 +259,9 @@ class RecordService
             if ($definition['prefix'] && ! $record->code) {
                 $record->code = $definition['prefix'].'-'.str_pad((string) $record->id, 6, '0', STR_PAD_LEFT);
                 $record->save();
+            }
+            if ($entity === 'people' && $linkedPersonIds !== null) {
+                $this->syncLinkedPeople($request, $record, $linkedPersonIds, $before['linked_person_ids'] ?? []);
             }
             if ($entity === 'people' && $employee !== null) {
                 $record->refresh();
@@ -254,10 +281,34 @@ class RecordService
                 $profile->types()->sync(array_unique([...$retainedTypes, ...$employee['type_ids']]));
                 Audit::record($beforeEmployee ? 'update' : 'create', 'employee-details', $profile->id, $beforeEmployee, $profile->load('types')->toArray());
             }
-            Audit::record($id ? 'update' : 'create', $entity, $record->id, $before, $record->toArray(), $this->companyId($entity, $record), $record->name ?? $record->code);
+            $after = $record->toArray();
+            if ($entity === 'people') {
+                $after['linked_person_ids'] = $record->linkedPeople()->pluck('people.id')->all();
+            }
+            Audit::record($id ? 'update' : 'create', $entity, $record->id, $before, $after, $this->companyId($entity, $record), $record->name ?? $record->code);
 
             return $record->refresh();
         }, 3);
+    }
+
+    /**
+     * Replaces the parties a person is linked to. A newly added link must be an active person the user can see;
+     * links kept from before stay even if that person was deactivated since.
+     *
+     * @param  list<int>  $linkedPersonIds
+     * @param  list<int>  $previousIds
+     */
+    private function syncLinkedPeople(Request $request, Person $person, array $linkedPersonIds, array $previousIds): void
+    {
+        $added = array_values(array_diff($linkedPersonIds, $previousIds));
+        if ($added !== []) {
+            $visible = VisibleRecords::apply(Access::query('people', $request->user()), 'people')->whereKey($added)->count();
+            if ($visible !== count($added)) {
+                DomainRules::fail('linked_person_ids', 'Select active people to link.');
+            }
+        }
+        $person->linkedPeople()->sync($linkedPersonIds);
+        $person->unsetRelation('linkedPeople');
     }
 
     public function delete(Request $request, string $entity, int $id, array $parent): void

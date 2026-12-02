@@ -18,6 +18,8 @@ export function ReferenceSelect({
     readOnly = false,
     lookupPath,
     clearUnavailable = true,
+    exclude = [],
+    knownNames = {},
 }: {
     entity: string;
     value: unknown;
@@ -31,6 +33,10 @@ export function ReferenceSelect({
     readOnly?: boolean;
     lookupPath?: string;
     clearUnavailable?: boolean;
+    /** Record ids never offered, such as the person being edited. */
+    exclude?: number[];
+    /** Names for selected records the lookup no longer returns, such as an inactive person. */
+    knownNames?: Record<number, string>;
 }) {
     const [search, setSearch] = useState("");
     const [open, setOpen] = useState(false);
@@ -91,7 +97,12 @@ export function ReferenceSelect({
         entity === "markas"
             ? String(r.code)
             : String(
-                  r.name ?? r.description ?? r.company_name ?? r.code ?? r.id,
+                  r.display_name ??
+                      r.name ??
+                      r.description ??
+                      r.company_name ??
+                      r.code ??
+                      r.id,
               );
     const selectedRecord = selected.isError
         ? undefined
@@ -158,9 +169,11 @@ export function ReferenceSelect({
                         const record = selectedRecords.get(recordId);
                         const recordName = record
                             ? name(record)
-                            : selected.isPending
-                              ? "Loading…"
-                              : "Unavailable";
+                            : knownNames[recordId]
+                              ? knownNames[recordId]
+                              : selected.isPending
+                                ? "Loading…"
+                                : "Unavailable";
                         return (
                             <span
                                 className="reference-tag"
@@ -265,39 +278,41 @@ export function ReferenceSelect({
                         ) : query.error ? (
                             <p role="alert">{query.error.message}</p>
                         ) : (
-                            query.data?.data.map((r) => (
-                                <button
-                                    type="button"
-                                    key={r.id}
-                                    data-reference-option
-                                    className={
-                                        vals.includes(r.id) ||
-                                        Number(value) === r.id
-                                            ? "chosen"
-                                            : ""
-                                    }
-                                    onClick={() => {
-                                        onChange(
-                                            multiple
-                                                ? vals.includes(r.id)
-                                                    ? vals.filter(
-                                                          (v) => v !== r.id,
-                                                      )
-                                                    : [...vals, r.id]
-                                                : Number(value) === r.id
-                                                  ? null
-                                                  : r.id,
-                                        );
-                                        if (!multiple) setOpen(false);
-                                    }}
-                                >
-                                    {name(r)}
-                                    {showCode &&
-                                        entity !== "employee-types" && (
-                                            <small>{display(r.code)}</small>
-                                        )}
-                                </button>
-                            ))
+                            query.data?.data
+                                .filter((r) => !exclude.includes(r.id))
+                                .map((r) => (
+                                    <button
+                                        type="button"
+                                        key={r.id}
+                                        data-reference-option
+                                        className={
+                                            vals.includes(r.id) ||
+                                            Number(value) === r.id
+                                                ? "chosen"
+                                                : ""
+                                        }
+                                        onClick={() => {
+                                            onChange(
+                                                multiple
+                                                    ? vals.includes(r.id)
+                                                        ? vals.filter(
+                                                              (v) => v !== r.id,
+                                                          )
+                                                        : [...vals, r.id]
+                                                    : Number(value) === r.id
+                                                      ? null
+                                                      : r.id,
+                                            );
+                                            if (!multiple) setOpen(false);
+                                        }}
+                                    >
+                                        {name(r)}
+                                        {showCode &&
+                                            entity !== "employee-types" && (
+                                                <small>{display(r.code)}</small>
+                                            )}
+                                    </button>
+                                ))
                         )}
                         {query.data?.data.length === 0 && (
                             <p>No matching active records.</p>

@@ -163,7 +163,7 @@ export function CountriesPage() {
                 null
             );
         }
-        return countries[0] || null;
+        return null;
     }, [countries, countryRecord, countryError, id, isCreating]);
 
     useEffect(() => {
@@ -280,14 +280,7 @@ export function CountriesPage() {
             setDeletingCountry(false);
             setIsCreating(false);
             setIsEditing(false);
-            const remaining = countries.filter(
-                (c) => c.id !== selectedCountry?.id,
-            );
-            if (remaining.length > 0) {
-                navigate(`/countries/${remaining[0].id}`);
-            } else {
-                navigate("/countries");
-            }
+            navigate("/countries");
         },
         onError: (err: unknown) => {
             const message =
@@ -366,6 +359,14 @@ export function CountriesPage() {
                 status: selectedCountry.status !== false,
             });
         }
+    };
+
+    const handleBackToList = () => {
+        if (!guard.discard()) return;
+        cityTable.current?.reset();
+        setIsCreating(false);
+        setIsEditing(false);
+        navigate("/countries");
     };
 
     const handleSelectItem = (c: RecordData) => {
@@ -476,6 +477,15 @@ export function CountriesPage() {
     return (
         <MasterDetailShell
             exportEntity="countries"
+            recordOpen={isCreating || !!id}
+            onBackToList={handleBackToList}
+            tableColumns={[
+                { key: "short_name", label: "Short Name" },
+                { key: "name", label: "Country Name" },
+                { key: "currency", label: "Currency" },
+                { key: "dial_code", label: "Dial Code" },
+                { key: "display_sequence", label: "Display Order" },
+            ]}
             title="Countries"
             icon={<Globe size={22} />}
             backTo="/"

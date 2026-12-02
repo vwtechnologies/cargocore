@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { display, money } from "../lib/api";
 import type { RecordData } from "../lib/types";
 
@@ -41,6 +41,71 @@ export function CategoryBadges({
                 </span>
             ))}
         </span>
+    );
+}
+
+/** Each category's colour, matching its badge. */
+const categoryColours: Record<string, string> = {
+    is_our_account: "var(--brand)",
+    is_cheque: "#8a5a00",
+    is_beneficiary: "#6b3fa0",
+    is_employee: "#1f5fa8",
+    is_company: "#0f766e",
+    is_other: "#5b6470",
+};
+
+/**
+ * Filter buttons for the account category (type of money) of statements: "All categories", then each category
+ * that has rows or statements; the count shows on hover. Categories with nothing in them are left out.
+ */
+export function CategoryFilter({
+    counts,
+    value,
+    onChange,
+    noun,
+}: {
+    counts: { key: string | null; count: number }[];
+    value: string;
+    onChange: (key: string) => void;
+    noun: [string, string];
+}) {
+    const total = counts.reduce((sum, item) => sum + item.count, 0);
+    const shown = bankAccountCategories.filter(([key]) =>
+        counts.some((item) => item.key === key && item.count > 0),
+    );
+    const countOf = (key: string) =>
+        counts.find((item) => item.key === key)?.count ?? 0;
+    const label = (count: number) =>
+        `${count} ${count === 1 ? noun[0] : noun[1]}`;
+    return (
+        <div
+            className="ledger-roles category-filter"
+            role="group"
+            aria-label="Account category"
+        >
+            <button
+                type="button"
+                className="ledger-role"
+                aria-pressed={value === ""}
+                title={`Show every category · ${label(total)}`}
+                onClick={() => onChange("")}
+            >
+                All categories
+            </button>
+            {shown.map(([key, name]) => (
+                <button
+                    key={key}
+                    type="button"
+                    className="ledger-role"
+                    style={{ "--tag": categoryColours[key] } as CSSProperties}
+                    aria-pressed={value === key}
+                    title={`Show ${name} only · ${label(countOf(key))}`}
+                    onClick={() => onChange(key)}
+                >
+                    {name}
+                </button>
+            ))}
+        </div>
     );
 }
 

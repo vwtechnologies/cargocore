@@ -4,10 +4,13 @@ import { detectHeaderRow } from "./bankStatements";
 export type PdfText = { text: string; x: number; right: number; y: number };
 
 /**
- * Reads a text-based PDF statement in the browser and returns its table as rows of cells.
+ * Reads a text-based PDF statement in the browser and returns its table as rows of cells, and every
+ * line of text on the first page (for the statement period in its heading).
  * Scanned (image-only) PDFs have no text to read, so they return no rows.
  */
-export async function readPdfStatement(file: File): Promise<string[][]> {
+export async function readPdfStatement(
+    file: File,
+): Promise<{ rows: string[][]; text: string[] }> {
     const [pdfjs, worker] = await Promise.all([
         import("pdfjs-dist"),
         import("pdfjs-dist/build/pdf.worker.min.mjs?worker&url"),
@@ -41,7 +44,12 @@ export async function readPdfStatement(file: File): Promise<string[][]> {
     } finally {
         await task.destroy();
     }
-    return pdfTextToRows(pages);
+    return {
+        rows: pdfTextToRows(pages),
+        text: lines(pages[0] ?? []).map((line) =>
+            line.map((item) => item.text).join(" "),
+        ),
+    };
 }
 
 /** Groups text pieces into lines (same height on the page), left to right. */

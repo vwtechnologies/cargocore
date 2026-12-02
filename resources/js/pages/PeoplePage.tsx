@@ -9,6 +9,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { ChildSection, RecordDetails } from "../components/Records";
+import { CompanyTags, type TaggedCompany } from "../components/CompanyTags";
 import { Badge, ErrorState, Loading, useDebounced } from "../components/ui";
 import {
     Building2,
@@ -89,29 +90,26 @@ export function PeoplePage() {
     });
     const person = creating ? undefined : query.data?.data;
     useEffect(() => {
-        if (!id && !creating && !destination && list.data?.data[0])
-            navigate(`/people/${list.data.data[0].id}`, { replace: true });
-    }, [id, creating, destination, list.data, navigate]);
-    useEffect(() => {
-        const scroller = root.current?.querySelector<HTMLElement>(
-            ".company-table-container",
-        );
-        const selected =
-            scroller?.querySelector<HTMLElement>("tr.row-selected");
-        if (!scroller || !selected || creating) return;
-        const row = selected.getBoundingClientRect();
-        const bounds = scroller.getBoundingClientRect();
-        if (row.top < bounds.top) scroller.scrollTop += row.top - bounds.top;
-        else if (row.bottom > bounds.bottom)
-            scroller.scrollTop += row.bottom - bounds.bottom;
-    }, [person?.id, creating, list.data]);
-    useEffect(() => {
         if (destination === pathname) {
             setDestination(null);
         } else if (destination && !guard.dirty) {
             navigate(destination, { replace: true });
         }
     }, [destination, pathname, guard.dirty, navigate]);
+    function backToList() {
+        if (isSaving || !guard.discard()) return;
+        setCreating(false);
+        setEditing(false);
+        setDestination("/people");
+    }
+    /** Opens the person on the Company Associations tab, where their companies and business roles are kept. */
+    function openAssociations(record: RecordData) {
+        if (isSaving || !guard.discard()) return;
+        setCreating(false);
+        setEditing(false);
+        setTab("associations");
+        setDestination(`/people/${record.id}`);
+    }
     function select(record: RecordData) {
         if (isSaving || !guard.discard()) return;
         setCreating(false);
@@ -157,6 +155,51 @@ export function PeoplePage() {
         <div className="people-workspace" ref={root}>
             <MasterDetailShell
                 exportEntity="people"
+                recordOpen={creating || !!id}
+                onBackToList={backToList}
+                tableColumns={[
+                    {
+                        key: "name",
+                        label: "Person",
+                        render: (item) => (
+                            <span className="people-list-person">
+                                <span className="avatar">
+                                    {initials(item.name)}
+                                </span>
+                                <span>
+                                    <strong>
+                                        {String(item.display_name ?? item.name)}
+                                    </strong>
+                                </span>
+                            </span>
+                        ),
+                    },
+                    { key: "father_husband_name", label: "Father / Husband" },
+                    { key: "cnic", label: "CNIC" },
+                    {
+                        key: "company_names",
+                        label: "Companies",
+                        render: (item) => (
+                            <CompanyTags
+                                companies={
+                                    Array.isArray(item.companies)
+                                        ? (item.companies as TaggedCompany[])
+                                        : []
+                                }
+                                personName={String(
+                                    item.display_name ?? item.name,
+                                )}
+                                onOpenCompany={() => openAssociations(item)}
+                                onOpenRole={() => openAssociations(item)}
+                            />
+                        ),
+                    },
+                    {
+                        key: "city_name",
+                        label: "City",
+                        render: (item) => String(item.city_name ?? "—"),
+                    },
+                ]}
                 title="Person Information"
                 icon={<User size={22} />}
                 isEditing={editing}
@@ -206,7 +249,9 @@ export function PeoplePage() {
                             <button
                                 type="button"
                                 className="company-row-btn people-list-person"
-                                aria-label={String(item.name)}
+                                aria-label={String(
+                                    item.display_name ?? item.name,
+                                )}
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     select(item);
@@ -216,11 +261,12 @@ export function PeoplePage() {
                                     {initials(item.name)}
                                 </span>
                                 <span>
-                                    <strong>{String(item.name)}</strong>
-                                    <small>
-                                        {item.code}
-                                        {item.cnic ? ` · ${item.cnic}` : ""}
-                                    </small>
+                                    <strong>
+                                        {String(item.display_name ?? item.name)}
+                                    </strong>
+                                    {item.cnic ? (
+                                        <small>{String(item.cnic)}</small>
+                                    ) : null}
                                 </span>
                             </button>
                         ),
@@ -269,7 +315,11 @@ export function PeoplePage() {
                             <h2>
                                 {creating
                                     ? "New person"
-                                    : String(person?.name ?? "Select a person")}
+                                    : String(
+                                          person?.display_name ??
+                                              person?.name ??
+                                              "Select a person",
+                                      )}
                             </h2>
                             <p>
                                 {person?.code ?? "One record per person"}

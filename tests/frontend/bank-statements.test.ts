@@ -8,6 +8,7 @@ import {
     parseAmount,
     parseCsv,
     parseDate,
+    statedPeriod,
     suggestPeriod,
     sumAmounts,
 } from "../../resources/js/lib/bankStatements";
@@ -221,5 +222,38 @@ describe("bank statement PDF table reading", () => {
             ["01/10/2026", "Opening deposit", "", "5,000.00", "5,000.00"],
             ["05/10/2026", "Cheque 1001", "1,200.50", "", "3,799.50"],
         ]);
+    });
+});
+
+describe("statement period from the file heading", () => {
+    it("reads a stated period in numeric, named-month and ISO forms", () => {
+        expect(
+            statedPeriod(
+                ["National Bank", "Statement Period: 01/10/2026 to 31/10/2026"],
+                "DMY",
+            ),
+        ).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+        expect(
+            statedPeriod(["From 01-Oct-2026 To 31-Oct-2026"], "DMY"),
+        ).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+        expect(statedPeriod(["Period 2026-11-30 - 2026-11-01"], "DMY")).toEqual(
+            { from: "2026-11-01", to: "2026-11-30" },
+        );
+        expect(
+            statedPeriod(["Statement from Oct 1, 2026 to Oct 31, 2026"], "MDY"),
+        ).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+    });
+
+    it("ignores lines without a period and lines with one date", () => {
+        expect(
+            statedPeriod(
+                [
+                    "Date Description Debit Credit",
+                    "01/10/2026 Deposit 05/10/2026",
+                    "Statement date: 31/10/2026",
+                ],
+                "DMY",
+            ),
+        ).toBeNull();
     });
 });

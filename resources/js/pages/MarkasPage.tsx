@@ -76,11 +76,6 @@ export function MarkasPage() {
         setConflict(false);
     }
     useEffect(() => {
-        if (!id && !destination && mode !== "create" && list.data?.data[0]) {
-            navigate(`/markas/${list.data.data[0].id}`, { replace: true });
-        }
-    }, [id, mode, list.data, navigate, destination]);
-    useEffect(() => {
         if (destination === pathname) setDestination(null);
         else if (destination && !dirty && !guard.dirty)
             navigate(destination, { replace: true });
@@ -100,6 +95,17 @@ export function MarkasPage() {
     function attempt(action: () => void) {
         if (dirty) setPendingAction(() => action);
         else action();
+    }
+    function backToList() {
+        attempt(() => {
+            guard.clear();
+            setSnapshot(undefined);
+            setForm(values());
+            setMode("view");
+            setErrors({});
+            setConflict(false);
+            setDestination("/markas");
+        });
     }
     function select(item: RecordData) {
         if (destination) return;
@@ -131,12 +137,16 @@ export function MarkasPage() {
         },
         onSuccess: (response) => {
             guard.clear();
-            load(response.data);
             cache.setQueryData(
                 ["marka-record", String(response.data.id)],
                 response,
             );
-            setDestination(`/markas/${response.data.id}`);
+            setSnapshot(undefined);
+            setForm(values());
+            setMode("view");
+            setErrors({});
+            setConflict(false);
+            setDestination("/markas");
             toast.success("Marka saved successfully");
         },
         onError: (error) => {
@@ -191,6 +201,18 @@ export function MarkasPage() {
     return (
         <MasterDetailShell
             exportEntity="markas"
+            recordOpen={mode === "create" || !!id}
+            onBackToList={backToList}
+            formModal
+            formModalTitle={
+                mode === "create"
+                    ? "New Marka"
+                    : String(snapshot?.code ?? "Marka")
+            }
+            tableColumns={[
+                { key: "code", label: "Marka" },
+                { key: "description", label: "Description" },
+            ]}
             title="Marka"
             icon={<Tag size={22} />}
             isCreating={mode === "create"}

@@ -79,10 +79,6 @@ export function BusinessTypesPage() {
         setConflict(false);
     }
     useEffect(() => {
-        if (!id && !destination && mode !== "create" && list.data?.data[0])
-            navigate(`${base}/${list.data.data[0].id}`, { replace: true });
-    }, [id, mode, list.data, base, navigate, destination]);
-    useEffect(() => {
         if (
             record.data &&
             !destination &&
@@ -104,6 +100,16 @@ export function BusinessTypesPage() {
     function attempt(action: () => void) {
         if (dirty) setPendingNavigation(() => action);
         else action();
+    }
+    function backToList() {
+        attempt(() => {
+            guard.clear();
+            setSnapshot(undefined);
+            setMode("view");
+            setErrors({});
+            setConflict(false);
+            setDestination({ path: base });
+        });
     }
     function select(item: RecordData) {
         if (snapshot?.id === item.id && mode !== "create") {
@@ -137,15 +143,16 @@ export function BusinessTypesPage() {
         },
         onSuccess: (response) => {
             guard.clear();
-            load(response.data, false);
             cache.setQueryData(
                 ["business-role-record", String(response.data.id)],
                 response,
             );
-            setDestination({
-                path: `${base}/${response.data.id}`,
-                replace: true,
-            });
+            // Close the popup and return to the table
+            setSnapshot(undefined);
+            setMode("view");
+            setErrors({});
+            setConflict(false);
+            setDestination({ path: base, replace: true });
             toast.success(`${singular} saved successfully`);
         },
         onError: (error) => {
@@ -201,6 +208,23 @@ export function BusinessTypesPage() {
     return (
         <MasterDetailShell
             exportEntity="business-types"
+            recordOpen={mode === "create" || !!id}
+            onBackToList={backToList}
+            formModal
+            formModalTitle={
+                mode === "create"
+                    ? `New ${singular}`
+                    : String(snapshot?.name ?? singular)
+            }
+            tableColumns={[
+                { key: "name", label: "Business Role" },
+                { key: "code", label: "Code" },
+                {
+                    key: "is_employee",
+                    label: "Employee Role",
+                    render: (item) => (item.is_employee ? "Yes" : "No"),
+                },
+            ]}
             title={title}
             icon={<Tag size={22} />}
             isCreating={mode === "create"}

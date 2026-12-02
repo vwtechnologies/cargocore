@@ -31,6 +31,7 @@ export function RecordForm({
     defaults = {},
     formId,
     hideActions = false,
+    allowCreatePerson = true,
 }: {
     entity: string;
     record?: RecordData;
@@ -42,6 +43,8 @@ export function RecordForm({
     formId?: string;
     /** Hides the built-in Cancel/Save bar when the page header provides those actions. */
     hideActions?: boolean;
+    /** Shows the "Create person" link under a person field. */
+    allowCreatePerson?: boolean;
 }) {
     const { session, refresh } = useSession();
     const definition = session.entities[entity];
@@ -377,6 +380,7 @@ export function RecordForm({
                                                         )}
                                                     />
                                                     {key === "person_id" &&
+                                                        allowCreatePerson &&
                                                         session.entities.people
                                                             .capabilities
                                                             .create && (

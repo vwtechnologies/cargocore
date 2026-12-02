@@ -29,6 +29,7 @@ const empty = {
     comments: "",
     status: true,
     is_employee: false,
+    linked_person_ids: [] as number[],
 };
 type EmployeeResponse = {
     data: (RecordData & { types: { id: number; name: string }[] }) | null;
@@ -52,7 +53,14 @@ function fields(person?: RecordData) {
                 ? canonicalGender(String(person?.[key] ?? ""))
                 : key === "date_of_birth"
                   ? String(person?.[key] ?? "").slice(0, 10)
-                  : (person?.[key] ?? fallback),
+                  : key === "linked_person_ids"
+                    ? (
+                          (person?.linked_person_ids as number[] | undefined) ??
+                          []
+                      )
+                          .map(Number)
+                          .sort((a, b) => a - b)
+                    : (person?.[key] ?? fallback),
         ]),
     );
 }
@@ -154,6 +162,7 @@ export function PersonBasic({
                         date_of_birth: form.date_of_birth || null,
                         gender: form.gender || null,
                         city_id: form.city_id || null,
+                        linked_person_ids: form.linked_person_ids,
                         ...(form.city_id ? { place: null } : {}),
                         ...(creating ? {} : { version: snapshot!.version }),
                     }),
@@ -223,6 +232,12 @@ export function PersonBasic({
         (creating
             ? session.entities.people.capabilities.create
             : session.entities.people.capabilities.update);
+    const linkedPeople =
+        (snapshot?.linked_people as
+            { id: number; name: string; status: boolean }[] | undefined) ?? [];
+    const linkedNames = Object.fromEntries(
+        linkedPeople.map((linked) => [linked.id, linked.name]),
+    );
     function update(key: string, value: unknown) {
         setForm((current) => ({ ...current, [key]: value }));
     }
@@ -387,6 +402,81 @@ export function PersonBasic({
                                         )}
                                     </div>
                                 ))}
+                                <div className="company-field person-linked-parties">
+                                    <label htmlFor="person-linked-parties">
+                                        Linked Parties
+                                    </label>
+                                    {canEdit ? (
+                                        <ReferenceSelect
+                                            id="person-linked-parties"
+                                            label="Linked Parties"
+                                            entity="people"
+                                            multiple
+                                            showCode={false}
+                                            clearUnavailable={false}
+                                            exclude={
+                                                person
+                                                    ? [Number(person.id)]
+                                                    : []
+                                            }
+                                            knownNames={linkedNames}
+                                            value={form.linked_person_ids}
+                                            onChange={(value) =>
+                                                update(
+                                                    "linked_person_ids",
+                                                    (value as number[])
+                                                        .map(Number)
+                                                        .sort((a, b) => a - b),
+                                                )
+                                            }
+                                        />
+                                    ) : (
+                                        <div className="person-readonly-value">
+                                            {linkedPeople.length
+                                                ? linkedPeople.map((linked) => (
+                                                      <span
+                                                          key={linked.id}
+                                                          className={`value-chip${linked.status ? "" : " inactive"}`}
+                                                          title={
+                                                              linked.status
+                                                                  ? undefined
+                                                                  : "Inactive person"
+                                                          }
+                                                      >
+                                                          {linked.name}
+                                                      </span>
+                                                  ))
+                                                : "—"}
+                                        </div>
+                                    )}
+                                    <small className="field-hint">
+                                        Existing parties this person is linked
+                                        to. They show after the name, such as
+                                        Nasir (Bilal, Ijaz).
+                                    </small>
+                                    {(errors.linked_person_ids ||
+                                        errors["linked_person_ids.0"]) && (
+                                        <span
+                                            className="field-error"
+                                            role="alert"
+                                        >
+                                            {[
+                                                ...(errors.linked_person_ids ??
+                                                    []),
+                                                ...Object.entries(errors)
+                                                    .filter(([key]) =>
+                                                        key.startsWith(
+                                                            "linked_person_ids.",
+                                                        ),
+                                                    )
+                                                    .flatMap(
+                                                        ([, messages]) =>
+                                                            messages,
+                                                    ),
+                                            ].join(" ")}
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="company-field person-comments">
                                     <label htmlFor="person-comments">
                                         Comments / Notes

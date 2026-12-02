@@ -98,7 +98,7 @@ export function EmployeeTypesPage() {
             );
             return employeeTypeRecord?.data ?? found ?? null;
         }
-        return employeeTypes[0] || null;
+        return null;
     }, [employeeTypes, employeeTypeRecord, id, isCreating]);
 
     useEffect(() => {
@@ -196,18 +196,15 @@ export function EmployeeTypesPage() {
                 ["employee-type-record", String(savedRecord.id)],
                 response,
             );
-            if (isCreating) {
-                pendingSelection.current = String(savedRecord.id);
-                setIsCreating(false);
-                setIsEditing(false);
-                toast.success("Employee type created successfully");
-                navigate(`/employee-types/${savedRecord.id}`, {
-                    replace: true,
-                });
-            } else {
-                setIsEditing(false);
-                toast.success("Employee type updated successfully");
-            }
+            toast.success(
+                isCreating
+                    ? "Employee type created successfully"
+                    : "Employee type updated successfully",
+            );
+            // Close the popup and return to the table
+            setIsCreating(false);
+            setIsEditing(false);
+            navigate("/employee-types", { replace: true });
         },
         onError: (err: unknown) => {
             const message =
@@ -234,16 +231,7 @@ export function EmployeeTypesPage() {
             setIsDeleting(false);
             setIsCreating(false);
             setIsEditing(false);
-            const remaining = employeeTypes.filter(
-                (e) => e.id !== selectedEmployeeType?.id,
-            );
-            if (remaining.length > 0) {
-                navigate(`/employee-types/${remaining[0].id}`, {
-                    replace: true,
-                });
-            } else {
-                navigate("/employee-types", { replace: true });
-            }
+            navigate("/employee-types", { replace: true });
         },
         onError: (err: unknown) => {
             const message =
@@ -301,6 +289,15 @@ export function EmployeeTypesPage() {
         }
     };
 
+    // Return to the full table
+    const handleBackToList = () => {
+        attemptNavigation(() => {
+            setIsCreating(false);
+            setIsEditing(false);
+            navigate("/employee-types");
+        });
+    };
+
     // Select item from master list
     const handleSelectItem = (item: RecordData) => {
         if (selectedEmployeeType?.id === item.id && !isCreating && !isEditing)
@@ -356,6 +353,18 @@ export function EmployeeTypesPage() {
         <div className="employee-types-workspace">
             <MasterDetailShell
                 exportEntity="employee-types"
+                recordOpen={isCreating || !!id}
+                onBackToList={handleBackToList}
+                formModal
+                formModalTitle={
+                    isCreating
+                        ? "New Employee Type"
+                        : String(selectedEmployeeType?.name || "Employee Type")
+                }
+                tableColumns={[
+                    { key: "name", label: "Employee Type" },
+                    { key: "code", label: "Code" },
+                ]}
                 title="Employee Types"
                 icon={<Contact size={22} />}
                 backTo="/"
@@ -412,15 +421,7 @@ export function EmployeeTypesPage() {
                 isDeletingBusy={deleteMutation.isPending}
             >
                 {/* Right Panel Detail Card (Uniform structure matching Companies) */}
-                <div
-                    className="company-card"
-                    {...(isCreating
-                        ? {
-                              role: "dialog",
-                              "aria-label": "New employee type",
-                          }
-                        : {})}
-                >
+                <div className="company-card">
                     {/* Dark Header */}
                     <div className="company-card-header">
                         <h2 className="company-card-title">

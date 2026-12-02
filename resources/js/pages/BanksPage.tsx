@@ -256,7 +256,7 @@ export function BanksPage() {
         queryFn: () => managementApi<PageResult>("/api/v1/banks?per_page=100"),
     });
     const banks = banksQuery.data?.data ?? [];
-    const selectedId = id ? Number(id) : banks[0]?.id;
+    const selectedId = id ? Number(id) : undefined;
     const bankQuery = useQuery({
         queryKey: ["bank-detail", selectedId],
         queryFn: () =>
@@ -307,10 +307,6 @@ export function BanksPage() {
     const branches = branchesQuery.data?.data ?? [];
     const officers = officersQuery.data?.data ?? [];
     useEffect(() => {
-        if (!id && bank && !creating)
-            navigate(`/banks/${bank.id}`, { replace: true });
-    }, [id, bank, creating, navigate]);
-    useEffect(() => {
         if (
             bankQuery.error instanceof ApiError &&
             bankQuery.error.status === 404
@@ -341,6 +337,9 @@ export function BanksPage() {
     }
     function selectBank(record: RecordData) {
         proceed(() => navigate(`/banks/${record.id}`));
+    }
+    function backToList() {
+        proceed(() => navigate("/banks"));
     }
     function startBank(record?: RecordData) {
         if (!can("banks", record ? "update" : "create")) return;
@@ -683,6 +682,16 @@ export function BanksPage() {
         <div className="bank-workspace">
             <MasterDetailShell
                 exportEntity="banks"
+                recordOpen={creating || !!id}
+                onBackToList={backToList}
+                tableColumns={[
+                    { key: "name", label: "Bank Name" },
+                    { key: "short_name", label: "S. Name" },
+                    { key: "bank_code", label: "Bank Code" },
+                    { key: "swift_code", label: "SWIFT" },
+                    { key: "country_name", label: "Country" },
+                    { key: "help_line", label: "Helpline" },
+                ]}
                 title="Banks"
                 icon={<Landmark size={22} />}
                 isEditing={editing}

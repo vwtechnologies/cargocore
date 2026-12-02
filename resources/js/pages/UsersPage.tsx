@@ -37,7 +37,10 @@ export function UsersPage() {
     useEffect(() => {
         if (editing || creating || !query.data) return;
         setSelected((current) => {
-            if (!current) return query.data.data[0] ?? null;
+            if (!current)
+                return url.get("person_id")
+                    ? (query.data.data[0] ?? null)
+                    : null;
             const latest = query.data.data.find(
                 (record) => record.id === current.id,
             );
@@ -45,9 +48,16 @@ export function UsersPage() {
                 ? latest
                 : current;
         });
-    }, [query.data, editing, creating]);
+    }, [query.data, editing, creating, url]);
     function change(action: () => void) {
         if (!saving && guard.discard()) action();
+    }
+    function backToList() {
+        change(() => {
+            setSelected(null);
+            setCreating(false);
+            setEditing(false);
+        });
     }
     function select(record: RecordData) {
         if (selected?.id === record.id && !creating) return;
@@ -80,6 +90,23 @@ export function UsersPage() {
         <div className="users-workspace">
             <MasterDetailShell
                 title="User Management"
+                recordOpen={creating || !!selected}
+                onBackToList={backToList}
+                tableColumns={[
+                    { key: "username", label: "Username" },
+                    { key: "name", label: "Name" },
+                    {
+                        key: "email",
+                        label: "Email",
+                        render: (record) => String(record.email ?? "—"),
+                    },
+                    { key: "role_name", label: "User Role" },
+                    {
+                        key: "person_name",
+                        label: "Linked Person",
+                        render: (record) => String(record.person_name ?? "—"),
+                    },
+                ]}
                 icon={<Users size={22} />}
                 isEditing={editing}
                 isCreating={creating}

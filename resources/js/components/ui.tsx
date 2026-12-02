@@ -148,6 +148,7 @@ export function Modal({
                 <Dialog.Overlay className="modal-overlay" />
                 <Dialog.Content
                     className={`modal ${wide ? "wide" : ""} ${appearance === "confirmation" ? "confirmation-modal" : ""}`}
+                    {...(description ? {} : { "aria-describedby": undefined })}
                     onPointerDownOutside={(e) => e.preventDefault()}
                     onOpenAutoFocus={(event) => {
                         const focused = document.activeElement;
@@ -190,10 +191,9 @@ export function Modal({
                             >
                                 {title}
                             </Dialog.Title>
-                            {appearance !== "confirmation" && (
+                            {appearance !== "confirmation" && description && (
                                 <Dialog.Description>
-                                    {description ??
-                                        "Changes are saved securely to your workspace."}
+                                    {description}
                                 </Dialog.Description>
                             )}
                         </div>

@@ -26,7 +26,6 @@ import { useSession } from "../lib/session";
 import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { PageActions } from "../components/PageActions";
-import { MobileRecordBrowser } from "../components/MobileRecordBrowser";
 import { useDirectoryDialog } from "../lib/use-directory-dialog";
 import { ApiError } from "../lib/types";
 import type { PageResult, RecordData } from "../lib/types";
@@ -87,7 +86,6 @@ export function CompaniesPage() {
     );
     const lastSelectedSub = useRef<number | null>(null);
     const tableContainerRef = useRef<HTMLDivElement | null>(null);
-    const listPanelRef = useRef<HTMLElement | null>(null);
     const tableRowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
 
     // Delete modal
@@ -145,12 +143,11 @@ export function CompaniesPage() {
         [companiesQuery.data],
     );
 
-    // MUST ALWAYS KEEP FIRST COMPANY SELECTED IF NO ID IN URL
-    const selectedCompanyId = useMemo(() => {
-        if (id) return Number(id);
-        if (companies.length > 0) return Number(companies[0].id);
-        return null;
-    }, [id, companies]);
+    // A company is open only when its id is in the URL; otherwise the page shows the full table.
+    const selectedCompanyId = id ? Number(id) : null;
+    const recordOpen = isCreating || !!id;
+    const [highlightedRow, setHighlightedRow] = useState(0);
+    const [pendingEditId, setPendingEditId] = useState<number | null>(null);
 
     // Fetch selected company detail
     const selectedCompanyQuery = useQuery({
@@ -195,6 +192,12 @@ export function CompaniesPage() {
         const idx = companies.findIndex((c) => c.id === selectedCompanyId);
         return idx >= 0 ? idx : 0;
     }, [companies, selectedCompanyId]);
+    const activeRow = Math.min(highlightedRow, Math.max(0, companies.length - 1));
+
+    // Highlight the company just closed when returning to the table
+    useEffect(() => {
+        if (!recordOpen) setHighlightedRow(selectedIndex);
+    }, [recordOpen, selectedIndex]);
 
     // Fetch sub-companies for selected company
     const subCompaniesQuery = useQuery({
@@ -245,16 +248,6 @@ export function CompaniesPage() {
         }
     }, [editingSubId]);
 
-    // Auto-scroll selected row in table
-    useEffect(() => {
-        if (tableRowRefs.current[selectedIndex]) {
-            tableRowRefs.current[selectedIndex]?.scrollIntoView({
-                block: "nearest",
-                behavior: "smooth",
-            });
-        }
-    }, [selectedIndex]);
-
     // Start inline create
     const handleStartCreate = () => {
         if (!session.entities.companies.capabilities.create) return;
@@ -304,86 +297,80 @@ export function CompaniesPage() {
         tableContainerRef.current?.focus();
     };
 
-    // Table keyboard navigation: Arrow keys navigate rows, Enter starts editing
-    const handleTableKeyDown = (e: React.KeyboardEvent | KeyboardEvent) => {
-        if (viewAllOpen) return;
+    // Opens a company from the table straight into its edit form
+    const openCompany = (company: RecordData) => {
+        attemptNavigation(() => {
+            setIsCreating(false);
+            setIsEditing(false);
+            setPendingEditId(Number(company.id));
+            navigate(`/companies/${company.id}`);
+        });
+    };
 
-        const target = e.target as HTMLElement | null;
-        if (target?.closest("[data-detail-record-region], [role=tablist]"))
-            return;
-        const isInput =
-            target?.tagName === "INPUT" ||
-            target?.tagName === "TEXTAREA" ||
-            target?.tagName === "SELECT";
-        const isSearchInput = target?.closest(".company-search-box") !== null;
-
-        if (isInput) {
-            if (isSearchInput && (e.key === "ArrowDown" || e.key === "Enter")) {
-                e.preventDefault();
-                tableContainerRef.current?.focus();
-                if (
-                    e.key === "Enter" &&
-                    selectedCompany &&
-                    !isEditing &&
-                    !isCreating
-                ) {
-                    handleStartEdit();
-                }
-                return;
-            }
-            if (e.key === "Escape" && (isEditing || isCreating)) {
-                e.preventDefault();
-                handleCancel();
-            }
+    // Closes the open company and returns to the full table
+    const handleBackToList = () => {
+        const leave = () => {
+            setPendingEditId(null);
+            setIsCreating(false);
+            setIsEditing(false);
+            navigate("/companies");
+        };
+        if (guard.dirty) {
+            if (!isSaving && guard.discard()) leave();
             return;
         }
+        attemptNavigation(leave);
+    };
 
+    const moveHighlight = (next: number) => {
+        if (companies.length === 0) return;
+        const index = Math.max(0, Math.min(companies.length - 1, next));
+        setHighlightedRow(index);
+        tableRowRefs.current[index]?.scrollIntoView({
+            block: "nearest",
+            behavior: "smooth",
+        });
+    };
+
+    // Table keyboard navigation: arrow keys move the highlight, Enter opens the company
+    const handleTableKeyDown = (e: React.KeyboardEvent) => {
+        if (viewAllOpen) return;
         if (e.key === "ArrowDown") {
             e.preventDefault();
-            if (companies.length === 0) return;
-            const nextIndex = Math.min(companies.length - 1, selectedIndex + 1);
-            const nextCompany = companies[nextIndex];
-            if (nextCompany) {
-                attemptNavigation(() => {
-                    setIsEditing(false);
-                    setIsCreating(false);
-                    navigate(`/companies/${nextCompany.id}`);
-                });
-            }
+            moveHighlight(activeRow + 1);
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            if (companies.length === 0) return;
-            const prevIndex = Math.max(0, selectedIndex - 1);
-            const prevCompany = companies[prevIndex];
-            if (prevCompany) {
-                attemptNavigation(() => {
-                    setIsEditing(false);
-                    setIsCreating(false);
-                    navigate(`/companies/${prevCompany.id}`);
-                });
-            }
+            moveHighlight(activeRow - 1);
         } else if (e.key === "Enter") {
             e.preventDefault();
-            if (selectedCompany && !isEditing && !isCreating) {
-                handleStartEdit();
-            }
+            const company = companies[activeRow];
+            if (company) openCompany(company);
         }
     };
 
-    useEffect(() => {
-        const onGlobalKey = (e: KeyboardEvent) => {
-            handleTableKeyDown(e);
-        };
-        window.addEventListener("keydown", onGlobalKey);
-        return () => window.removeEventListener("keydown", onGlobalKey);
-    }, [
-        companies,
-        selectedIndex,
-        selectedCompany,
-        isEditing,
-        isCreating,
-        viewAllOpen,
-    ]);
+    const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "ArrowDown" || e.key === "Enter") {
+            e.preventDefault();
+            tableContainerRef.current?.focus();
+        }
+    };
+
+    // Escape in a form field cancels the edit
+    const handleFormKeyDown = (e: React.KeyboardEvent) => {
+        const target = e.target as HTMLElement;
+        if (
+            e.key === "Escape" &&
+            !e.defaultPrevented &&
+            (isEditing || isCreating) &&
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
+            !target.closest("[data-detail-record-region], .subcompany-row-inline-editing")
+        ) {
+            e.preventDefault();
+            handleCancel();
+            return;
+        }
+        handleEnterNav(e);
+    };
 
     // Create company mutation
     const createCompanyMutation = useMutation({
@@ -449,6 +436,23 @@ export function CompaniesPage() {
 
     const isSaving =
         createCompanyMutation.isPending || updateCompanyMutation.isPending;
+
+    // Once the opened company has loaded, start editing it
+    useEffect(() => {
+        if (
+            pendingEditId === null ||
+            isSaving ||
+            isCreating ||
+            !selectedCompanyQuery.data?.data ||
+            Number(selectedCompanyQuery.data.data.id) !== pendingEditId
+        ) {
+            return;
+        }
+        setPendingEditId(null);
+        if (!session.entities.companies.capabilities.update || isEditing) return;
+        // Run after the effect that resets edit state when the company changes.
+        window.setTimeout(handleStartEdit, 0);
+    }, [pendingEditId, isSaving, isCreating, isEditing, selectedCompanyQuery.data]);
 
     const handleSave = () => {
         if (!formData.name.trim()) {
@@ -875,8 +879,8 @@ export function CompaniesPage() {
         setViewAllOpen(false);
         setIsEditing(false);
         setIsCreating(false);
+        setPendingEditId(Number(c.id));
         navigate(`/companies/${c.id}`);
-        toast.info(`Loaded ${c.name} in read-only form`);
     };
 
     useDirectoryDialog(viewAllOpen, viewAllSearchInputRef, () =>
@@ -997,14 +1001,30 @@ export function CompaniesPage() {
     };
 
     return (
-        <div className="company-page-container" ref={shortcutScope}>
+        <div
+            className={`company-page-container ${recordOpen ? "record-form-mode" : "record-table-mode"}`}
+            ref={shortcutScope}
+        >
             {/* Top Page Header */}
             <header className="company-header">
                 <div className="company-header-left">
-                    <Link to="/" className="company-back-btn">
-                        <ArrowLeft size={16} />
-                        <span>Back</span>
-                    </Link>
+                    {recordOpen ? (
+                        <button
+                            type="button"
+                            className="company-back-btn"
+                            onClick={handleBackToList}
+                            aria-label="Back to all companies"
+                            title="Back to all companies"
+                        >
+                            <ArrowLeft size={16} />
+                            <span>Back</span>
+                        </button>
+                    ) : (
+                        <Link to="/" className="company-back-btn">
+                            <ArrowLeft size={16} />
+                            <span>Back</span>
+                        </Link>
+                    )}
 
                     <div className="company-icon-badge">
                         <Building2 size={22} />
@@ -1013,6 +1033,22 @@ export function CompaniesPage() {
                     <div className="company-title-wrap">
                         <h1 className="company-page-title">Companies</h1>
                     </div>
+
+                    {recordOpen && (
+                        <button
+                            type="button"
+                            className="company-view-all-btn record-directory-btn"
+                            onClick={() => {
+                                setViewAllOpen(true);
+                                setViewAllSearch("");
+                                setHighlightedIndex(0);
+                            }}
+                            title="Open another company"
+                            aria-label="View all companies"
+                        >
+                            <Maximize2 size={15} />
+                        </button>
+                    )}
                 </div>
 
                 <PageActions className="company-header-actions">
@@ -1056,6 +1092,8 @@ export function CompaniesPage() {
                                 <span>New</span>
                             </button>
 
+                            {recordOpen && (
+                            <>
                             <button
                                 type="button"
                                 className="btn-company-edit"
@@ -1084,228 +1122,17 @@ export function CompaniesPage() {
                                 <Trash2 size={15} />
                                 <span>Delete</span>
                             </button>
+                            </>
+                            )}
                         </>
                     )}
                 </PageActions>
             </header>
 
-            {/* Split Master-Detail Layout */}
-            <MobileRecordBrowser
-                title="Companies"
-                listRef={listPanelRef}
-                onViewAll={() => {
-                    setViewAllOpen(true);
-                    setViewAllSearch("");
-                    setHighlightedIndex(0);
-                }}
-            />
-            <div className="company-split-layout">
-                {/* Left Master List */}
-                <aside className="company-list-panel" ref={listPanelRef}>
-                    <div className="company-list-topbar">
-                        <span className="company-list-heading">Companies</span>
-                        <span className="company-list-actions">
-                            <ExportCsvButton
-                                entity="companies"
-                                label="companies"
-                            />
-                            <button
-                                type="button"
-                                className="company-view-all-btn"
-                                onClick={() => {
-                                    setViewAllOpen(true);
-                                    setViewAllSearch("");
-                                    setHighlightedIndex(0);
-                                }}
-                                title="View All Companies In Full Table Popup"
-                                aria-label="View all companies"
-                            >
-                                <Maximize2 size={13} />
-                                <span>View All</span>
-                            </button>
-                        </span>
-                    </div>
-
-                    <div className="company-search-box">
-                        <Search size={16} className="company-search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Search records…"
-                            aria-label="Search Companies"
-                            value={search}
-                            onChange={(e) => {
-                                setSearch(e.target.value);
-                                setPage(1);
-                            }}
-                        />
-                    </div>
-
-                    <div
-                        className="company-table-container"
-                        tabIndex={0}
-                        ref={tableContainerRef}
-                        onKeyDown={handleTableKeyDown}
-                        aria-label="Companies Table Navigation"
-                    >
-                        <table className="company-master-table">
-                            <thead>
-                                <tr>
-                                    <th className="company-code-heading">
-                                        Code
-                                    </th>
-                                    <th>Company Name</th>
-                                    <th
-                                        className="master-status-cell"
-                                        aria-label="Status"
-                                    />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {companiesQuery.isPending &&
-                                companies.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={3}
-                                            className="table-loading-cell"
-                                        >
-                                            <Loading />
-                                        </td>
-                                    </tr>
-                                ) : companies.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={3}
-                                            className="table-empty-cell"
-                                        >
-                                            No companies found
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    companies.map((c, idx) => {
-                                        const isSelected =
-                                            selectedCompanyId === c.id;
-                                        return (
-                                            <tr
-                                                key={c.id}
-                                                ref={(el) => {
-                                                    tableRowRefs.current[idx] =
-                                                        el;
-                                                }}
-                                                className={
-                                                    isSelected && !isCreating
-                                                        ? "row-selected"
-                                                        : ""
-                                                }
-                                                onClick={() => {
-                                                    attemptNavigation(() => {
-                                                        setIsCreating(false);
-                                                        setIsEditing(false);
-                                                        navigate(
-                                                            `/companies/${c.id}`,
-                                                        );
-                                                        tableContainerRef.current?.focus();
-                                                    });
-                                                }}
-                                            >
-                                                <td className="code-cell">
-                                                    {String(
-                                                        c.short_name ||
-                                                            c.code ||
-                                                            "",
-                                                    )}
-                                                </td>
-                                                <td className="name-cell">
-                                                    <button
-                                                        type="button"
-                                                        className="company-row-btn"
-                                                        aria-label={String(
-                                                            c.name || "",
-                                                        )}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setIsCreating(
-                                                                false,
-                                                            );
-                                                            setIsEditing(false);
-                                                            navigate(
-                                                                `/companies/${c.id}`,
-                                                            );
-                                                            tableContainerRef.current?.focus();
-                                                        }}
-                                                    >
-                                                        {String(c.name || "")}
-                                                    </button>
-                                                </td>
-                                                <td className="master-status-cell">
-                                                    <StatusIndicator
-                                                        active={
-                                                            c.status !== false
-                                                        }
-                                                    />
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Pagination Footer */}
-                    <div className="company-list-footer">
-                        <span>
-                            {page} of {companiesQuery.data?.meta.last_page || 1}
-                        </span>
-                        <div className="company-pagination-btns">
-                            <button
-                                disabled={page <= 1}
-                                onClick={() => setPage(1)}
-                                title="First Page"
-                            >
-                                <ChevronsLeft size={15} />
-                            </button>
-                            <button
-                                disabled={page <= 1}
-                                onClick={() =>
-                                    setPage((p) => Math.max(1, p - 1))
-                                }
-                                title="Previous Page"
-                            >
-                                <ChevronLeft size={15} />
-                            </button>
-                            <button
-                                disabled={
-                                    !companiesQuery.data ||
-                                    page >= companiesQuery.data.meta.last_page
-                                }
-                                onClick={() => setPage((p) => p + 1)}
-                                title="Next Page"
-                            >
-                                <ChevronRight size={15} />
-                            </button>
-                            <button
-                                disabled={
-                                    !companiesQuery.data ||
-                                    page >= companiesQuery.data.meta.last_page
-                                }
-                                onClick={() =>
-                                    setPage(
-                                        companiesQuery.data?.meta.last_page ||
-                                            1,
-                                    )
-                                }
-                                title="Last Page"
-                            >
-                                <ChevronsRight size={15} />
-                            </button>
-                        </div>
-                    </div>
-                </aside>
-
-                {/* Right Detail Panel - Using <div> to ensure zero top-padding offset */}
-                <div
-                    className="company-detail-panel"
-                    onKeyDown={handleEnterNav}
+            {recordOpen ? (
+                <main
+                    className="company-detail-panel record-form-panel"
+                    onKeyDown={handleFormKeyDown}
                 >
                     {selectedCompanyQuery.isPending &&
                     !selectedCompany &&
@@ -2233,8 +2060,220 @@ export function CompaniesPage() {
                             </button>
                         </div>
                     )}
-                </div>
-            </div>
+                </main>
+            ) : (
+                <section
+                    className="record-table-panel"
+                    aria-label="Companies"
+                >
+                    <div className="record-table-toolbar">
+                        <div className="company-search-box">
+                            <Search size={16} className="company-search-icon" />
+                            <input
+                                type="text"
+                                placeholder="Search records…"
+                                aria-label="Search Companies"
+                                value={search}
+                                onChange={(e) => {
+                                    setSearch(e.target.value);
+                                    setPage(1);
+                                }}
+                                onKeyDown={handleSearchKeyDown}
+                            />
+                        </div>
+                        <span className="company-list-actions">
+                            <ExportCsvButton
+                                entity="companies"
+                                label="companies"
+                            />
+                        </span>
+                    </div>
+
+                    <div
+                        className="view-all-table-wrap record-table-wrap"
+                        tabIndex={0}
+                        ref={tableContainerRef}
+                        onKeyDown={handleTableKeyDown}
+                        role="region"
+                        aria-label="Companies Table Navigation"
+                    >
+                        <table className="view-all-table record-table">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Company Name</th>
+                                    <th>NTN / Tax No.</th>
+                                    <th>Phone</th>
+                                    <th>Website</th>
+                                    <th>Address</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {companiesQuery.isPending &&
+                                companies.length === 0 ? (
+                                    <tr className="view-all-empty-row">
+                                        <td
+                                            colSpan={7}
+                                            className="table-loading-cell"
+                                        >
+                                            <Loading />
+                                        </td>
+                                    </tr>
+                                ) : companies.length === 0 ? (
+                                    <tr className="view-all-empty-row">
+                                        <td
+                                            colSpan={7}
+                                            className="table-empty-cell"
+                                        >
+                                            No companies found
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    companies.map((c, idx) => (
+                                        <tr
+                                            key={c.id}
+                                            ref={(el) => {
+                                                tableRowRefs.current[idx] = el;
+                                            }}
+                                            className={`view-all-row${idx === activeRow ? " record-row-highlight" : ""}`}
+                                            onClick={() => openCompany(c)}
+                                        >
+                                            <td data-label="Code">
+                                                {String(
+                                                    c.short_name ||
+                                                        c.code ||
+                                                        "—",
+                                                )}
+                                            </td>
+                                            <td
+                                                data-label="Company Name"
+                                                className="view-all-primary-cell"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className="company-row-btn"
+                                                    aria-label={String(
+                                                        c.name || "",
+                                                    )}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openCompany(c);
+                                                    }}
+                                                >
+                                                    {String(c.name || "")}
+                                                </button>
+                                            </td>
+                                            <td data-label="NTN / Tax No.">
+                                                {String(c.ntn || "—")}
+                                            </td>
+                                            <td
+                                                data-label="Phone"
+                                                className="record-nowrap-cell"
+                                            >
+                                                {String(
+                                                    c.primary_contact_number ||
+                                                        "—",
+                                                )}
+                                            </td>
+                                            <td
+                                                data-label="Website"
+                                                className="view-all-wide-cell"
+                                            >
+                                                {String(c.website || "—")}
+                                            </td>
+                                            <td
+                                                data-label="Address"
+                                                className="view-all-wide-cell"
+                                            >
+                                                {String(
+                                                    c.primary_address || "—",
+                                                )}
+                                            </td>
+                                            <td
+                                                data-label="Status"
+                                                className="view-all-status-cell"
+                                            >
+                                                <span
+                                                    className={`view-all-badge ${c.status !== false ? "active" : "inactive"}`}
+                                                >
+                                                    {c.status !== false
+                                                        ? "Active"
+                                                        : "Inactive"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Pagination Footer */}
+                    <div className="company-list-footer record-table-footer">
+                        <span>
+                            {companiesQuery.data?.meta.total ?? companies.length}{" "}
+                            {(companiesQuery.data?.meta.total ??
+                                companies.length) === 1
+                                ? "record"
+                                : "records"}{" "}
+                            · Page {page} of{" "}
+                            {companiesQuery.data?.meta.last_page || 1}
+                        </span>
+                        <div className="company-pagination-btns">
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() => setPage(1)}
+                                title="First Page"
+                                aria-label="First page"
+                            >
+                                <ChevronsLeft size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() =>
+                                    setPage((p) => Math.max(1, p - 1))
+                                }
+                                title="Previous Page"
+                                aria-label="Previous page"
+                            >
+                                <ChevronLeft size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                disabled={
+                                    !companiesQuery.data ||
+                                    page >= companiesQuery.data.meta.last_page
+                                }
+                                onClick={() => setPage((p) => p + 1)}
+                                title="Next Page"
+                                aria-label="Next page"
+                            >
+                                <ChevronRight size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                disabled={
+                                    !companiesQuery.data ||
+                                    page >= companiesQuery.data.meta.last_page
+                                }
+                                onClick={() =>
+                                    setPage(
+                                        companiesQuery.data?.meta.last_page ||
+                                            1,
+                                    )
+                                }
+                                title="Last Page"
+                                aria-label="Last page"
+                            >
+                                <ChevronsRight size={15} />
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            )}
 
             {/* Confirm: Delete Company */}
             <Confirm

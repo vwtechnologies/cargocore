@@ -10,11 +10,13 @@ import {
     User,
     SlidersHorizontal,
     Tag,
+    Tags,
     Users,
     KeyRound,
     Database,
     Palette,
     FileText,
+    BookOpen,
 } from "../components/icons";
 import { useSession } from "../lib/session";
 
@@ -27,6 +29,24 @@ type DashboardCardDefinition = {
 };
 
 const dashboardGroups = [
+    {
+        title: "Bank Statements & Ledgers",
+        icon: FileText,
+        cards: [
+            {
+                label: "Bank Statements",
+                path: "/bank-statements",
+                icon: FileText,
+                module: "bank-statements",
+            },
+            {
+                label: "Ledgers",
+                path: "/ledgers",
+                icon: BookOpen,
+                module: "bank-statements",
+            },
+        ] satisfies DashboardCardDefinition[],
+    },
     {
         title: "Master Data",
         icon: Database,
@@ -56,12 +76,6 @@ const dashboardGroups = [
                 module: "person-accounts",
             },
             {
-                label: "Bank Statements",
-                path: "/bank-statements",
-                icon: FileText,
-                module: "bank-statements",
-            },
-            {
                 label: "Employee Types",
                 path: "/employee-types",
                 icon: Contact,
@@ -73,6 +87,12 @@ const dashboardGroups = [
                 path: "/business-types",
                 icon: Tag,
                 module: "business-types",
+            },
+            {
+                label: "Marka",
+                path: "/markas",
+                icon: Tags,
+                module: "markas",
             },
         ] satisfies DashboardCardDefinition[],
     },
@@ -186,7 +206,7 @@ export function Dashboard() {
                 <section
                     className="dash-section"
                     key={group.title}
-                    aria-labelledby={`dashboard-${group.title.replaceAll(" ", "-").toLowerCase()}`}
+                    aria-labelledby={`dashboard-${group.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
                 >
                     <div className="dash-section-header">
                         <span className="dash-section-icon">
@@ -194,7 +214,7 @@ export function Dashboard() {
                         </span>
                         <h2
                             className="dash-section-title"
-                            id={`dashboard-${group.title.replaceAll(" ", "-").toLowerCase()}`}
+                            id={`dashboard-${group.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
                         >
                             {group.title}
                         </h2>

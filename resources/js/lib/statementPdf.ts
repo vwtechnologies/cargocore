@@ -38,7 +38,7 @@ export type StatementPdfData = {
     }[];
 };
 
-type Colours = { brand: string; tint: string };
+export type Colours = { brand: string; tint: string };
 
 const ink = "#10241a";
 const text = "#243a30";
@@ -362,7 +362,7 @@ export function statementDocument(
                             ]),
                             details([
                                 ["Statement Period", period],
-                                ["Categories", statement.categories],
+                                ["Category", statement.categories],
                                 ["Transactions", String(statement.line_count)],
                                 [
                                     "Imported By",
@@ -516,7 +516,7 @@ export function statementDocument(
 }
 
 /** The live brand colours from the appearance settings, so the PDF matches the system theme. */
-function themeColours(): Colours {
+export function themeColours(): Colours {
     const style = getComputedStyle(document.documentElement);
     const read = (name: string, fallback: string) => {
         const value = style.getPropertyValue(name).trim();
@@ -532,12 +532,18 @@ function themeColours(): Colours {
 export async function downloadStatementPdf(
     data: StatementPdfData,
 ): Promise<void> {
+    const pdfMake = await loadPdfMake();
+    await pdfMake
+        .createPdf(statementDocument(data, themeColours()))
+        .download(statementPdfName(data));
+}
+
+/** pdfmake with its fonts, loaded only when a PDF is first made. */
+export async function loadPdfMake() {
     const [{ default: pdfMake }, { default: vfs }] = await Promise.all([
         import("pdfmake/build/pdfmake"),
         import("pdfmake/build/vfs_fonts"),
     ]);
     pdfMake.addVirtualFileSystem(vfs);
-    await pdfMake
-        .createPdf(statementDocument(data, themeColours()))
-        .download(statementPdfName(data));
+    return pdfMake;
 }

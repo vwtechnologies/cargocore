@@ -6,6 +6,10 @@ import { config, type IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
 import {
     faAddressCard,
+    faArrowTrendDown,
+    faArrowTrendUp,
+    faScaleBalanced,
+    faWallet,
     faPalette,
     faRotateLeft,
     faAnglesLeft,
@@ -60,6 +64,7 @@ import {
     faTableColumns,
     faTag,
     faTags,
+    faBookOpen,
     faTrashCan,
     faUpload,
     faUser,
@@ -148,6 +153,7 @@ export const SlidersHorizontal = makeIcon(faSliders);
 export const Star = makeIcon(faStar);
 export const Tag = makeIcon(faTag);
 export const Tags = makeIcon(faTags);
+export const BookOpen = makeIcon(faBookOpen);
 export const Trash2 = makeIcon(faTrashCan);
 export const Upload = makeIcon(faUpload);
 export const User = makeIcon(faUser);
@@ -155,3 +161,7 @@ export const UserCheck = makeIcon(faUserCheck);
 export const UserCog = makeIcon(faUserGear);
 export const Users = makeIcon(faUsers);
 export const X = makeIcon(faXmark);
+export const Wallet = makeIcon(faWallet);
+export const TrendDown = makeIcon(faArrowTrendDown);
+export const TrendUp = makeIcon(faArrowTrendUp);
+export const ScaleBalanced = makeIcon(faScaleBalanced);

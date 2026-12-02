@@ -15,11 +15,10 @@ import {
     ChevronsLeft,
     ChevronsRight,
 } from "./icons";
-import { Loading, Confirm, StatusIndicator } from "./ui";
+import { Loading, Confirm, Modal, StatusIndicator } from "./ui";
 import type { RecordData } from "../lib/types";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { PageActions } from "./PageActions";
-import { MobileRecordBrowser } from "./MobileRecordBrowser";
 import { useDirectoryDialog } from "../lib/use-directory-dialog";
 import { ExportCsvButton, type ExportEntity } from "./ExportCsvButton";
 
@@ -98,7 +97,18 @@ export interface MasterDetailShellProps<T extends RecordData = RecordData> {
     deleteDescription?: string;
     isDeletingBusy?: boolean;
 
-    // Right Panel Content
+    /** True while a record, or a new record, is open. Otherwise the page shows the full table. */
+    recordOpen: boolean;
+    /** Closes the open record and returns to the full table. */
+    onBackToList: () => void;
+    /** Columns of the full table. Defaults to the directory columns. */
+    tableColumns?: MasterColumn<T>[];
+    /** Opens the record form in a popup over the table instead of a full page. For short forms. */
+    formModal?: boolean;
+    /** Popup heading while a record is open in `formModal` mode. */
+    formModalTitle?: string;
+
+    // Record Form Content
     children: React.ReactNode;
 }
 
@@ -138,6 +148,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
 
     page,
     lastPage,
+    totalRecords,
     onPageChange,
 
     viewAllItems,
@@ -152,18 +163,45 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
     deleteDescription = "Are you sure you want to delete this record? This action cannot be undone.",
     isDeletingBusy = false,
 
+    recordOpen,
+    onBackToList,
+    tableColumns,
+    formModal = false,
+    formModalTitle,
+
     children,
 }: MasterDetailShellProps<T>) {
-    const listColumns = columns.filter((column) => column.key !== "status");
     const shortcutScope = useRef<HTMLDivElement>(null);
+    const modalShortcutScope = useRef<HTMLDivElement>(null);
+    /** True while the record form replaces the table on the page. */
+    const pageFormOpen = recordOpen && !formModal;
+    const modalFormOpen = recordOpen && formModal;
     useRecordShortcuts({
         scope: shortcutScope,
         page: true,
         enabled: !isSaving,
         canCreate,
-        canUpdate: canUpdate && hasSelectedItem && !isEditing && !isCreating,
+        canUpdate:
+            canUpdate &&
+            pageFormOpen &&
+            hasSelectedItem &&
+            !isEditing &&
+            !isCreating,
         canSave: !!onSaveShortcut || isEditing || isCreating,
         onNew: onStartCreate,
+        onEdit: onStartEdit,
+        onSave: onSaveShortcut ?? onSave,
+    });
+    useRecordShortcuts({
+        scope: modalShortcutScope,
+        enabled: modalFormOpen && !isSaving,
+        canSave: modalFormOpen && (isEditing || isCreating),
+        canUpdate:
+            modalFormOpen &&
+            canUpdate &&
+            hasSelectedItem &&
+            !isEditing &&
+            !isCreating,
         onEdit: onStartEdit,
         onSave: onSaveShortcut ?? onSave,
     });
@@ -179,6 +217,25 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
             ),
         },
     ];
+    const fullTableColumns: MasterColumn<T>[] = [
+        ...(tableColumns ?? viewAllColumns ?? columns).filter(
+            (column) => column.key !== "status",
+        ),
+        {
+            key: "status",
+            label: "Status",
+            render: (item) => (
+                <span
+                    className={`view-all-badge ${item.status !== false ? "active" : "inactive"}`}
+                >
+                    {item.status !== false ? "Active" : "Inactive"}
+                </span>
+            ),
+        },
+    ];
+    const primaryTableColumn =
+        fullTableColumns.find((column) => column.key === "name")?.key ??
+        fullTableColumns[0]?.key;
     const primaryDirectoryColumn =
         directoryColumns.find((column) => column.key === "name")?.key ??
         directoryColumns[0]?.key;
@@ -192,6 +249,11 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
     const tableContainerRef = useRef<HTMLDivElement | null>(null);
     const listPanelRef = useRef<HTMLElement | null>(null);
     const tableRowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+    const [highlightedRow, setHighlightedRow] = useState(0);
+    const [pendingEditId, setPendingEditId] = useState<
+        number | string | null
+    >(null);
+    const activeRow = Math.max(0, Math.min(highlightedRow, items.length - 1));
 
     const selectedIndex = useMemo(() => {
         if (!selectedId) return 0;
@@ -199,84 +261,86 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
         return idx >= 0 ? idx : 0;
     }, [items, selectedId]);
 
-    // Keyboard navigation in left list
-    const handleTableKeyDown = (e: React.KeyboardEvent | KeyboardEvent) => {
-        if (viewAllOpen) return;
+    // Back on the table, keep the record that was open highlighted.
+    useEffect(() => {
+        if (!recordOpen) setHighlightedRow(selectedIndex);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [recordOpen]);
 
-        const target = e.target as HTMLElement | null;
-        const isInput =
-            target?.tagName === "INPUT" ||
-            target?.tagName === "TEXTAREA" ||
-            target?.tagName === "SELECT";
-        const isSearchInput = target?.closest(".company-search-box") !== null;
+    /** Opens a record from the table straight into its edit form. */
+    function openRecord(item: T, fromDirectory = false) {
+        setPendingEditId(item.id);
+        if (fromDirectory && onSelectFromViewAll) {
+            onSelectFromViewAll(item);
+        } else {
+            onSelectItem(item);
+        }
+    }
 
-        if (isInput) {
-            if (isSearchInput && (e.key === "ArrowDown" || e.key === "Enter")) {
-                e.preventDefault();
-                tableContainerRef.current?.focus();
-                if (
-                    e.key === "Enter" &&
-                    hasSelectedItem &&
-                    !isEditing &&
-                    !isCreating
-                ) {
-                    onStartEdit();
-                }
-            }
-            if (e.key === "Escape" && (isEditing || isCreating)) {
-                e.preventDefault();
-                onCancel();
-            }
+    useEffect(() => {
+        if (
+            pendingEditId === null ||
+            isSaving ||
+            !recordOpen ||
+            isCreating ||
+            !hasSelectedItem ||
+            selectedId !== pendingEditId
+        ) {
             return;
         }
+        setPendingEditId(null);
+        if (!canUpdate || isEditing) return;
+        // Run after the page's own effects for the new record, which may reset its edit state.
+        window.setTimeout(onStartEdit, 0);
+    }, [
+        pendingEditId,
+        recordOpen,
+        isCreating,
+        hasSelectedItem,
+        selectedId,
+        canUpdate,
+        isEditing,
+        isSaving,
+        onStartEdit,
+    ]);
 
+    function backToList() {
+        setPendingEditId(null);
+        onBackToList();
+    }
+
+    function moveHighlight(next: number) {
+        if (items.length === 0) return;
+        const index = Math.max(0, Math.min(items.length - 1, next));
+        setHighlightedRow(index);
+        tableRowRefs.current[index]?.scrollIntoView({
+            block: "nearest",
+            behavior: "smooth",
+        });
+    }
+
+    // Keyboard navigation in the full table
+    const handleTableKeyDown = (e: React.KeyboardEvent) => {
+        if (viewAllOpen) return;
         if (e.key === "ArrowDown") {
             e.preventDefault();
-            if (items.length === 0) return;
-            const nextIndex = Math.min(items.length - 1, selectedIndex + 1);
-            const nextItem = items[nextIndex];
-            if (nextItem) {
-                onSelectItem(nextItem);
-                tableRowRefs.current[nextIndex]?.scrollIntoView({
-                    block: "nearest",
-                    behavior: "smooth",
-                });
-            }
+            moveHighlight(activeRow + 1);
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            if (items.length === 0) return;
-            const prevIndex = Math.max(0, selectedIndex - 1);
-            const prevItem = items[prevIndex];
-            if (prevItem) {
-                onSelectItem(prevItem);
-                tableRowRefs.current[prevIndex]?.scrollIntoView({
-                    block: "nearest",
-                    behavior: "smooth",
-                });
-            }
+            moveHighlight(activeRow - 1);
         } else if (e.key === "Enter") {
             e.preventDefault();
-            if (hasSelectedItem && !isEditing && !isCreating) {
-                onStartEdit();
-            }
+            const item = items[activeRow];
+            if (item) openRecord(item);
         }
     };
 
-    useEffect(() => {
-        const onGlobalKey = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement | null;
-            if (target?.closest(".company-search-box")) handleTableKeyDown(e);
-        };
-        window.addEventListener("keydown", onGlobalKey);
-        return () => window.removeEventListener("keydown", onGlobalKey);
-    }, [
-        items,
-        selectedIndex,
-        hasSelectedItem,
-        isEditing,
-        isCreating,
-        viewAllOpen,
-    ]);
+    const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "ArrowDown" || e.key === "Enter") {
+            e.preventDefault();
+            tableContainerRef.current?.focus();
+        }
+    };
 
     // Universal Enter key navigation to move focus to the next field
     const handleEnterNav = (e: React.KeyboardEvent) => {
@@ -375,11 +439,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
             if (filteredViewAllItems[highlightedIndex]) {
                 const chosen = filteredViewAllItems[highlightedIndex];
                 setViewAllOpen(false);
-                if (onSelectFromViewAll) {
-                    onSelectFromViewAll(chosen);
-                } else {
-                    onSelectItem(chosen);
-                }
+                openRecord(chosen, true);
             }
         } else if (e.key === "Escape") {
             e.preventDefault();
@@ -400,38 +460,65 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
         }
     }, [highlightedIndex, viewAllOpen]);
 
+    const openDirectory = () => {
+        setViewAllOpen(true);
+        setViewAllSearch("");
+        setHighlightedIndex(0);
+    };
+    const listName = titleCaseLabel(listHeading || title);
+
     return (
-        <div className="company-page-container" ref={shortcutScope}>
-            <MobileRecordBrowser
-                title={title}
-                listRef={listPanelRef}
-                onViewAll={() => {
-                    setViewAllOpen(true);
-                    setViewAllSearch("");
-                    setHighlightedIndex(0);
-                }}
-            />
+        <div
+            className={`company-page-container ${pageFormOpen ? "record-form-mode" : "record-table-mode"}`}
+            ref={shortcutScope}
+        >
             {/* Top Page Header (Uniform across all pages) */}
             <header className="company-header">
                 <div className="company-header-left">
-                    <Link
-                        to={backTo}
-                        className="company-back-btn"
-                        aria-label="Back"
-                    >
-                        <ArrowLeft size={16} />
-                        <span>Back</span>
-                    </Link>
+                    {pageFormOpen ? (
+                        <button
+                            type="button"
+                            className="company-back-btn"
+                            onClick={backToList}
+                            disabled={isSaving}
+                            aria-label={`Back to all ${listName.toLowerCase()}`}
+                            title={`Back to all ${listName.toLowerCase()}`}
+                        >
+                            <ArrowLeft size={16} />
+                            <span>Back</span>
+                        </button>
+                    ) : (
+                        <Link
+                            to={backTo}
+                            className="company-back-btn"
+                            aria-label="Back"
+                        >
+                            <ArrowLeft size={16} />
+                            <span>Back</span>
+                        </Link>
+                    )}
 
                     <div className="company-icon-badge">{icon}</div>
 
                     <div className="company-title-wrap">
                         <h1 className="company-page-title">{title}</h1>
                     </div>
+
+                    {pageFormOpen && (
+                        <button
+                            type="button"
+                            className="company-view-all-btn record-directory-btn"
+                            onClick={openDirectory}
+                            title={`Jump to another record in ${listName.toLowerCase()}`}
+                            aria-label={`View all ${title.toLowerCase()}`}
+                        >
+                            <Maximize2 size={15} />
+                        </button>
+                    )}
                 </div>
 
                 <PageActions className="company-header-actions">
-                    {isEditing || isCreating ? (
+                    {pageFormOpen && (isEditing || isCreating) ? (
                         <>
                             <button
                                 type="button"
@@ -470,89 +557,90 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                 <span>{newButtonLabel}</span>
                             </button>
 
-                            <button
-                                type="button"
-                                className="btn-company-edit"
-                                aria-keyshortcuts="Control+e Meta+e"
-                                title="Edit Selected Record (Ctrl/Cmd+E)"
-                                onClick={onStartEdit}
-                                disabled={!hasSelectedItem || !canUpdate}
-                                aria-label="Edit"
-                            >
-                                <Pencil size={15} />
-                                <span>Edit</span>
-                            </button>
+                            {pageFormOpen && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="btn-company-edit"
+                                        aria-keyshortcuts="Control+e Meta+e"
+                                        title="Edit Record (Ctrl/Cmd+E)"
+                                        onClick={onStartEdit}
+                                        disabled={
+                                            !hasSelectedItem || !canUpdate
+                                        }
+                                        aria-label="Edit"
+                                    >
+                                        <Pencil size={15} />
+                                        <span>Edit</span>
+                                    </button>
 
-                            <button
-                                type="button"
-                                className="btn-company-delete"
-                                onClick={onDelete}
-                                disabled={!hasSelectedItem || !canDelete}
-                                aria-label="Delete"
-                            >
-                                <Trash2 size={15} />
-                                <span>Delete</span>
-                            </button>
+                                    <button
+                                        type="button"
+                                        className="btn-company-delete"
+                                        onClick={onDelete}
+                                        disabled={
+                                            !hasSelectedItem || !canDelete
+                                        }
+                                        aria-label="Delete"
+                                    >
+                                        <Trash2 size={15} />
+                                        <span>Delete</span>
+                                    </button>
+                                </>
+                            )}
                         </>
                     )}
                 </PageActions>
             </header>
 
-            {/* Split Master-Detail Layout */}
-            <div className="company-split-layout">
-                {/* Left Master List Panel (Uniform across all pages) */}
-                <aside className="company-list-panel" ref={listPanelRef}>
-                    <div className="company-list-topbar">
-                        <span className="company-list-heading">
-                            {titleCaseLabel(listHeading || title)}
-                        </span>
-                        <span className="company-list-actions">
-                            {exportEntity && (
+            {pageFormOpen ? (
+                <main
+                    className="company-detail-panel record-form-panel"
+                    onKeyDown={handleEnterNav}
+                >
+                    {children}
+                </main>
+            ) : (
+                <section
+                    className="record-table-panel"
+                    ref={listPanelRef}
+                    aria-label={listName}
+                >
+                    <div className="record-table-toolbar">
+                        <div className="company-search-box">
+                            <Search size={16} className="company-search-icon" />
+                            <input
+                                type="text"
+                                placeholder={searchPlaceholder}
+                                value={search}
+                                onChange={(e) => onSearchChange(e.target.value)}
+                                onKeyDown={handleSearchKeyDown}
+                                aria-label={searchAriaLabel}
+                            />
+                        </div>
+                        {listFilters}
+                        {exportEntity && (
+                            <span className="company-list-actions">
                                 <ExportCsvButton
                                     entity={exportEntity}
                                     label={title.toLowerCase()}
                                 />
-                            )}
-                            <button
-                                type="button"
-                                className="company-view-all-btn"
-                                onClick={() => {
-                                    setViewAllOpen(true);
-                                    setViewAllSearch("");
-                                    setHighlightedIndex(0);
-                                }}
-                                title={`View all ${title.toLowerCase()} in full table popup`}
-                                aria-label={`View all ${title.toLowerCase()}`}
-                            >
-                                <Maximize2 size={13} />
-                                <span>View All</span>
-                            </button>
-                        </span>
+                            </span>
+                        )}
                     </div>
-
-                    <div className="company-search-box">
-                        <Search size={16} className="company-search-icon" />
-                        <input
-                            type="text"
-                            placeholder={searchPlaceholder}
-                            value={search}
-                            onChange={(e) => onSearchChange(e.target.value)}
-                            aria-label={searchAriaLabel}
-                        />
-                    </div>
-                    {listFilters}
 
                     <div
-                        className="company-table-container"
+                        className="view-all-table-wrap record-table-wrap"
                         tabIndex={0}
                         ref={tableContainerRef}
                         onKeyDown={handleTableKeyDown}
+                        role="region"
                         aria-label={`${title} Table Navigation`}
                     >
-                        <table className="company-master-table">
+                        <table className="view-all-table record-table">
                             <thead>
                                 <tr>
-                                    {listColumns.map((col) => (
+                                    {fullTableColumns.map((col) => (
                                         <th
                                             key={col.key}
                                             style={
@@ -560,138 +648,99 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                                     ? { width: col.width }
                                                     : undefined
                                             }
-                                            className={col.className}
                                         >
                                             {titleCaseLabel(col.label)}
                                         </th>
                                     ))}
-                                    <th
-                                        className="master-status-cell"
-                                        aria-label="Status"
-                                    >
-                                        <span className="visually-hidden">
-                                            Status
-                                        </span>
-                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {isLoading && items.length === 0 ? (
-                                    <tr>
+                                    <tr className="view-all-empty-row">
                                         <td
-                                            colSpan={listColumns.length + 1}
+                                            colSpan={fullTableColumns.length}
                                             className="table-loading-cell"
-                                            style={{
-                                                textAlign: "center",
-                                                padding: "30px",
-                                            }}
                                         >
                                             <Loading />
                                         </td>
                                     </tr>
                                 ) : items.length === 0 ? (
-                                    <tr>
+                                    <tr className="view-all-empty-row">
                                         <td
-                                            colSpan={listColumns.length + 1}
+                                            colSpan={fullTableColumns.length}
                                             className="table-empty-cell"
-                                            style={{
-                                                textAlign: "center",
-                                                padding: "30px",
-                                                color: "var(--text-muted)",
-                                            }}
                                         >
                                             {emptyText}
                                         </td>
                                     </tr>
                                 ) : (
-                                    items.map((item, idx) => {
-                                        const isSelected =
-                                            selectedId === item.id;
-                                        return (
-                                            <tr
-                                                key={item.id}
-                                                ref={(el) => {
-                                                    tableRowRefs.current[idx] =
-                                                        el;
-                                                }}
-                                                className={
-                                                    isSelected && !isCreating
-                                                        ? "row-selected"
-                                                        : ""
-                                                }
-                                                onClick={() =>
-                                                    onSelectItem(item)
-                                                }
-                                            >
-                                                {listColumns.map((col) => (
-                                                    <td
-                                                        key={col.key}
-                                                        className={
-                                                            col.className
-                                                        }
-                                                        style={
-                                                            col.width
-                                                                ? {
-                                                                      width: col.width,
-                                                                  }
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        {col.render ? (
-                                                            col.render(
-                                                                item,
-                                                                isSelected,
-                                                            )
-                                                        ) : col.key ===
-                                                          "name" ? (
-                                                            <button
-                                                                type="button"
-                                                                className="company-row-btn"
-                                                                aria-label={String(
-                                                                    item.name ||
-                                                                        "",
-                                                                )}
-                                                                onClick={(
-                                                                    e,
-                                                                ) => {
-                                                                    e.stopPropagation();
-                                                                    onSelectItem(
-                                                                        item,
-                                                                    );
-                                                                }}
-                                                            >
-                                                                {String(
-                                                                    item.name ||
-                                                                        "",
-                                                                )}
-                                                            </button>
-                                                        ) : (
-                                                            String(
-                                                                item[col.key] ??
-                                                                    "—",
-                                                            )
-                                                        )}
-                                                    </td>
-                                                ))}
-                                                <td className="master-status-cell">
-                                                    <StatusIndicator
-                                                        active={
-                                                            item.status !==
-                                                            false
-                                                        }
-                                                    />
+                                    items.map((item, idx) => (
+                                        <tr
+                                            key={item.id}
+                                            ref={(el) => {
+                                                tableRowRefs.current[idx] = el;
+                                            }}
+                                            className={`view-all-row${idx === activeRow ? " record-row-highlight" : ""}`}
+                                            onClick={() => openRecord(item)}
+                                        >
+                                            {fullTableColumns.map((col) => (
+                                                <td
+                                                    key={col.key}
+                                                    data-label={titleCaseLabel(
+                                                        col.label,
+                                                    )}
+                                                    className={
+                                                        col.key ===
+                                                        primaryTableColumn
+                                                            ? "view-all-primary-cell"
+                                                            : col.key ===
+                                                                "status"
+                                                              ? "view-all-status-cell"
+                                                              : col.className
+                                                    }
+                                                >
+                                                    {col.render ? (
+                                                        col.render(
+                                                            item,
+                                                            selectedId ===
+                                                                item.id,
+                                                        )
+                                                    ) : col.key === "name" ? (
+                                                        <button
+                                                            type="button"
+                                                            className="company-row-btn"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                openRecord(
+                                                                    item,
+                                                                );
+                                                            }}
+                                                        >
+                                                            {String(
+                                                                item.name ||
+                                                                    "",
+                                                            )}
+                                                        </button>
+                                                    ) : (
+                                                        String(
+                                                            item[col.key] ??
+                                                                "—",
+                                                        )
+                                                    )}
                                                 </td>
-                                            </tr>
-                                        );
-                                    })
+                                            ))}
+                                        </tr>
+                                    ))
                                 )}
                             </tbody>
                         </table>
                     </div>
 
                     {/* Pagination Footer */}
-                    <div className="company-list-footer">
+                    <div className="company-list-footer record-table-footer">
                         <span>
+                            {totalRecords}{" "}
+                            {totalRecords === 1 ? "record" : "records"} · Page{" "}
                             {page} of {Math.max(1, lastPage)}
                         </span>
                         <div className="company-pagination-btns">
@@ -700,6 +749,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                 disabled={page <= 1}
                                 onClick={() => onPageChange(1)}
                                 title="First Page"
+                                aria-label="First page"
                             >
                                 <ChevronsLeft size={15} />
                             </button>
@@ -710,6 +760,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                     onPageChange(Math.max(1, page - 1))
                                 }
                                 title="Previous Page"
+                                aria-label="Previous page"
                             >
                                 <ChevronLeft size={15} />
                             </button>
@@ -718,6 +769,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                 disabled={page >= lastPage}
                                 onClick={() => onPageChange(page + 1)}
                                 title="Next Page"
+                                aria-label="Next page"
                             >
                                 <ChevronRight size={15} />
                             </button>
@@ -726,21 +778,14 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                 disabled={page >= lastPage}
                                 onClick={() => onPageChange(lastPage)}
                                 title="Last Page"
+                                aria-label="Last page"
                             >
                                 <ChevronsRight size={15} />
                             </button>
                         </div>
                     </div>
-                </aside>
-
-                {/* Right Detail Panel */}
-                <main
-                    className="company-detail-panel"
-                    onKeyDown={handleEnterNav}
-                >
-                    {children}
-                </main>
-            </div>
+                </section>
+            )}
 
             {/* View All Directory Popup (Uniform modal) */}
             {viewAllOpen && (
@@ -856,17 +901,10 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                                             setViewAllOpen(
                                                                 false,
                                                             );
-                                                            if (
-                                                                onSelectFromViewAll
-                                                            ) {
-                                                                onSelectFromViewAll(
-                                                                    item,
-                                                                );
-                                                            } else {
-                                                                onSelectItem(
-                                                                    item,
-                                                                );
-                                                            }
+                                                            openRecord(
+                                                                item,
+                                                                true,
+                                                            );
                                                         }}
                                                         onMouseEnter={() =>
                                                             setHighlightedIndex(
@@ -952,6 +990,77 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                         </div>
                     </div>
                 </div>
+            )}
+
+            {modalFormOpen && (
+                <Modal
+                    open
+                    onClose={backToList}
+                    title={
+                        formModalTitle ??
+                        (isCreating ? `New ${title}` : title)
+                    }
+                >
+                    <div
+                        ref={modalShortcutScope}
+                        className="record-form-modal"
+                        onKeyDown={handleEnterNav}
+                    >
+                        {children}
+                    </div>
+                    <div className="modal-actions record-form-modal-actions">
+                        {!isCreating && hasSelectedItem && (
+                            <button
+                                type="button"
+                                className="btn danger record-form-modal-delete"
+                                onClick={onDelete}
+                                disabled={!canDelete || isSaving}
+                                aria-label="Delete"
+                            >
+                                <Trash2 size={15} />
+                                <span>Delete</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="btn"
+                            onClick={backToList}
+                            disabled={isSaving}
+                            aria-label={
+                                isEditing || isCreating ? "Cancel" : "Close"
+                            }
+                        >
+                            <X size={15} />
+                            <span>
+                                {isEditing || isCreating ? "Cancel" : "Close"}
+                            </span>
+                        </button>
+                        {isEditing || isCreating ? (
+                            <button
+                                type="button"
+                                className="btn primary"
+                                aria-label="Save record"
+                                aria-keyshortcuts="Control+s Meta+s"
+                                onClick={onSave}
+                                disabled={isSaving}
+                            >
+                                <Check size={16} />
+                                <span>Save</span>
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className="btn primary"
+                                aria-label="Edit"
+                                onClick={onStartEdit}
+                                disabled={!hasSelectedItem || !canUpdate}
+                            >
+                                <Pencil size={15} />
+                                <span>Edit</span>
+                            </button>
+                        )}
+                    </div>
+                </Modal>
             )}
 
             {/* Delete Confirmation Modal */}

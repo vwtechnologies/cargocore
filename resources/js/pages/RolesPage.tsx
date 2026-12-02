@@ -1,5 +1,5 @@
 import { titleCaseLabel } from "../lib/labels";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MasterDetailShell } from "../components/MasterDetailShell";
@@ -94,10 +94,6 @@ export function RolesPage() {
         );
         setMode(edit ? "edit" : "view");
     }
-    useEffect(() => {
-        if (!snapshot && mode !== "create" && query.data?.data[0])
-            load(query.data.data[0], false);
-    }, [query.data, snapshot, mode]);
     const save = useMutation({
         mutationFn: () =>
             api<{ data: RoleData }>(
@@ -124,11 +120,16 @@ export function RolesPage() {
         save.reset();
         load(role);
     }
+    function backToList() {
+        if (save.isPending || !guard.discard()) return;
+        save.reset();
+        setSnapshot(undefined);
+        setMode("view");
+    }
     function cancel() {
         if (!guard.discard()) return;
         save.reset();
-        const role = snapshot ?? query.data?.data[0];
-        if (role) load(role, false);
+        if (snapshot) load(snapshot, false);
         else setMode("view");
     }
     const filtered = (query.data?.data ?? []).filter((role) =>
@@ -148,6 +149,33 @@ export function RolesPage() {
         <div className="role-permissions-workspace">
             <MasterDetailShell
                 title="Role Permissions"
+                recordOpen={mode === "create" || !!snapshot}
+                onBackToList={backToList}
+                tableColumns={[
+                    {
+                        key: "name",
+                        label: "Role Name",
+                        render: (role) => (
+                            <span className="role-list-name">
+                                <span>{String(role.name)}</span>
+                                {role.is_system === true && (
+                                    <LockKeyhole
+                                        size={13}
+                                        aria-label="System role"
+                                    />
+                                )}
+                            </span>
+                        ),
+                    },
+                    {
+                        key: "permissions",
+                        label: "Permissions",
+                        render: (role) =>
+                            role.name === "Super Admin"
+                                ? "All permissions"
+                                : String(role.permissions.length),
+                    },
+                ]}
                 icon={<KeyRound size={22} />}
                 isEditing={mode === "edit"}
                 isCreating={mode === "create"}

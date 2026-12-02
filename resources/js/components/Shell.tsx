@@ -23,6 +23,7 @@ import {
     User,
     Tag,
     Tags,
+    BookOpen,
     Users,
     History,
     ChevronDown,
@@ -67,12 +68,6 @@ const navigationGroups = [
                 module: "person-accounts",
             },
             {
-                label: "Bank Statements",
-                path: "/bank-statements",
-                icon: FileText,
-                module: "bank-statements",
-            },
-            {
                 label: "Employee Types",
                 path: "/employee-types",
                 icon: Contact,
@@ -91,6 +86,25 @@ const navigationGroups = [
                 module: "business-types",
             },
             { label: "Marka", path: "/markas", icon: Tags, module: "markas" },
+        ],
+    },
+    {
+        title: "Statements & Ledgers",
+        dropdown: "ledgers" as const,
+        icon: FileText,
+        items: [
+            {
+                label: "Bank Statements",
+                path: "/bank-statements",
+                icon: FileText,
+                module: "bank-statements",
+            },
+            {
+                label: "Ledgers",
+                path: "/ledgers",
+                icon: BookOpen,
+                module: "bank-statements",
+            },
         ],
     },
     {
@@ -127,7 +141,7 @@ export function Shell() {
     const mobileMenuRef = useRef<HTMLButtonElement>(null);
     const [search, setSearch] = useState(false);
     const [openDropdown, setOpenDropdown] = useState<
-        "master" | "admin" | "company" | "user" | null
+        "master" | "ledgers" | "admin" | "company" | "user" | null
     >(null);
 
     const cache = useQueryClient();
@@ -151,6 +165,11 @@ export function Shell() {
     useEffect(() => {
         setOpenDropdown(null);
         setMobile(false);
+    }, [pagePath]);
+
+    // Each page opens at the top instead of keeping the previous page's scroll position.
+    useEffect(() => {
+        window.scrollTo(0, 0);
     }, [pagePath]);
 
     useEffect(() => {
