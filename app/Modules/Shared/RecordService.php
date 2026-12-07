@@ -4,6 +4,7 @@ namespace App\Modules\Shared;
 
 use App\Models\Bank;
 use App\Models\EmployeeProfile;
+use App\Models\Godown;
 use App\Models\Person;
 use App\Models\PersonClassification;
 use App\Models\PersonCompany;
@@ -69,7 +70,19 @@ class RecordService
             $data['linked_people'] = $record->linkedPeople->map(fn (Person $linked): array => ['id' => $linked->id, 'name' => $linked->name, 'status' => (bool) $linked->status])->values()->all();
             $data['linked_person_ids'] = $record->linkedPeople->pluck('id')->all();
             $data['display_name'] = $record->displayName();
-            $data['city_name'] = $record->city?->status && $record->city?->country?->status ? $record->city->name : null;
+            $data['city_name'] = $record->city?->name;
+        }
+        if ($entity === 'godowns') {
+            $record->loadMissing('city.country', 'companies', 'subCompanies.company');
+            $data['country_id'] = $record->city?->country_id;
+            $data['country_name'] = $record->city?->country?->name;
+            $data['city_name'] = $record->city?->name;
+            $data['company_ids'] = $record->companies->pluck('id')->all();
+            $data['companies'] = $record->companies->map(fn ($company): array => ['id' => $company->id, 'name' => $company->name, 'status' => (bool) $company->status])->values()->all();
+            $data['sub_company_ids'] = $record->subCompanies->pluck('id')->all();
+            $data['sub_companies'] = $record->subCompanies->map(fn ($subCompany): array => [
+                'id' => $subCompany->id, 'name' => $subCompany->name, 'company_id' => $subCompany->company_id, 'company_name' => $subCompany->company?->name, 'status' => (bool) $subCompany->status,
+            ])->values()->all();
         }
         if ($entity === 'banks') {
             $record->loadMissing('country');
@@ -202,6 +215,12 @@ class RecordService
                 $rules['linked_person_ids'] = ['sometimes', 'array', 'max:50'];
                 $rules['linked_person_ids.*'] = ['integer', 'distinct', Rule::exists('people', 'id')->whereNull('deleted_at'), Rule::notIn(array_filter([$id]))];
             }
+            if ($entity === 'godowns') {
+                $rules['company_ids'] = ['sometimes', 'array', 'max:100'];
+                $rules['company_ids.*'] = ['integer', 'distinct', Rule::exists('companies', 'id')->whereNull('deleted_at')];
+                $rules['sub_company_ids'] = ['sometimes', 'array', 'max:200'];
+                $rules['sub_company_ids.*'] = ['integer', 'distinct', Rule::exists('sub_companies', 'id')->whereNull('deleted_at')];
+            }
             if ($id) {
                 $rules['version'] = ['required', 'integer'];
             }
@@ -212,7 +231,11 @@ class RecordService
             unset($data['version']);
             $employee = $data['employee'] ?? null;
             $linkedPersonIds = array_key_exists('linked_person_ids', $data) ? array_map('intval', $data['linked_person_ids']) : null;
-            unset($data['employee'], $data['linked_person_ids']);
+            $godownLinks = $entity === 'godowns' ? [
+                'company_ids' => array_key_exists('company_ids', $data) ? array_map('intval', $data['company_ids']) : null,
+                'sub_company_ids' => array_key_exists('sub_company_ids', $data) ? array_map('intval', $data['sub_company_ids']) : null,
+            ] : null;
+            unset($data['employee'], $data['linked_person_ids'], $data['company_ids'], $data['sub_company_ids']);
             if ($entity === 'people' && ($employee !== null || (array_key_exists('is_employee', $data) && (bool) $data['is_employee'] !== (bool) $record?->is_employee))) {
                 Access::authorize($request->user(), 'employee-details', $record && EmployeeProfile::where('person_id', $record->id)->exists() ? 'update' : 'create');
             }
@@ -250,6 +273,9 @@ class RecordService
             if ($entity === 'people' && $record) {
                 $before['linked_person_ids'] = $record->linkedPeople()->pluck('people.id')->all();
             }
+            if ($record instanceof Godown) {
+                $before += $this->godownLinkIds($record);
+            }
             $record ??= new $definition['model'];
             $record->fill($data);
             if ($id) {
@@ -259,6 +285,9 @@ class RecordService
             if ($definition['prefix'] && ! $record->code) {
                 $record->code = $definition['prefix'].'-'.str_pad((string) $record->id, 6, '0', STR_PAD_LEFT);
                 $record->save();
+            }
+            if ($record instanceof Godown && $godownLinks !== null && array_filter($godownLinks, fn (?array $ids): bool => $ids !== null) !== []) {
+                $this->syncGodownLinks($request, $record, $godownLinks, $before);
             }
             if ($entity === 'people' && $linkedPersonIds !== null) {
                 $this->syncLinkedPeople($request, $record, $linkedPersonIds, $before['linked_person_ids'] ?? []);
@@ -284,6 +313,9 @@ class RecordService
             $after = $record->toArray();
             if ($entity === 'people') {
                 $after['linked_person_ids'] = $record->linkedPeople()->pluck('people.id')->all();
+            }
+            if ($record instanceof Godown) {
+                $after += $this->godownLinkIds($record);
             }
             Audit::record($id ? 'update' : 'create', $entity, $record->id, $before, $after, $this->companyId($entity, $record), $record->name ?? $record->code);
 
@@ -311,6 +343,49 @@ class RecordService
         $person->unsetRelation('linkedPeople');
     }
 
+    /**
+     * The companies and sub-companies a godown is linked to, for the audit history.
+     *
+     * @return array{company_ids: list<int>, sub_company_ids: list<int>}
+     */
+    private function godownLinkIds(Godown $godown): array
+    {
+        return [
+            'company_ids' => $godown->companies()->pluck('companies.id')->all(),
+            'sub_company_ids' => $godown->subCompanies()->pluck('sub_companies.id')->all(),
+        ];
+    }
+
+    /**
+     * Replaces the companies and sub-companies a godown is linked to. Every sub-company must belong to one of the
+     * linked companies. Newly added links must be active; links kept from before stay even if they were deactivated.
+     *
+     * @param  array{company_ids: list<int>|null, sub_company_ids: list<int>|null}  $links
+     * @param  array<string, mixed>  $before
+     */
+    private function syncGodownLinks(Request $request, Godown $godown, array $links, array $before): void
+    {
+        $companyIds = $links['company_ids'] ?? ($before['company_ids'] ?? []);
+        $subCompanyIds = $links['sub_company_ids'] ?? ($before['sub_company_ids'] ?? []);
+        if ($companyIds !== [] || $subCompanyIds !== []) {
+            Access::lookup($request->user(), 'companies');
+        }
+        $addedCompanies = array_values(array_diff($companyIds, $before['company_ids'] ?? []));
+        if ($addedCompanies !== [] && VisibleRecords::apply(Access::query('companies', $request->user()), 'companies')->whereKey($addedCompanies)->count() !== count($addedCompanies)) {
+            DomainRules::fail('company_ids', 'Select active companies only.');
+        }
+        $addedSubCompanies = array_values(array_diff($subCompanyIds, $before['sub_company_ids'] ?? []));
+        if ($addedSubCompanies !== [] && VisibleRecords::apply(Access::query('sub-companies', $request->user()), 'sub-companies')->whereKey($addedSubCompanies)->count() !== count($addedSubCompanies)) {
+            DomainRules::fail('sub_company_ids', 'Select active sub-companies only.');
+        }
+        if ($subCompanyIds !== [] && Access::query('sub-companies', $request->user())->whereKey($subCompanyIds)->whereNotIn('company_id', $companyIds)->exists()) {
+            DomainRules::fail('sub_company_ids', 'Each sub-company must belong to one of the selected companies.');
+        }
+        $godown->companies()->sync($companyIds);
+        $godown->subCompanies()->sync($subCompanyIds);
+        $godown->unsetRelation('companies')->unsetRelation('subCompanies');
+    }
+
     public function delete(Request $request, string $entity, int $id, array $parent): void
     {
         $definition = EntityRegistry::get($entity);
@@ -326,6 +401,10 @@ class RecordService
             $record->version++;
             $record->save();
             $record->delete();
+            if ($record instanceof Godown) {
+                $record->companies()->detach();
+                $record->subCompanies()->detach();
+            }
             Audit::record('delete', $entity, $id, $before, [], $this->companyId($entity, $record), $record->name ?? $record->code);
         });
     }

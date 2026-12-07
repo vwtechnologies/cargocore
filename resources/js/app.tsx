@@ -24,6 +24,8 @@ import { LedgersPage } from "./pages/LedgersPage";
 import { EmployeeTypesPage } from "./pages/EmployeeTypesPage";
 import { BusinessTypesPage } from "./pages/BusinessTypesPage";
 import { MarkasPage } from "./pages/MarkasPage";
+import { ItemsPage } from "./pages/ItemsPage";
+import { GodownsPage } from "./pages/GodownsPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ModulePage } from "./pages/Modules";
 import { UsersPage, RolesPage, AuditPage } from "./pages/Administration";
@@ -171,7 +173,7 @@ const router = createBrowserRouter([
             {
                 path: "ledgers/:personId?/:companyId?",
                 element: (
-                    <PermissionPage permission="bank-statements.view">
+                    <PermissionPage permission="associations.view">
                         <LedgersPage />
                     </PermissionPage>
                 ),
@@ -209,6 +211,22 @@ const router = createBrowserRouter([
                 element: (
                     <PermissionPage permission="markas.view">
                         <MarkasPage />
+                    </PermissionPage>
+                ),
+            },
+            {
+                path: "items/:id?",
+                element: (
+                    <PermissionPage permission="items.view">
+                        <ItemsPage />
+                    </PermissionPage>
+                ),
+            },
+            {
+                path: "godowns/:id?",
+                element: (
+                    <PermissionPage permission="godowns.view">
+                        <GodownsPage />
                     </PermissionPage>
                 ),
             },

@@ -7,7 +7,6 @@ use App\Models\BankStatement;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
 use App\Models\PersonClassification;
-use App\Models\PersonCompany;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -16,13 +15,13 @@ use Tests\ErpTestCase;
 
 class BankStatementImportTest extends ErpTestCase
 {
-    /** @var array{person_id?: int, person_classification_id?: int} */
+    /** @var array{person_id?: int} */
     private array $owner = [];
 
     private const CSV = "Date,Description,Debit,Credit,Balance\n01/10/2026,Opening deposit,,5000.00,5000.00\n";
 
     /**
-     * A bank account whose person has a business role, which the next payloads import statements for.
+     * A bank account of a person, which the next payloads import statements for.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -129,16 +128,19 @@ class BankStatementImportTest extends ErpTestCase
         $this->assertCount(1, Storage::disk('local')->allFiles());
     }
 
-    public function test_account_without_categories_imports_without_a_category(): void
+    public function test_account_without_categories_cannot_import_statements(): void
     {
         Storage::fake('local');
         $this->administrator();
         $account = $this->importAccount();
         $payload = $this->payload();
         $url = "/api/v1/bank-accounts/{$account->id}/statements";
-        $this->post($url, $payload, ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('category');
+        $this->post($url, $payload, ['Accept' => 'application/json'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['category' => 'This bank account has no account category. Edit the bank account and tick its account categories first.']);
         unset($payload['category']);
-        $this->post($url, $payload, ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.category', null);
+        $this->post($url, $payload, ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('category');
+        $this->assertSame(0, BankStatement::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_overview_lists_every_account_with_categories_and_statement_counts(): void
@@ -191,7 +193,7 @@ class BankStatementImportTest extends ErpTestCase
         $this->getJson("/api/v1/bank-accounts/{$account->id}/statements")->assertForbidden();
     }
 
-    public function test_statement_is_imported_for_the_accounts_person_and_one_of_their_business_roles(): void
+    public function test_statement_is_imported_for_the_accounts_person_without_a_business_role(): void
     {
         Storage::fake('local');
         $this->administrator();
@@ -199,39 +201,55 @@ class BankStatementImportTest extends ErpTestCase
         $url = "/api/v1/bank-accounts/{$account->id}/statements";
         $headers = ['Accept' => 'application/json'];
         $other = Person::factory()->create();
-        $otherRole = PersonClassification::factory()->create(['person_company_id' => PersonCompany::factory()->create(['person_id' => $other->id])->id]);
-        $inactiveRole = PersonClassification::factory()->create(['person_company_id' => PersonCompany::factory()->create(['person_id' => $account->person_id])->id, 'status' => false]);
 
-        $this->post($url, $this->payload(['person_id' => null, 'person_classification_id' => null]), $headers)->assertUnprocessable()->assertJsonValidationErrors(['person_id', 'person_classification_id']);
-        $this->post($url, $this->payload(['person_id' => $other->id, 'person_classification_id' => $otherRole->id]), $headers)->assertUnprocessable()->assertJsonValidationErrors('person_id');
-        $this->post($url, $this->payload(['person_classification_id' => $otherRole->id]), $headers)->assertUnprocessable()->assertJsonValidationErrors('person_classification_id');
-        $this->post($url, $this->payload(['person_classification_id' => $inactiveRole->id]), $headers)->assertUnprocessable()->assertJsonValidationErrors('person_classification_id');
+        $this->post($url, $this->payload(['person_id' => null]), $headers)->assertUnprocessable()->assertJsonValidationErrors('person_id');
+        $this->post($url, $this->payload(['person_id' => $other->id]), $headers)->assertUnprocessable()->assertJsonValidationErrors('person_id');
         $this->assertSame(0, BankStatement::count());
 
-        $role = PersonClassification::with('association.company', 'businessType')->findOrFail($this->owner['person_classification_id']);
-        $roleName = $role->association->company->name.' · '.$role->businessType->name;
-        $this->post($url, $this->payload(), $headers)->assertCreated()
+        $statement = $this->post($url, $this->payload(['person_classification_id' => PersonClassification::factory()->create()->id]), $headers)->assertCreated()
             ->assertJsonPath('data.person_id', $account->person_id)
-            ->assertJsonPath('data.person_classification_id', $role->id)
             ->assertJsonPath('data.person_name', $account->person->name)
-            ->assertJsonPath('data.business_role_name', $roleName);
-        $this->getJson($url)->assertOk()->assertJsonPath('data.0.business_role_name', $roleName);
+            ->assertJsonMissingPath('data.person_classification_id')
+            ->assertJsonMissingPath('data.business_role_name')
+            ->json('data');
+        $this->assertDatabaseHas('bank_statements', ['id' => $statement['id'], 'person_classification_id' => null]);
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('data.0.business_role_name');
     }
 
-    public function test_import_options_list_the_persons_bank_accounts_and_active_business_roles(): void
+    public function test_inactive_people_and_bank_accounts_are_not_offered_or_accepted_for_new_imports(): void
+    {
+        Storage::fake('local');
+        $this->administrator();
+        $account = $this->importAccount(['account_title' => 'Active Current', 'is_our_account' => true]);
+        $closed = PersonBankAccount::factory()->create(['person_id' => $account->person_id, 'account_title' => 'Closed Savings', 'is_our_account' => true, 'status' => false]);
+        $headers = ['Accept' => 'application/json'];
+
+        $options = $this->getJson("/api/v1/bank-statements/people/{$account->person_id}/import-options")->assertOk()->json('data');
+        $this->assertSame(['Active Current'], array_column($options['accounts'], 'account_title'));
+        $this->post("/api/v1/bank-accounts/{$closed->id}/statements", $this->payload(), $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors(['person_bank_account_id' => 'This bank account is inactive. Statements can only be imported into an active bank account.']);
+
+        $account->person->update(['status' => false]);
+        $this->getJson("/api/v1/bank-statements/people/{$account->person_id}/import-options")->assertUnprocessable()
+            ->assertJsonFragment(['message' => 'This person is inactive. Statements can only be imported for an active person.']);
+        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $this->payload(), $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors(['person_id' => 'This person is inactive. Statements can only be imported for an active person.']);
+        $this->assertSame(0, BankStatement::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_import_options_list_the_persons_bank_accounts_with_their_categories(): void
     {
         $this->administrator();
         $account = $this->importAccount(['account_title' => 'Nasir Current', 'is_our_account' => true]);
         PersonBankAccount::factory()->create(['account_title' => 'Someone Else']);
-        PersonClassification::factory()->create(['person_company_id' => PersonCompany::factory()->create(['person_id' => $account->person_id])->id, 'status' => false]);
 
         $options = $this->getJson("/api/v1/bank-statements/people/{$account->person_id}/import-options")->assertOk()->json('data');
         $this->assertSame($account->person_id, $options['person']['id']);
         $this->assertSame(['Nasir Current'], array_column($options['accounts'], 'account_title'));
         $this->assertTrue($options['accounts'][0]['is_our_account']);
         $this->assertArrayHasKey('bank_name', $options['accounts'][0]);
-        $this->assertSame([$this->owner['person_classification_id']], array_column($options['roles'], 'id'));
-        $this->assertStringContainsString(' · ', $options['roles'][0]['name']);
+        $this->assertArrayNotHasKey('roles', $options);
 
         $this->actingAs($this->operator(['person-accounts.view', 'bank-statements.view', 'people.view'], 'Statement Viewer'));
         $this->getJson("/api/v1/bank-statements/people/{$account->person_id}/import-options")->assertForbidden();

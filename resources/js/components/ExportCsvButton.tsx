@@ -9,6 +9,8 @@ export type ExportEntity =
     | "employee-types"
     | "business-types"
     | "markas"
+    | "items"
+    | "godowns"
     | "people";
 
 /** Downloads the whole list, inactive records included, as a CSV that opens in Excel. */

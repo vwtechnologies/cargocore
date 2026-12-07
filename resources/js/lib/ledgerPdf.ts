@@ -16,8 +16,6 @@ export type LedgerPdfData = {
     company: { name: string; ntn: string | null };
     /** "All business roles", or the one role the ledger is narrowed to. */
     scope: string;
-    /** "All categories", or the one account category the ledger is narrowed to. */
-    category: string;
     roles: string[];
     summary: {
         opening_balance: string;
@@ -25,14 +23,17 @@ export type LedgerPdfData = {
         total_credit: string;
         closing_balance: string;
     };
+    /** The filters the ledger was narrowed by on screen, so the statement says what it covers. */
+    filters?: { description: string; from: string | null; to: string | null };
     entries: {
         transaction_date: string;
+        entry_type?: "credit" | "debit";
+        party_name?: string | null;
+        payment_mode_label?: string;
+        notes?: string | null;
         description: string;
         reference: string | null;
         business_role_name: string | null;
-        bank_account_title: string | null;
-        /** The category's label, such as "Cheque". */
-        category: string | null;
         debit: string | null;
         credit: string | null;
         balance: string;
@@ -110,11 +111,16 @@ export function ledgerDocument(
 ) {
     const { person, company, summary, entries } = data;
     const showRole = data.roles.length > 1;
-    const showCategory =
-        new Set(data.entries.map((entry) => entry.category)).size > 1;
     const first = entries[0]?.transaction_date;
     const last = entries[entries.length - 1]?.transaction_date;
-    const period = first ? `${pdfDate(first)} – ${pdfDate(last)}` : "—";
+    const from = data.filters?.from ?? null;
+    const to = data.filters?.to ?? null;
+    const period =
+        from || to
+            ? `${from ? pdfDate(from) : "Start"} – ${to ? pdfDate(to) : "Today"}`
+            : first
+              ? `${pdfDate(first)} – ${pdfDate(last)}`
+              : "—";
     const headerCell = (value: string, alignment = "left") => ({
         text: value,
         bold: true,
@@ -138,14 +144,44 @@ export function ledgerDocument(
             }),
         },
         {
-            label: "Description",
-            width: "*",
-            cell: (row) => ({ text: row.description }),
+            label: "Type",
+            width: 40,
+            cell: (row) => ({
+                text: row.entry_type === "debit" ? "Sent" : "Received",
+                color: row.entry_type === "debit" ? debitColour : colours.brand,
+                bold: true,
+            }),
         },
         {
-            label: "Reference",
-            width: 54,
-            cell: (row) => ({ text: row.reference ?? "", color: muted }),
+            label: "Particulars",
+            width: "*",
+            cell: (row) =>
+                row.party_name === undefined
+                    ? { text: row.description }
+                    : {
+                          stack: [
+                              {
+                                  text: `${row.entry_type === "debit" ? "Sent to" : "Received from"} ${row.party_name ?? "—"}`,
+                              },
+                              ...(row.notes
+                                  ? [
+                                        {
+                                            text: row.notes,
+                                            color: muted,
+                                            fontSize: 6.5,
+                                        },
+                                    ]
+                                  : []),
+                          ],
+                      },
+        },
+        {
+            label: "Mode",
+            width: 38,
+            cell: (row) => ({
+                text: row.payment_mode_label ?? row.reference ?? "",
+                color: muted,
+            }),
         },
         ...(showRole
             ? [
@@ -158,30 +194,11 @@ export function ledgerDocument(
                   },
               ]
             : []),
-        ...(showCategory
-            ? [
-                  {
-                      label: "Category",
-                      width: 50,
-                      cell: (row: LedgerPdfData["entries"][number]) => ({
-                          text: row.category ?? "",
-                      }),
-                  },
-              ]
-            : []),
-        {
-            label: "Bank Account",
-            width: 62,
-            cell: (row) => ({
-                text: row.bank_account_title ?? "",
-                color: muted,
-            }),
-        },
     ];
     const blank = columns.slice(1).map(() => ({}));
     const openingRow = [
         {
-            text: "Opening balance",
+            text: from ? `Balance before ${pdfDate(from)}` : "Opening balance",
             italics: true,
             color: muted,
             colSpan: columns.length,
@@ -376,8 +393,12 @@ export function ledgerDocument(
                                 ["Company", company.name],
                                 ["NTN", company.ntn ?? ""],
                                 ["Business Roles", data.scope],
-                                ["Category", data.category],
                                 ["Period", period],
+                                ...(data.filters?.description
+                                    ? ([
+                                          ["Filters", data.filters.description],
+                                      ] as [string, string][])
+                                    : []),
                                 ["Entries", String(entries.length)],
                             ]),
                         ],

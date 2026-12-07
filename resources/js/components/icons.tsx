@@ -60,9 +60,14 @@ import {
     faShieldHalved,
     faSliders,
     faSort,
+    faSortUp,
+    faSortDown,
+    faFilter,
     faStar,
     faTableColumns,
     faTag,
+    faWarehouse,
+    faBoxesStacked,
     faTags,
     faBookOpen,
     faTrashCan,
@@ -98,6 +103,9 @@ function makeIcon(definition: IconDefinition) {
 
 export const AlertCircle = makeIcon(faCircleExclamation);
 export const ArrowDownUp = makeIcon(faSort);
+export const SortUp = makeIcon(faSortUp);
+export const SortDown = makeIcon(faSortDown);
+export const Filter = makeIcon(faFilter);
 export const ArrowLeft = makeIcon(faArrowLeft);
 export const ArrowRight = makeIcon(faArrowRight);
 export const ArrowUpRight = makeIcon(faArrowUpRightFromSquare);
@@ -152,6 +160,8 @@ export const ShieldCheck = makeIcon(faShieldHalved);
 export const SlidersHorizontal = makeIcon(faSliders);
 export const Star = makeIcon(faStar);
 export const Tag = makeIcon(faTag);
+export const Warehouse = makeIcon(faWarehouse);
+export const Boxes = makeIcon(faBoxesStacked);
 export const Tags = makeIcon(faTags);
 export const BookOpen = makeIcon(faBookOpen);
 export const Trash2 = makeIcon(faTrashCan);

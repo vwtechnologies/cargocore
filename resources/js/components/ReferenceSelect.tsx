@@ -56,7 +56,7 @@ export function ReferenceSelect({
         queryKey: ["selected-lookup", entity, lookupPath, filters, value],
         queryFn: ({ signal }) =>
             api<PageResult>(
-                `${lookupPath ?? `/api/v1/${entity}`}?${params({ ...filters, ...(multiple ? { ids: vals.join(",") } : { id: value }), per_page: 100, status: 1, context: "lookup" })}`,
+                `${lookupPath ?? `/api/v1/${entity}`}?${params({ ...filters, ...(multiple ? { ids: vals.join(",") } : { id: value }), per_page: 100, status: 1, include_inactive: 1, context: "lookup" })}`,
                 { signal },
             ),
         enabled: hasSelection && !disabled,
@@ -104,6 +104,9 @@ export function ReferenceSelect({
                       r.code ??
                       r.id,
               );
+    /** A saved choice keeps its name; one made inactive since is marked so it is not mistaken for a current option. */
+    const savedName = (r: RecordData) =>
+        r.status === false ? `${name(r)} (inactive)` : name(r);
     const selectedRecord = selected.isError
         ? undefined
         : selected.data?.data.find((record) => record.id === Number(value));
@@ -116,7 +119,7 @@ export function ReferenceSelect({
         return (
             <span className="reference-value">
                 {selectedRecord
-                    ? name(selectedRecord)
+                    ? savedName(selectedRecord)
                     : value
                       ? selected.isPending
                           ? "Loading…"
@@ -148,7 +151,7 @@ export function ReferenceSelect({
                     {multiple
                         ? `${vals.length} selected`
                         : selectedRecord
-                          ? name(selectedRecord)
+                          ? savedName(selectedRecord)
                           : readOnly
                             ? value
                                 ? "Unavailable"
@@ -168,7 +171,7 @@ export function ReferenceSelect({
                     {vals.map((recordId) => {
                         const record = selectedRecords.get(recordId);
                         const recordName = record
-                            ? name(record)
+                            ? savedName(record)
                             : knownNames[recordId]
                               ? knownNames[recordId]
                               : selected.isPending

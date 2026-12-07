@@ -32,12 +32,6 @@ class BankStatement extends Record
         return $this->belongsTo(Person::class);
     }
 
-    /** The person's business role (company and role) the statement was imported for. */
-    public function businessRole(): BelongsTo
-    {
-        return $this->belongsTo(PersonClassification::class, 'person_classification_id');
-    }
-
     public function importer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'imported_by');

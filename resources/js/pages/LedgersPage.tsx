@@ -10,13 +10,10 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
-import {
-    keepPreviousData,
-    useQuery,
-    useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+    ArrowDownUp,
     BookOpen,
     Building2,
     ChevronLeft,
@@ -24,29 +21,27 @@ import {
     ChevronsLeft,
     ChevronsRight,
     Download,
+    Filter,
+    Plus,
     ScaleBalanced,
     Search,
+    SortDown,
+    SortUp,
     TrendDown,
     TrendUp,
-    Upload,
     User,
     Wallet,
+    X,
 } from "../components/icons";
 import {
     ErrorState,
     Loading,
+    Modal,
     SectionHeader,
     useDebounced,
 } from "../components/ui";
-import {
-    categoryLabel,
-    ImportStatementModal,
-    shortDate,
-} from "../components/BankStatements";
-import {
-    CategoryBadges,
-    CategoryFilter,
-} from "../components/BankAccountSummary";
+import { OptionSelect } from "../components/OptionSelect";
+import { shortDate } from "../components/BankStatements";
 import { useSession } from "../lib/session";
 import {
     ColourTag,
@@ -55,9 +50,10 @@ import {
     tagColour,
     type TaggedCompany,
 } from "../components/CompanyTags";
-import { api, display, money, params } from "../lib/api";
+import { api, dateTime, display, money, params } from "../lib/api";
 import type { PageResult, RecordData } from "../lib/types";
 import { initials } from "./PeoplePage";
+import { LedgerEntryForm } from "../components/LedgerEntryForm";
 
 type LedgerRole = {
     id: number;
@@ -70,20 +66,13 @@ type LedgerRole = {
 };
 
 type LedgerSummary = {
+    filtered?: boolean;
     roles: LedgerRole[];
     entry_count: number;
     opening_balance: string;
     total_debit: string;
     total_credit: string;
     closing_balance: string;
-    /** On a company ledger: the category it is narrowed to, and the rows in each category of the chosen roles. */
-    category?: string | null;
-    categories?: {
-        key: string | null;
-        entry_count: number;
-        total_debit: string;
-        total_credit: string;
-    }[];
 };
 
 type LedgerPerson = {
@@ -103,31 +92,56 @@ type LedgerCompany = {
     ntn: string | null;
 };
 
-type LedgerEntry = {
+export type LedgerEntry = {
     id: number;
     transaction_date: string;
     value_date: string | null;
+    entry_type: "credit" | "debit";
+    entry_type_label: string;
     description: string;
     reference: string | null;
     debit: string | null;
     credit: string | null;
+    amount: string;
     balance: string;
-    business_role_name: string | null;
+    party_name: string | null;
+    sender_name: string | null;
+    receiver_name: string | null;
+    payment_mode: string;
+    payment_mode_label: string;
     bank_account_title: string | null;
-    bank_account_number: string | null;
-    category: string | null;
+    bank_name: string | null;
+    notes: string | null;
+    business_role_name: string | null;
+    entered_by: string | null;
+    entered_at: string | null;
 };
 
 type Column<T> = {
     key: string;
     label: string;
     className?: string;
+    /** The server's sort key for this column, when the table can be sorted by it. */
+    sortKey?: string;
     render: (item: T) => ReactNode;
 };
 
+type SortOrder = "asc" | "desc";
+
+/** Payment modes, numbered for the searchable dropdown. */
+const paymentModes = [
+    { value: 1, key: "cash", label: "Cash" },
+    { value: 2, key: "cheque", label: "Cheque" },
+    { value: 3, key: "card", label: "Card" },
+];
+
+/** The ledger filters and sort kept in the URL, so a filtered ledger can be linked to and reloaded. */
+const ledgerParams = ["type", "mode", "from", "to", "sort", "order"] as const;
+
 /**
- * Ledgers: pick a person, then one of the person's companies, to see the person's business roles there
- * and every bank statement row imported for those roles, with a running balance.
+ * Ledgers: pick a person, then one of the person's companies, to see the person's business roles there with their
+ * opening balances and the entries posted from the ledger entry form. Ledgers are kept apart from bank statements,
+ * which never post to them.
  */
 export function LedgersPage() {
     const { personId, companyId } = useParams();
@@ -136,6 +150,50 @@ export function LedgersPage() {
     }
     if (personId) return <PersonCompanies personId={personId} />;
     return <LedgerPeople />;
+}
+
+/**
+ * The "New Entry" button and its form, for users who may add ledger entries. The form starts with the given
+ * person, company and business role filled in; once saved, that person's ledger for the role opens.
+ */
+function NewEntryButton({
+    personId = null,
+    companyId = null,
+    roleId = null,
+}: {
+    personId?: number | null;
+    companyId?: number | null;
+    roleId?: number | null;
+}) {
+    const { session } = useSession();
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(false);
+    if (!session.permissions.includes("ledgers.create")) return null;
+    return (
+        <>
+            <button
+                type="button"
+                className="btn primary"
+                onClick={() => setOpen(true)}
+            >
+                <Plus size={15} aria-hidden="true" /> New Entry
+            </button>
+            {open && (
+                <LedgerEntryForm
+                    initialPersonId={personId}
+                    initialCompanyId={companyId}
+                    initialRoleId={roleId}
+                    onClose={() => setOpen(false)}
+                    onPosted={(entry) => {
+                        setOpen(false);
+                        navigate(
+                            `/ledgers/${entry.personId}/${entry.companyId}?role=${entry.roleId}`,
+                        );
+                    }}
+                />
+            )}
+        </>
+    );
 }
 
 /** A clickable table with the list-page look; rows open with a click, or with Enter after arrowing to them. */
@@ -147,6 +205,8 @@ function LedgerTable<T extends { id: number }>({
     emptyText,
     onOpen,
     rowLabel,
+    sort,
+    onSort,
 }: {
     label: string;
     columns: Column<T>[];
@@ -155,6 +215,8 @@ function LedgerTable<T extends { id: number }>({
     emptyText: string;
     onOpen?: (item: T) => void;
     rowLabel?: (item: T) => string;
+    sort?: { key: string; order: SortOrder };
+    onSort?: (key: string) => void;
 }) {
     const [highlighted, setHighlighted] = useState(0);
     const active = Math.min(highlighted, Math.max(items.length - 1, 0));
@@ -190,11 +252,45 @@ function LedgerTable<T extends { id: number }>({
             <table className="view-all-table record-table">
                 <thead>
                     <tr>
-                        {columns.map((column) => (
-                            <th key={column.key} className={column.className}>
-                                {column.label}
-                            </th>
-                        ))}
+                        {columns.map((column) => {
+                            const sortKey = onSort ? column.sortKey : undefined;
+                            const sorted = sortKey && sort?.key === sortKey;
+                            const SortIcon = !sorted
+                                ? ArrowDownUp
+                                : sort?.order === "asc"
+                                  ? SortUp
+                                  : SortDown;
+                            return (
+                                <th
+                                    key={column.key}
+                                    className={column.className}
+                                    aria-sort={
+                                        sorted
+                                            ? sort?.order === "asc"
+                                                ? "ascending"
+                                                : "descending"
+                                            : undefined
+                                    }
+                                >
+                                    {sortKey ? (
+                                        <button
+                                            type="button"
+                                            className={`ledger-sort${sorted ? " active" : ""}`}
+                                            title={`Sort by ${column.label}`}
+                                            onClick={() => onSort?.(sortKey)}
+                                        >
+                                            {column.label}
+                                            <SortIcon
+                                                size={11}
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    ) : (
+                                        column.label
+                                    )}
+                                </th>
+                            );
+                        })}
                     </tr>
                 </thead>
                 <tbody>
@@ -328,7 +424,11 @@ function LedgerPeople() {
     const items = people.data?.data ?? [];
     return (
         <>
-            <SectionHeader title="Ledgers" icon={<BookOpen size={22} />} />
+            <SectionHeader
+                title="Ledgers"
+                icon={<BookOpen size={22} />}
+                actions={<NewEntryButton />}
+            />
             <section className="record-table-panel" aria-label="People">
                 <div className="record-table-toolbar">
                     <div className="company-search-box">
@@ -550,22 +650,32 @@ function CompanyLedger({
 }) {
     const [searchParams, setSearchParams] = useSearchParams();
     const role = searchParams.get("role") ?? "";
-    const category = searchParams.get("category") ?? "";
+    const filters = {
+        type: searchParams.get("type") ?? "",
+        mode: searchParams.get("mode") ?? "",
+        from: searchParams.get("from") ?? "",
+        to: searchParams.get("to") ?? "",
+    };
+    const sort = {
+        key: searchParams.get("sort") ?? "date",
+        order: (searchParams.get("order") === "desc"
+            ? "desc"
+            : "asc") as SortOrder,
+    };
+    const filtering = Object.values(filters).some(Boolean);
     const [page, setPage] = useState(1);
-    const [importing, setImporting] = useState(false);
     const [exporting, setExporting] = useState(false);
-    const cache = useQueryClient();
+    const [openEntry, setOpenEntry] = useState<LedgerEntry | null>(null);
     const { session, company: workingCompany } = useSession();
-    const canImport = session.permissions.includes("bank-statements.create");
-    /** Narrows the ledger by business role or account category ("" for all), kept in the URL so it can be linked to. */
-    function setFilter(name: "role" | "category", next: string) {
+    /** Narrows the ledger to one business role ("" for all), kept in the URL so it can be linked to. */
+    function setRole(next: string) {
         setSearchParams(
             (current) => {
                 const updated = new URLSearchParams(current);
                 if (next) {
-                    updated.set(name, next);
+                    updated.set("role", next);
                 } else {
-                    updated.delete(name);
+                    updated.delete("role");
                 }
                 return updated;
             },
@@ -573,9 +683,44 @@ function CompanyLedger({
         );
         setPage(1);
     }
-    const setRole = (next: string) => setFilter("role", next);
+    /** Changes ledger filters or the sort in the URL (an empty value removes it) and returns to the first page. */
+    function updateParams(
+        changes: Partial<Record<(typeof ledgerParams)[number], string>>,
+    ) {
+        setSearchParams(
+            (current) => {
+                const updated = new URLSearchParams(current);
+                Object.entries(changes).forEach(([key, value]) => {
+                    if (value) {
+                        updated.set(key, value);
+                    } else {
+                        updated.delete(key);
+                    }
+                });
+                return updated;
+            },
+            { replace: true },
+        );
+        setPage(1);
+    }
+    /** Sorts by a column; choosing the sorted column again reverses it. Oldest first by date is the default. */
+    function toggleSort(key: string) {
+        const order: SortOrder =
+            sort.key === key && sort.order === "asc" ? "desc" : "asc";
+        updateParams(
+            key === "date" && order === "asc"
+                ? { sort: "", order: "" }
+                : { sort: key, order },
+        );
+    }
+    const query = {
+        role,
+        ...filters,
+        sort: sort.key === "date" ? "" : sort.key,
+        order: sort.key === "date" && sort.order === "asc" ? "" : sort.order,
+    };
     const ledger = useQuery({
-        queryKey: ["ledger-company", personId, companyId, role, category, page],
+        queryKey: ["ledger-company", personId, companyId, query, page],
         queryFn: () =>
             api<{
                 data: {
@@ -590,13 +735,13 @@ function CompanyLedger({
                     total: number;
                 };
             }>(
-                `/api/v1/ledgers/people/${personId}/companies/${companyId}?${params({ role, category, page })}`,
+                `/api/v1/ledgers/people/${personId}/companies/${companyId}?${params({ ...query, page })}`,
             ),
         placeholderData: keepPreviousData,
     });
     // The role list always shows every role in the company, even while the ledger is narrowed to one.
     const allRoles = useQuery({
-        queryKey: ["ledger-company", personId, companyId, "", "", 1],
+        queryKey: ["ledger-company", personId, companyId, "", 1],
         queryFn: () =>
             api<{ data: { summary: LedgerSummary } }>(
                 `/api/v1/ledgers/people/${personId}/companies/${companyId}`,
@@ -609,13 +754,24 @@ function CompanyLedger({
             ? data?.summary.roles
             : allRoles.data?.data.summary.roles) ?? [];
     const selectedRole = roles.find((item) => String(item.id) === role);
-    const selectedCategory = category ? categoryLabel(category) : "";
-    const scopeLabel = [
-        selectedRole ? selectedRole.name : "All roles",
-        selectedCategory || null,
-    ]
-        .filter(Boolean)
-        .join(" · ");
+    const scopeLabel = selectedRole ? selectedRole.name : "All roles";
+    const modeOption = paymentModes.find((item) => item.key === filters.mode);
+    /** The filters in force, in words, for the totals cards and the PDF. */
+    const filterWords = [
+        filters.type === "credit"
+            ? "Incoming (credit) only"
+            : filters.type === "debit"
+              ? "Outgoing (debit) only"
+              : "",
+        modeOption ? `${modeOption.label} only` : "",
+        filters.from && filters.to
+            ? `${shortDate(filters.from)} to ${shortDate(filters.to)}`
+            : filters.from
+              ? `From ${shortDate(filters.from)}`
+              : filters.to
+                ? `Up to ${shortDate(filters.to)}`
+                : "",
+    ].filter(Boolean);
 
     /** Fetches every page of the ledger (as currently narrowed) and downloads it as one PDF statement. */
     async function exportPdf() {
@@ -631,7 +787,7 @@ function CompanyLedger({
                     data: { entries: LedgerEntry[] };
                     meta: { last_page: number };
                 }>(
-                    `/api/v1/ledgers/people/${personId}/companies/${companyId}?${params({ role, category, page: current })}`,
+                    `/api/v1/ledgers/people/${personId}/companies/${companyId}?${params({ ...query, page: current })}`,
                 );
                 entries.push(...result.data.entries);
                 last = result.meta.last_page;
@@ -661,15 +817,14 @@ function CompanyLedger({
                     : roles.length
                       ? `All roles (${roles.map((item) => item.name).join(", ")})`
                       : "None",
-                category: selectedCategory || "All categories",
                 roles: data.summary.roles.map((item) => item.name),
                 summary: data.summary,
-                entries: entries.map((entry) => ({
-                    ...entry,
-                    category: entry.category
-                        ? categoryLabel(entry.category)
-                        : null,
-                })),
+                filters: {
+                    description: filterWords.join(" · "),
+                    from: filters.from || null,
+                    to: filters.to || null,
+                },
+                entries,
             });
             toast.success("Ledger PDF downloaded", { id: toastId });
         } catch (error) {
@@ -703,41 +858,16 @@ function CompanyLedger({
                                 <Download size={15} aria-hidden="true" />{" "}
                                 {exporting ? "Preparing…" : "Export PDF"}
                             </button>
-                            {canImport && (
-                                <button
-                                    type="button"
-                                    className="btn primary"
-                                    onClick={() => setImporting(true)}
-                                >
-                                    <Upload size={15} aria-hidden="true" />{" "}
-                                    Import Statement
-                                </button>
-                            )}
+                            <NewEntryButton
+                                key={`${personId}-${companyId}-${role}`}
+                                personId={data.person.id}
+                                companyId={data.company.id}
+                                roleId={selectedRole ? selectedRole.id : null}
+                            />
                         </>
                     ) : undefined
                 }
             />
-            {importing && data && (
-                <ImportStatementModal
-                    owner={{
-                        personId: data.person.id,
-                        personName: data.person.display_name,
-                        companyId: data.company.id,
-                        companyName: display(data.company.name),
-                        roleId: selectedRole?.status ? selectedRole.id : null,
-                    }}
-                    onClose={() => setImporting(false)}
-                    onImported={() => {
-                        setImporting(false);
-                        void cache.invalidateQueries({
-                            queryKey: ["ledger-company", personId],
-                        });
-                        void cache.invalidateQueries({
-                            queryKey: ["ledger-person", personId],
-                        });
-                    }}
-                />
-            )}
             {ledger.error ? (
                 <ErrorState error={ledger.error} />
             ) : !data ? (
@@ -831,26 +961,6 @@ function CompanyLedger({
                                 </div>
                             )}
                         </div>
-                        {data.summary.categories?.some((item) => item.key) && (
-                            <div className="ledger-role-bar">
-                                <span className="ledger-role-bar-label">
-                                    Account Category
-                                </span>
-                                <CategoryFilter
-                                    counts={data.summary.categories.map(
-                                        (item) => ({
-                                            key: item.key,
-                                            count: item.entry_count,
-                                        }),
-                                    )}
-                                    value={category}
-                                    onChange={(next) =>
-                                        setFilter("category", next)
-                                    }
-                                    noun={["entry", "entries"]}
-                                />
-                            </div>
-                        )}
                     </section>
                     <section
                         className="ledger-totals"
@@ -860,7 +970,9 @@ function CompanyLedger({
                             [
                                 [
                                     "opening",
-                                    "Opening Balance",
+                                    filters.from
+                                        ? `Balance Before ${shortDate(filters.from)}`
+                                        : "Opening Balance",
                                     data.summary.opening_balance,
                                     Wallet,
                                 ],
@@ -878,7 +990,9 @@ function CompanyLedger({
                                 ],
                                 [
                                     "closing",
-                                    "Closing Balance",
+                                    filters.to
+                                        ? `Balance As Of ${shortDate(filters.to)}`
+                                        : "Closing Balance",
                                     data.summary.closing_balance,
                                     ScaleBalanced,
                                 ],
@@ -906,70 +1020,203 @@ function CompanyLedger({
                                 </strong>
                                 <span className="ledger-total-scope">
                                     {kind === "debit" || kind === "credit"
-                                        ? `${data.summary.entry_count} ${data.summary.entry_count === 1 ? "entry" : "entries"} · `
+                                        ? `${data.summary.entry_count} ${data.summary.entry_count === 1 ? "entry" : "entries"}${filtering ? " shown" : ""} · `
                                         : ""}
-                                    {kind === "opening" && category
-                                        ? "Opening balances are not split by category"
-                                        : scopeLabel}
+                                    {scopeLabel}
                                 </span>
                             </div>
                         ))}
                     </section>
                     <section className="record-table-panel" aria-label="Ledger">
+                        <div
+                            className="ledger-filters"
+                            role="group"
+                            aria-label="Ledger filters"
+                        >
+                            <span className="ledger-filters-label">
+                                <Filter size={13} aria-hidden="true" /> Filters
+                            </span>
+                            <div
+                                className="ledger-roles"
+                                role="group"
+                                aria-label="Transaction direction"
+                            >
+                                {(
+                                    [
+                                        ["", "All"],
+                                        ["credit", "Incoming (Credit)"],
+                                        ["debit", "Outgoing (Debit)"],
+                                    ] as const
+                                ).map(([value, label]) => (
+                                    <button
+                                        key={value || "all"}
+                                        type="button"
+                                        className={`ledger-role ledger-direction ${value || "all"}`}
+                                        aria-pressed={filters.type === value}
+                                        onClick={() =>
+                                            updateParams({ type: value })
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="ledger-filter-mode">
+                                <OptionSelect
+                                    id="ledger-filter-mode"
+                                    label="Mode of transaction"
+                                    value={modeOption?.value ?? null}
+                                    options={paymentModes}
+                                    placeholder="All modes"
+                                    searchPlaceholder="Search modes…"
+                                    clearable
+                                    onChange={(value) =>
+                                        updateParams({
+                                            mode:
+                                                paymentModes.find(
+                                                    (item) =>
+                                                        item.value === value,
+                                                )?.key ?? "",
+                                        })
+                                    }
+                                />
+                            </div>
+                            <label className="ledger-filter-date">
+                                <span>From</span>
+                                <input
+                                    type="date"
+                                    value={filters.from}
+                                    max={filters.to || undefined}
+                                    aria-label="From date"
+                                    onChange={(event) =>
+                                        updateParams({
+                                            from: event.target.value,
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label className="ledger-filter-date">
+                                <span>To</span>
+                                <input
+                                    type="date"
+                                    value={filters.to}
+                                    min={filters.from || undefined}
+                                    aria-label="To date"
+                                    onChange={(event) =>
+                                        updateParams({ to: event.target.value })
+                                    }
+                                />
+                            </label>
+                            {(filtering ||
+                                sort.key !== "date" ||
+                                sort.order !== "asc") && (
+                                <button
+                                    type="button"
+                                    className="btn secondary ledger-filters-clear"
+                                    onClick={() =>
+                                        updateParams({
+                                            type: "",
+                                            mode: "",
+                                            from: "",
+                                            to: "",
+                                            sort: "",
+                                            order: "",
+                                        })
+                                    }
+                                >
+                                    <X size={13} aria-hidden="true" /> Clear
+                                </button>
+                            )}
+                        </div>
                         <LedgerTable<LedgerEntry>
                             label="Ledger entries"
                             items={data.entries}
                             isLoading={
                                 ledger.isFetching && data.entries.length === 0
                             }
-                            emptyText="No bank statement rows have been imported for these business roles yet."
+                            emptyText={
+                                filtering
+                                    ? "No ledger entries match these filters."
+                                    : "No ledger entries yet. Add one with New Entry. Bank statements are kept separately and do not post to ledgers."
+                            }
+                            sort={sort}
+                            onSort={toggleSort}
+                            onOpen={setOpenEntry}
+                            rowLabel={(entry) =>
+                                `${entry.entry_type_label} ${money(entry.amount)} on ${shortDate(entry.transaction_date)}. Open details`
+                            }
                             columns={[
                                 {
                                     key: "date",
                                     label: "Date",
+                                    sortKey: "date",
                                     className: "record-nowrap-cell",
                                     render: (entry) =>
                                         shortDate(entry.transaction_date),
                                 },
                                 {
-                                    key: "description",
-                                    label: "Description",
-                                    render: (entry) => entry.description,
-                                },
-                                {
-                                    key: "reference",
-                                    label: "Reference",
-                                    render: (entry) => display(entry.reference),
-                                },
-                                {
-                                    key: "role",
-                                    label: "Business Role",
-                                    render: (entry) =>
-                                        display(entry.business_role_name),
-                                },
-                                {
-                                    key: "category",
-                                    label: "Category",
+                                    key: "type",
+                                    label: "Type",
+                                    sortKey: "type",
+                                    className: "record-nowrap-cell",
                                     render: (entry) => (
-                                        <CategoryBadges
-                                            keys={
-                                                entry.category
-                                                    ? [entry.category]
-                                                    : []
-                                            }
-                                            empty="No category"
-                                        />
+                                        <EntryTypeBadge entry={entry} />
                                     ),
+                                },
+                                {
+                                    key: "party",
+                                    label: "Particulars",
+                                    sortKey: "party",
+                                    render: (entry) => (
+                                        <span className="ledger-particulars">
+                                            <strong>
+                                                {entry.entry_type === "debit"
+                                                    ? "Sent to "
+                                                    : "Received from "}
+                                                {display(entry.party_name)}
+                                            </strong>
+                                            {entry.notes && (
+                                                <small>{entry.notes}</small>
+                                            )}
+                                        </span>
+                                    ),
+                                },
+                                {
+                                    key: "mode",
+                                    label: "Mode",
+                                    sortKey: "mode",
+                                    className: "record-nowrap-cell",
+                                    render: (entry) => entry.payment_mode_label,
                                 },
                                 {
                                     key: "account",
                                     label: "Bank Account",
+                                    sortKey: "account",
                                     render: (entry) =>
-                                        display(entry.bank_account_title),
+                                        entry.bank_account_title ? (
+                                            <span className="ledger-particulars">
+                                                {entry.bank_account_title}
+                                                {entry.bank_name && (
+                                                    <small>
+                                                        {entry.bank_name}
+                                                    </small>
+                                                )}
+                                            </span>
+                                        ) : (
+                                            "—"
+                                        ),
+                                },
+                                {
+                                    key: "role",
+                                    label: "Business Role",
+                                    sortKey: "role",
+                                    render: (entry) =>
+                                        display(entry.business_role_name),
                                 },
                                 {
                                     key: "debit",
                                     label: "Debit",
+                                    sortKey: "debit",
                                     className: "numeric record-nowrap-cell",
                                     render: (entry) =>
                                         entry.debit ? money(entry.debit) : "",
@@ -977,6 +1224,7 @@ function CompanyLedger({
                                 {
                                     key: "credit",
                                     label: "Credit",
+                                    sortKey: "credit",
                                     className: "numeric record-nowrap-cell",
                                     render: (entry) =>
                                         entry.credit ? money(entry.credit) : "",
@@ -984,6 +1232,7 @@ function CompanyLedger({
                                 {
                                     key: "balance",
                                     label: "Balance",
+                                    sortKey: "balance",
                                     className: "numeric record-nowrap-cell",
                                     render: (entry) => (
                                         <Amount value={entry.balance} />
@@ -999,9 +1248,96 @@ function CompanyLedger({
                             onChange={setPage}
                         />
                     </section>
+                    <EntryDetails
+                        entry={openEntry}
+                        companyName={display(data.company.name)}
+                        onClose={() => setOpenEntry(null)}
+                    />
                 </div>
             )}
         </>
+    );
+}
+
+/** A small coloured badge saying whether an entry was received (credit) or sent (debit). */
+function EntryTypeBadge({ entry }: { entry: LedgerEntry }) {
+    return (
+        <span
+            className={`category-badge ledger-type-badge ${entry.entry_type}`}
+        >
+            {entry.entry_type === "debit"
+                ? "Sent · Debit"
+                : "Received · Credit"}
+        </span>
+    );
+}
+
+/** Every detail of one ledger entry, opened by clicking its row. */
+function EntryDetails({
+    entry,
+    companyName,
+    onClose,
+}: {
+    entry: LedgerEntry | null;
+    companyName: string;
+    onClose: () => void;
+}) {
+    const facts: [string, ReactNode][] = entry
+        ? [
+              ["Date", shortDate(entry.transaction_date)],
+              ["Type", <EntryTypeBadge key="type" entry={entry} />],
+              ["Amount", money(entry.amount)],
+              ["Mode of Transaction", entry.payment_mode_label],
+              ["Sender", display(entry.sender_name)],
+              ["Receiver", display(entry.receiver_name)],
+              ["Company", companyName],
+              ["Business Role", display(entry.business_role_name)],
+              [
+                  "Bank Account",
+                  entry.bank_account_title
+                      ? `${entry.bank_account_title}${entry.bank_name ? ` · ${entry.bank_name}` : ""}`
+                      : "—",
+              ],
+              [
+                  "Balance After Entry",
+                  <Amount key="balance" value={entry.balance} />,
+              ],
+              ["Entered By", display(entry.entered_by)],
+              [
+                  "Entered At",
+                  entry.entered_at ? dateTime(entry.entered_at) : "—",
+              ],
+          ]
+        : [];
+
+    return (
+        <Modal
+            open={entry !== null}
+            onClose={onClose}
+            title="Ledger Entry"
+            description={
+                entry
+                    ? `${entry.entry_type === "debit" ? "Sent to" : "Received from"} ${display(entry.party_name)}`
+                    : undefined
+            }
+        >
+            {entry && (
+                <div className="ledger-entry-details">
+                    <dl className="ledger-facts">
+                        {facts.map(([label, value]) => (
+                            <div key={label}>
+                                <dt>{label}</dt>
+                                <dd>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <div className="ledger-entry-notes">
+                        <span>Details</span>
+                        <p>{entry.notes || "No details were added."}</p>
+                    </div>
+                </div>
+            )}
+        </Modal>
     );
 }
 

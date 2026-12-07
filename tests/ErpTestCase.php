@@ -4,8 +4,6 @@ namespace Tests;
 
 use App\Models\Permission;
 use App\Models\PersonBankAccount;
-use App\Models\PersonClassification;
-use App\Models\PersonCompany;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -35,15 +33,13 @@ abstract class ErpTestCase extends TestCase
     }
 
     /**
-     * The person and one business role of that person a statement for the account is imported for.
+     * The person a statement for the account is imported for.
      *
-     * @return array{person_id: int, person_classification_id: int}
+     * @return array{person_id: int}
      */
     protected function statementOwner(PersonBankAccount $account): array
     {
-        $role = PersonClassification::factory()->create(['person_company_id' => PersonCompany::factory()->create(['person_id' => $account->person_id])->id]);
-
-        return ['person_id' => (int) $account->person_id, 'person_classification_id' => $role->id];
+        return ['person_id' => (int) $account->person_id];
     }
 
     protected function createRecord(string $entity, array $data): array

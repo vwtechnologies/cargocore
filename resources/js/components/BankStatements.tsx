@@ -62,25 +62,12 @@ type Statement = {
     created_at: string;
     imported_by_name: string | null;
     person_id: number | null;
-    person_classification_id: number | null;
     person_name: string | null;
-    business_role_name: string | null;
-};
-
-/** A business role of a person: one company and one role, such as "Al Noor Traders · Supplier". */
-type BusinessRoleOption = {
-    id: number;
-    company_id: number;
-    company_name: string | null;
-    business_type_id: number;
-    business_type_name: string | null;
-    name: string;
 };
 
 type ImportOptions = {
     person: { id: number; name: string; display_name: string };
     accounts: RecordData[];
-    roles: BusinessRoleOption[];
 };
 
 type StatementLineRow = {
@@ -251,7 +238,7 @@ export function BankStatementsSection({
                     >
                         <Download size={14} aria-hidden="true" /> Example CSV
                     </button>
-                    {can("create") && (
+                    {can("create") && account.status !== false && (
                         <button
                             type="button"
                             className="btn primary small"
@@ -312,7 +299,7 @@ export function BankStatementsSection({
                                 <thead>
                                     <tr>
                                         <th>Period</th>
-                                        <th>Business Role / Category</th>
+                                        <th>Category</th>
                                         <th>File</th>
                                         <th className="numeric">Rows</th>
                                         <th className="numeric">Debits</th>
@@ -356,11 +343,7 @@ export function BankStatementsSection({
                                                     {periodDays(statement)}
                                                 </small>
                                             </td>
-                                            <td data-label="Business Role / Category">
-                                                <span className="statement-role">
-                                                    {statement.business_role_name ??
-                                                        "No business role"}
-                                                </span>
+                                            <td data-label="Category">
                                                 <CategoryBadges
                                                     keys={
                                                         statement.category
@@ -749,41 +732,26 @@ function TransactionTable({
 
 /**
  * Imports one statement. The user first chooses the person, then one of that person's bank accounts,
- * then the person's business role the statement is for, so ledgers can be kept per person and role.
- * Opened from a bank account, the person and account come from that account and only the role is chosen.
+ * then one of that account's categories (type of money). An account without a category cannot import.
+ * Statements are kept on their own and never post to a ledger. Opened from a bank account, the person
+ * and account come from that account.
  */
-/** A person and company fixed in advance, as when importing from that person's ledger in the company. */
-export type StatementOwner = {
-    personId: number;
-    personName: string;
-    companyId: number;
-    companyName: string;
-    roleId?: number | null;
-};
-
 export function ImportStatementModal({
     account: fixedAccount,
-    owner,
     onClose,
     onImported,
 }: {
     account?: RecordData;
-    owner?: StatementOwner;
     onClose: () => void;
     onImported: (accountId: number) => void;
 }) {
     const cache = useQueryClient();
     const [personId, setPersonId] = useState<number | null>(
-        owner
-            ? owner.personId
-            : fixedAccount?.person_id
-              ? Number(fixedAccount.person_id)
-              : null,
+        fixedAccount?.person_id ? Number(fixedAccount.person_id) : null,
     );
     const [accountId, setAccountId] = useState<number | null>(
         fixedAccount ? Number(fixedAccount.id) : null,
     );
-    const [roleId, setRoleId] = useState<number | null>(owner?.roleId ?? null);
     const options = useQuery({
         queryKey: ["bank-statement-import-options", personId],
         queryFn: () =>
@@ -793,13 +761,6 @@ export function ImportStatementModal({
         enabled: personId !== null,
     });
     const personAccounts = options.data?.data.accounts ?? [];
-    const roles = useMemo(
-        () =>
-            (options.data?.data.roles ?? []).filter(
-                (role) => !owner || role.company_id === owner.companyId,
-            ),
-        [options.data, owner],
-    );
     const account =
         fixedAccount ??
         personAccounts.find((item) => Number(item.id) === accountId) ??
@@ -817,20 +778,15 @@ export function ImportStatementModal({
         ([key]) => account?.[key] === true,
     );
     useEffect(() => {
-        if (!options.data) {
-            return;
-        }
         if (
+            options.data &&
             !fixedAccount &&
             accountId === null &&
             options.data.data.accounts.length === 1
         ) {
             setAccountId(Number(options.data.data.accounts[0].id));
         }
-        if (roleId === null && roles.length === 1) {
-            setRoleId(roles[0].id);
-        }
-    }, [options.data, roles, fixedAccount, accountId, roleId]);
+    }, [options.data, fixedAccount, accountId]);
     useEffect(() => {
         const available = bankAccountCategories.filter(
             ([key]) => account?.[key] === true,
@@ -841,7 +797,6 @@ export function ImportStatementModal({
     function choosePerson(value: unknown) {
         setPersonId(value ? Number(value) : null);
         setAccountId(null);
-        setRoleId(null);
     }
 
     const [step, setStep] = useState<"details" | "mapping">("details");
@@ -969,22 +924,20 @@ export function ImportStatementModal({
     const ownerProblem =
         fixedAccount && !fixedAccount.person_id
             ? "Link a person to this bank account first: edit the bank account and choose its Linked Person."
-            : personId === null
-              ? "Select the person."
-              : options.isPending
-                ? "Loading the person's accounts and business roles…"
-                : options.error
-                  ? options.error.message
-                  : !account
-                    ? personAccounts.length
-                        ? "Select the person's bank account."
-                        : "This person has no bank account yet. Add one on the person's Bank Accounts first."
-                    : !roles.length
-                      ? owner
-                          ? `This person has no active business role in ${owner.companyName}. Add one under the person's Company Associations first.`
-                          : "This person has no active business role. Add one under the person's Company Associations first."
-                      : roleId === null
-                        ? "Select the business role this statement is for."
+            : fixedAccount?.status === false
+              ? "This bank account is inactive. Statements can only be imported into an active bank account."
+              : personId === null
+                ? "Select the person."
+                : options.isPending
+                  ? "Loading the person's bank accounts…"
+                  : options.error
+                    ? options.error.message
+                    : !account
+                      ? personAccounts.length
+                          ? "Select the person's bank account."
+                          : "This person has no bank account yet. Add one on the person's Bank Accounts first."
+                      : !accountCategories.length
+                        ? "This bank account has no account category. Edit the bank account and tick its account categories first."
                         : "";
     const detailsProblem = ownerProblem
         ? ownerProblem
@@ -998,7 +951,7 @@ export function ImportStatementModal({
                   ? "Period To must be on or after Period From."
                   : overlapping.length
                     ? "Change the period so it does not overlap a statement already imported."
-                    : accountCategories.length && !category
+                    : !category
                       ? "Select the account category (type of money) this statement is for."
                       : "");
     const amountsMapped =
@@ -1022,13 +975,10 @@ export function ImportStatementModal({
         mutationFn: () => {
             const form = new FormData();
             form.append("person_id", String(personId));
-            form.append("person_classification_id", String(roleId));
             form.append("file", file!);
             form.append("period_from", periodFrom);
             form.append("period_to", periodTo);
-            if (category) {
-                form.append("category", category);
-            }
+            form.append("category", category);
             form.append("notes", notes.trim());
             form.append(
                 "column_mapping",
@@ -1115,9 +1065,7 @@ export function ImportStatementModal({
             title="Import Bank Statement"
             description={
                 step === "details"
-                    ? owner
-                        ? `Step 1 of 2 · Choose the bank account and ${owner.personName}'s business role in ${owner.companyName}, then the statement file, its period and its account category.`
-                        : "Step 1 of 2 · Choose the person, their bank account and business role, then the statement file, its period and its account category."
+                    ? "Step 1 of 2 · Choose the person, their bank account and its account category, then the statement file and its period."
                     : "Step 2 of 2 · Check which file column goes into each field. Columns were matched automatically; change any that are wrong."
             }
         >
@@ -1128,11 +1076,7 @@ export function ImportStatementModal({
                             <label htmlFor="statement-person">
                                 Person <span className="required">*</span>
                             </label>
-                            {owner ? (
-                                <div className="statement-fixed-value">
-                                    {owner.personName}
-                                </div>
-                            ) : fixedAccount ? (
+                            {fixedAccount ? (
                                 <div className="statement-fixed-value">
                                     {fixedAccount.person_id
                                         ? display(fixedAccount.person_name)
@@ -1191,9 +1135,6 @@ export function ImportStatementModal({
                                             {item.bank_name
                                                 ? ` · ${String(item.bank_name)}`
                                                 : ""}
-                                            {item.status === false
-                                                ? " (inactive)"
-                                                : ""}
                                         </option>
                                     ))}
                                 </select>
@@ -1201,10 +1142,8 @@ export function ImportStatementModal({
                         </div>
                         <fieldset className="field statement-categories">
                             <legend>
-                                Account Category
-                                {accountCategories.length > 0 && (
-                                    <span className="required"> *</span>
-                                )}
+                                Account Category{" "}
+                                <span className="required">*</span>
                             </legend>
                             {!account ? (
                                 <span className="muted">
@@ -1245,62 +1184,10 @@ export function ImportStatementModal({
                                 </>
                             ) : (
                                 <span className="muted">
-                                    This account has no categories linked.
+                                    No category on this account.
                                 </span>
                             )}
                         </fieldset>
-                        {owner && (
-                            <div className="field span-two">
-                                <label>Company</label>
-                                <div className="statement-fixed-value">
-                                    {owner.companyName}
-                                </div>
-                            </div>
-                        )}
-                        <div className="field span-two">
-                            <label htmlFor="statement-business-role">
-                                Business Role{" "}
-                                <span className="required">*</span>
-                            </label>
-                            <select
-                                id="statement-business-role"
-                                value={roleId ?? ""}
-                                disabled={personId === null || !roles.length}
-                                onChange={(event) =>
-                                    setRoleId(
-                                        event.target.value
-                                            ? Number(event.target.value)
-                                            : null,
-                                    )
-                                }
-                            >
-                                <option value="">
-                                    {personId === null
-                                        ? "Select the person first"
-                                        : options.isPending
-                                          ? "Loading…"
-                                          : roles.length
-                                            ? owner
-                                                ? "Select the business role"
-                                                : "Select the company and role"
-                                            : owner
-                                              ? "No active business role in this company"
-                                              : "No active business role for this person"}
-                                </option>
-                                {roles.map((role) => (
-                                    <option key={role.id} value={role.id}>
-                                        {owner
-                                            ? (role.business_type_name ??
-                                              role.name)
-                                            : role.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <small className="field-hint">
-                                The person's ledger for this company and role is
-                                kept from this statement.
-                            </small>
-                        </div>
                         {ownerProblem &&
                         personId !== null &&
                         !options.isPending ? (

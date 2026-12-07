@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -106,8 +107,8 @@ class AccessController extends Controller
             return ['data' => $page->getCollection()->map(fn (User $u) => $this->userData($u)), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]];
         }
         $data = $r->validate(['name' => 'required|string|max:255', 'username' => ['required', 'string', 'max:80', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users')->ignore($id)], 'email' => ['nullable', 'email:rfc', 'max:255', Rule::unique('users')->ignore($id)],
-            'person_id' => ['nullable', 'integer', Rule::exists('people', 'id')->whereNull('deleted_at'), Rule::unique('users', 'person_id')->ignore($id)], 'role_id' => ['required', 'integer', Rule::exists('roles', 'id')->whereNull('deleted_at')->where('status', true)],
-            'company_ids' => 'present|array', 'company_ids.*' => ['integer', 'distinct', Rule::exists('companies', 'id')->whereNull('deleted_at')->where('status', true)], 'status' => 'required|boolean',
+            'person_id' => ['nullable', 'integer', Rule::exists('people', 'id')->whereNull('deleted_at'), Rule::unique('users', 'person_id')->ignore($id)], 'role_id' => ['required', 'integer', Rule::exists('roles', 'id')->whereNull('deleted_at')],
+            'company_ids' => 'present|array', 'company_ids.*' => ['integer', 'distinct', Rule::exists('companies', 'id')->whereNull('deleted_at')], 'status' => 'required|boolean',
             'password' => [$id ? 'nullable' : 'required', 'confirmed', Password::min(12)->letters()->numbers()], 'version' => $id ? 'required|integer' : 'nullable|integer']);
 
         return DB::transaction(function () use ($actor, $data, $id) {
@@ -130,6 +131,15 @@ class AccessController extends Controller
                 }
             }
             $role = Role::with('permissions')->findOrFail($data['role_id']);
+            if (! $role->status && (int) $role->id !== (int) $user->role_id) {
+                DomainRules::fail('role_id', 'Select an active role.');
+            }
+            $keptCompanyIds = $id ? $user->companies()->pluck('companies.id')->all() : [];
+            $keptInactiveCompanyIds = Company::whereKey($keptCompanyIds)->where('status', false)->pluck('id')->all();
+            $newInactiveCompanies = Company::whereKey(array_diff($data['company_ids'], $keptCompanyIds))->where('status', false)->exists();
+            if ($newInactiveCompanies) {
+                DomainRules::fail('company_ids', 'Select active companies only.');
+            }
             if (! $actor->isSuperAdmin()) {
                 abort_if($role->name === 'Super Admin' || ($role->name === 'Admin' && $actor->role?->name !== 'Admin'), 403, 'You may assign subordinate roles only.');
                 abort_if(array_diff($role->permissions->pluck('name')->all(), $actor->role->permissions->pluck('name')->all()), 403, 'Cannot grant permissions outside your role.');
@@ -138,7 +148,7 @@ class AccessController extends Controller
                 DomainRules::fail('status', 'At least one active Super Admin must remain.');
             }
             $before = $id ? $this->userData($user) : [];
-            $companies = $data['company_ids'];
+            $companies = array_values(array_unique([...$data['company_ids'], ...$keptInactiveCompanyIds]));
             $password = $data['password'] ?? null;
             unset($data['company_ids'],$data['password'],$data['version']);
             $user->fill($data);

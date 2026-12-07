@@ -272,15 +272,28 @@ export function BanksPage() {
         queryKey: ["all-countries-lookup"],
         queryFn: () => api<PageResult>("/api/v1/countries?per_page=100"),
     });
-    const countryOptions = useMemo(
-        () =>
-            (countries.data?.data ?? []).map((country) => ({
-                value: country.id,
-                label: String(country.name),
-                code: String(country.short_name ?? ""),
-            })),
-        [countries.data],
-    );
+    const countryOptions = useMemo(() => {
+        const options = (countries.data?.data ?? []).map((country) => ({
+            value: country.id,
+            label: String(country.name),
+            code: String(country.short_name ?? ""),
+        }));
+        const savedCountryId = bank?.country_id
+            ? Number(bank.country_id)
+            : null;
+        if (
+            countries.data &&
+            savedCountryId &&
+            !options.some((option) => option.value === savedCountryId)
+        ) {
+            options.push({
+                value: savedCountryId,
+                label: `${String(bank?.country_name ?? "Unavailable")} (inactive)`,
+                code: "",
+            });
+        }
+        return options;
+    }, [countries.data, bank?.country_id, bank?.country_name]);
     const countryId = bank?.country_id ? Number(bank.country_id) : null;
     const branchesQuery = useQuery({
         queryKey: ["bank-branches", selectedId, branchTerm, branchPage],

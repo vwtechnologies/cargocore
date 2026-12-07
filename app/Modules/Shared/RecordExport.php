@@ -7,6 +7,8 @@ use App\Models\BankBranch;
 use App\Models\City;
 use App\Models\Company;
 use App\Models\Country;
+use App\Models\Godown;
+use App\Models\Item;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
 use Closure;
@@ -23,7 +25,7 @@ use Illuminate\Database\Eloquent\Model;
 class RecordExport
 {
     /** Lists that can be exported, in the order they appear in the menu. */
-    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people'];
+    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns'];
 
     /**
      * @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
@@ -39,6 +41,8 @@ class RecordExport
             'business-types' => self::named('business-types', 'business-roles', 'Business Role'),
             'markas' => self::markas(),
             'people' => self::people(),
+            'items' => self::items(),
+            'godowns' => self::godowns(),
             default => abort(404, 'This list cannot be exported.'),
         };
     }
@@ -172,6 +176,33 @@ class RecordExport
             'headings' => ['Marka Code', 'Marka Description', 'Status'],
             'query' => EntityRegistry::get('markas')['model']::query()->orderBy('code')->orderBy('id'),
             'rows' => fn (Model $marka): array => [[$marka->getAttribute('code'), $marka->getAttribute('description'), self::status($marka)]],
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function items(): array
+    {
+        return [
+            'modules' => ['items'],
+            'filename' => 'items',
+            'headings' => ['Item Code', 'Item Name', 'Item Description', 'Status'],
+            'query' => Item::query()->orderBy('name')->orderBy('id'),
+            'rows' => fn (Item $item): array => [[$item->code, $item->name, $item->description, self::status($item)]],
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function godowns(): array
+    {
+        return [
+            'modules' => ['godowns'],
+            'filename' => 'godowns',
+            'headings' => ['Godown Code', 'Godown Name', 'Country', 'City', 'Address', 'Companies', 'Sub-companies', 'Status'],
+            'query' => Godown::query()->with(['city.country:id,name', 'companies:id,name', 'subCompanies:id,name'])->orderBy('name')->orderBy('id'),
+            'rows' => fn (Godown $godown): array => [[
+                $godown->code, $godown->name, $godown->city?->country?->name, $godown->city?->name, $godown->address,
+                $godown->companies->pluck('name')->implode(', '), $godown->subCompanies->pluck('name')->implode(', '), self::status($godown),
+            ]],
         ];
     }
 

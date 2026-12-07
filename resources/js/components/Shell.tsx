@@ -35,6 +35,8 @@ import {
     Check,
     Palette,
     FileText,
+    Boxes,
+    Warehouse,
 } from "./icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -43,6 +45,20 @@ import type { PageResult } from "../lib/types";
 import { Modal, Loading, useDebounced, Empty } from "./ui";
 
 const navigationGroups = [
+    {
+        title: "Inventory",
+        dropdown: "inventory" as const,
+        icon: Warehouse,
+        items: [
+            { label: "Items", path: "/items", icon: Boxes, module: "items" },
+            {
+                label: "Godowns",
+                path: "/godowns",
+                icon: Warehouse,
+                module: "godowns",
+            },
+        ],
+    },
     {
         title: "Master Data",
         dropdown: "master" as const,
@@ -103,7 +119,7 @@ const navigationGroups = [
                 label: "Ledgers",
                 path: "/ledgers",
                 icon: BookOpen,
-                module: "bank-statements",
+                module: "associations",
             },
         ],
     },
@@ -141,7 +157,7 @@ export function Shell() {
     const mobileMenuRef = useRef<HTMLButtonElement>(null);
     const [search, setSearch] = useState(false);
     const [openDropdown, setOpenDropdown] = useState<
-        "master" | "ledgers" | "admin" | "company" | "user" | null
+        "master" | "ledgers" | "inventory" | "admin" | "company" | "user" | null
     >(null);
 
     const cache = useQueryClient();

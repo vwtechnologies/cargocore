@@ -95,7 +95,7 @@ class PersonWorkspaceTest extends ErpTestCase
         $this->getJson('/api/v1/people/'.$person['id'])->assertOk()->assertJsonPath('data.city_id', $city->id)->assertJsonPath('data.city_name', $city->name);
         $this->deleteJson("/api/v1/countries/{$city->country_id}/cities/{$city->id}", ['version' => $city->version])->assertUnprocessable();
         $city->update(['status' => false]);
-        $this->getJson('/api/v1/people/'.$person['id'].'?context=management')->assertOk()->assertJsonPath('data.city_name', null)->assertJsonPath('data.city_id', $city->id);
+        $this->getJson('/api/v1/people/'.$person['id'].'?context=management')->assertOk()->assertJsonPath('data.city_name', $city->name)->assertJsonPath('data.city_id', $city->id);
         $this->postJson('/api/v1/people', ['name' => 'Invalid city person', 'city_id' => $city->id])->assertUnprocessable();
     }
 

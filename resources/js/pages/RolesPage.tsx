@@ -33,8 +33,16 @@ const groups = [
             ["employee-details", "Person Employee Details"],
             ["person-accounts", "Person Bank Accounts"],
             ["bank-statements", "Bank Statements"],
+            ["ledgers", "Ledger Entries"],
             ["documents", "Person Documents, Pictures & Signatures"],
             ["business-types", "Business Roles"],
+        ],
+    },
+    {
+        label: "Inventory",
+        rows: [
+            ["items", "Items"],
+            ["godowns", "Godowns"],
         ],
     },
     {

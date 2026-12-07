@@ -3988,7 +3988,8 @@ body {
     line-height: 20px;
 }
 
-.company-field label {
+.company-field label,
+.company-field .company-field-label {
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--text);
@@ -8298,14 +8299,7 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
     text-decoration: line-through;
 }
 
-/* Business role a statement was imported for */
-.statement-role {
-    display: block;
-    margin-bottom: 5px;
-    font-size: var(--text-sm);
-    font-weight: 550;
-    color: var(--text);
-}
+/* Person and bank account fixed by the account a statement is imported from */
 .statement-fixed-value {
     display: flex;
     align-items: center;
@@ -8727,6 +8721,136 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 .record-table .ledger-static-row {
     cursor: default;
 }
+/* Ledger filters: direction pills, payment mode, and a date range above the entries. */
+.ledger-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #ffffff;
+}
+.ledger-filters-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.ledger-direction.credit {
+    --tag: #0f766e;
+}
+.ledger-direction.debit {
+    --tag: #9a3d3d;
+}
+.ledger-filter-mode {
+    flex: 0 1 180px;
+    min-width: 150px;
+}
+.ledger-filter-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+}
+.ledger-filter-date input {
+    min-height: 34px;
+    padding: 4px 8px;
+}
+.ledger-filters-clear {
+    margin-left: auto;
+}
+/* Sortable ledger column headings. */
+.ledger-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+th.numeric .ledger-sort {
+    flex-direction: row-reverse;
+}
+.ledger-sort:not(.active) svg {
+    opacity: 0.55;
+}
+.ledger-sort:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+.ledger-type-badge.credit {
+    --category: #0f766e;
+}
+.ledger-type-badge.debit {
+    --category: #9a3d3d;
+}
+.ledger-particulars {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.ledger-particulars strong {
+    font-weight: 600;
+}
+.ledger-particulars small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+/* Ledger entry details: one fact per row in two columns, then the free-text details. */
+.ledger-entry-details {
+    display: grid;
+    gap: 16px;
+    padding: 20px 25px 24px;
+}
+.ledger-entry-details .ledger-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+}
+.ledger-entry-details .ledger-facts > div {
+    flex-direction: column;
+    gap: 3px;
+}
+.ledger-entry-notes {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--brand) 4%, #fff);
+}
+.ledger-entry-notes span {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.ledger-entry-notes p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+@media (max-width: 560px) {
+    .ledger-entry-details .ledger-facts {
+        grid-template-columns: 1fr;
+    }
+    .ledger-filters-clear {
+        margin-left: 0;
+    }
+}
 @media (max-width: 768px) {
     .ledger-totals {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8829,4 +8953,85 @@ button.colour-tag:focus-visible {
     max-width: 100%;
     white-space: normal;
     text-align: left;
+}
+
+/* Ledger entry form: the sender, then the receiver with the account, mode of payment, company and business role. */
+.ledger-entry {
+    padding: 20px 25px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.ledger-entry-side {
+    margin: 0;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-width: 0;
+}
+.ledger-entry-side > legend {
+    padding: 0 6px;
+    font-size: var(--text-sm);
+    font-weight: 650;
+    color: var(--text);
+}
+.ledger-entry fieldset.field {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.ledger-entry fieldset.field > legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    color: var(--text-muted);
+}
+.modal.wide:has(.ledger-entry) {
+    width: min(960px, calc(100vw - 32px));
+}
+.ledger-entry .form-grid.ledger-entry-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.ledger-entry .reference-options > button {
+    align-items: baseline;
+}
+.ledger-entry .reference-options > button > span,
+.ledger-entry .reference-options > button > small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ledger-entry .reference-options > button > small {
+    flex-shrink: 1;
+    text-align: right;
+}
+.ledger-entry-actions {
+    align-items: center;
+    margin: 0 -25px;
+}
+.ledger-entry-actions > .muted {
+    margin-right: auto;
+    font-size: var(--text-sm);
+}
+
+/* Godowns: sub-companies to link, grouped under each selected company. */
+.godown-sub-companies {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.godown-sub-company-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.godown-sub-company-group > span {
+    font-size: var(--text-xs);
+    font-weight: 600;
+}
+.marka-fields-grid > .company-field.col-span-2 {
+    grid-column: 1 / -1;
 }

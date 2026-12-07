@@ -40,6 +40,8 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class])->prefix('api/v1')
     Route::delete('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'destroy'])->whereNumber(['account', 'statement']);
     Route::get('ledgers/people/{person}', [LedgerController::class, 'companies'])->whereNumber('person');
     Route::get('ledgers/people/{person}/companies/{company}', [LedgerController::class, 'show'])->whereNumber(['person', 'company']);
+    Route::get('ledgers/entry-options/people/{person}', [LedgerController::class, 'entryOptions'])->whereNumber('person');
+    Route::post('ledgers/entries', [LedgerController::class, 'storeEntry']);
     Route::get('exports/{entity}', [ExportController::class, 'download']);
     Route::match(['get', 'post'], 'users', [AccessController::class, 'users']);
     Route::get('users/linkable-people', [AccessController::class, 'linkablePeople']);

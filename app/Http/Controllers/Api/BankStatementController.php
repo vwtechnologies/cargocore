@@ -4,9 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BankStatement;
-use App\Models\Person;
 use App\Models\PersonBankAccount;
-use App\Models\PersonClassification;
 use App\Modules\Access\Access;
 use App\Modules\BankStatements\AccountBalance;
 use App\Modules\Shared\Audit;
@@ -34,8 +32,8 @@ class BankStatementController extends Controller
 
     private const AMOUNT = 'regex:/^-?\d{1,17}(\.\d{1,2})?$/';
 
-    /** Relations a statement summary reads its importer, person and business role from. */
-    private const SUMMARY_RELATIONS = ['importer:id,name', 'person.linkedPeople', 'businessRole.association.company', 'businessRole.businessType'];
+    /** Relations a statement summary reads its importer and person from. */
+    private const SUMMARY_RELATIONS = ['importer:id,name', 'person.linkedPeople'];
 
     /**
      * Every bank account the user can see, with its categories, how many statements it has and how many of them
@@ -69,35 +67,23 @@ class BankStatementController extends Controller
     }
 
     /**
-     * What a statement can be imported for once a person is chosen: the person's bank accounts
-     * and the person's active business roles, one per company and role.
+     * What a statement can be imported for once a person is chosen: the person's active bank accounts and their
+     * account categories. Inactive people and accounts are never offered for a new import.
      */
     public function importOptions(Request $request, int $person): JsonResponse
     {
         Access::authorize($request->user(), 'person-accounts', 'view');
         Access::authorize($request->user(), 'bank-statements', 'create');
         $record = Access::query('people', $request->user())->with('linkedPeople')->findOrFail($person);
-        $accounts = $this->accountColumns(Access::query('bank-accounts', $request->user()))
+        abort_unless(VisibleRecords::apply(Access::query('people', $request->user()), 'people')->whereKey($record->id)->exists(), 422, 'This person is inactive. Statements can only be imported for an active person.');
+        $accounts = $this->accountColumns(VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts'))
             ->where('person_id', $record->id)
-            ->orderByDesc('status')->orderBy('account_title')->orderBy('id')
+            ->orderBy('account_title')->orderBy('id')
             ->get();
-        $roles = $this->businessRoles($request, $record->id)
-            ->with(['association.company:id,name', 'businessType:id,name'])
-            ->get()
-            ->sortBy(fn (PersonClassification $role): string => mb_strtolower($this->roleName($role)))
-            ->values();
 
         return response()->json(['data' => [
             'person' => ['id' => $record->id, 'name' => $record->name, 'display_name' => $record->displayName()],
             'accounts' => $accounts,
-            'roles' => $roles->map(fn (PersonClassification $role): array => [
-                'id' => $role->id,
-                'company_id' => $role->association->company_id,
-                'company_name' => $role->association->company?->name,
-                'business_type_id' => $role->business_type_id,
-                'business_type_name' => $role->businessType?->name,
-                'name' => $this->roleName($role),
-            ]),
         ]]);
     }
 
@@ -126,31 +112,33 @@ class BankStatementController extends Controller
     public function store(Request $request, int $account): JsonResponse
     {
         $bankAccount = $this->account($request, $account, 'create');
+        if (! VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')->whereKey($bankAccount->id)->exists()) {
+            DomainRules::fail('person_bank_account_id', 'This bank account is inactive. Statements can only be imported into an active bank account.');
+        }
         $allowedCategories = array_values(array_filter(PersonBankAccount::CATEGORIES, fn (string $category): bool => (bool) $bankAccount->{$category}));
+        if ($allowedCategories === []) {
+            DomainRules::fail('category', 'This bank account has no account category. Edit the bank account and tick its account categories first.');
+        }
         $data = $request->validate([
             'person_id' => ['required', 'integer'],
-            'person_classification_id' => ['required', 'integer'],
             'file' => ['required', 'file', 'max:10240', 'extensions:csv,txt,pdf'],
             'period_from' => ['required', 'date_format:Y-m-d'],
             'period_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:period_from'],
-            'category' => [$allowedCategories ? 'required' : 'prohibited', 'nullable', 'string', Rule::in($allowedCategories)],
+            'category' => ['required', 'string', Rule::in($allowedCategories)],
             'notes' => ['nullable', 'string', 'max:1000'],
             'column_mapping' => ['nullable', 'json', 'max:5000'],
             'lines' => ['required', 'json'],
         ], [
             'category.required' => 'Select the account category (type of money) this statement is for.',
             'category.in' => 'Select one of the categories linked to this bank account.',
-            'category.prohibited' => 'This bank account has no categories, so the statement cannot have one.',
             'file.extensions' => 'Upload a CSV or PDF bank statement.',
             'person_id.required' => 'Select the person this statement is for.',
-            'person_classification_id.required' => 'Select the business role this statement is for.',
         ]);
         if ((int) $bankAccount->person_id !== (int) $data['person_id']) {
             DomainRules::fail('person_id', 'This bank account is not linked to the selected person. Link the person on the bank account first.');
         }
-        Access::query('people', $request->user())->findOrFail($data['person_id']);
-        if (! $this->businessRoles($request, (int) $data['person_id'])->whereKey($data['person_classification_id'])->exists()) {
-            DomainRules::fail('person_classification_id', 'Select an active business role of the selected person.');
+        if (! VisibleRecords::apply(Access::query('people', $request->user()), 'people')->whereKey($data['person_id'])->exists()) {
+            DomainRules::fail('person_id', 'This person is inactive. Statements can only be imported for an active person.');
         }
         $file = $request->file('file');
         $contents = (string) file_get_contents($file->getRealPath());
@@ -172,10 +160,9 @@ class BankStatementController extends Controller
                 $statement = BankStatement::create([
                     'person_bank_account_id' => $bankAccount->id,
                     'person_id' => (int) $data['person_id'],
-                    'person_classification_id' => (int) $data['person_classification_id'],
                     'period_from' => $data['period_from'],
                     'period_to' => $data['period_to'],
-                    'category' => $data['category'] ?? null,
+                    'category' => $data['category'],
                     'original_name' => mb_substr(basename($file->getClientOriginalName()), 0, 240),
                     'path' => $path,
                     'mime_type' => $isPdf ? 'application/pdf' : 'text/csv',
@@ -193,7 +180,7 @@ class BankStatementController extends Controller
                 foreach (array_chunk($lines, 500) as $chunk) {
                     $statement->lines()->insert(array_map(fn (array $line): array => $line + ['bank_statement_id' => $statement->id], $chunk));
                 }
-                Audit::record('import', 'bank-statements', $statement->id, [], collect($statement->toArray())->only(['person_bank_account_id', 'person_id', 'person_classification_id', 'period_from', 'period_to', 'category', 'original_name', 'line_count', 'total_debit', 'total_credit'])->all(), label: $bankAccount->account_title);
+                Audit::record('import', 'bank-statements', $statement->id, [], collect($statement->toArray())->only(['person_bank_account_id', 'person_id', 'period_from', 'period_to', 'category', 'original_name', 'line_count', 'total_debit', 'total_credit'])->all(), label: $bankAccount->account_title);
 
                 return $statement;
             });
@@ -243,23 +230,6 @@ class BankStatementController extends Controller
             ->select(['id', 'person_id', 'account_title', 'short_title', 'account_number', 'iban', 'account_type', 'status', 'bank_branch_id', 'opening_balance', 'opening_balance_date', ...PersonBankAccount::CATEGORIES])
             ->selectSub('select name from bank_branches where bank_branches.id = person_bank_accounts.bank_branch_id', 'branch_name')
             ->selectSub('select banks.name from banks join bank_branches on bank_branches.bank_id = banks.id where bank_branches.id = person_bank_accounts.bank_branch_id', 'bank_name');
-    }
-
-    /**
-     * The person's active business roles, through the person's active company associations.
-     *
-     * @return Builder<PersonClassification>
-     */
-    private function businessRoles(Request $request, int $person): Builder
-    {
-        return VisibleRecords::apply(Access::query('classifications', $request->user()), 'classifications')
-            ->whereHas('association', fn (Builder $association) => $association->where('person_id', $person));
-    }
-
-    /** "Company · Role" for a business role. */
-    private function roleName(PersonClassification $role): string
-    {
-        return trim(($role->association?->company?->name ?? 'Unavailable company').' · '.($role->businessType?->name ?? 'Unavailable role'));
     }
 
     private function account(Request $request, int $account, string $action): PersonBankAccount
@@ -330,10 +300,9 @@ class BankStatementController extends Controller
      */
     private function summary(BankStatement $statement): array
     {
-        return collect($statement->toArray())->except(['lines', 'importer', 'person', 'business_role'])->all() + [
+        return collect($statement->toArray())->except(['lines', 'importer', 'person', 'person_classification_id'])->all() + [
             'imported_by_name' => $statement->importer?->name,
             'person_name' => $statement->person?->displayName(),
-            'business_role_name' => $statement->businessRole ? $this->roleName($statement->businessRole) : null,
         ];
     }
 }

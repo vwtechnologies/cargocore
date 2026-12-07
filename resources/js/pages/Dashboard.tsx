@@ -17,6 +17,8 @@ import {
     Palette,
     FileText,
     BookOpen,
+    Boxes,
+    Warehouse,
 } from "../components/icons";
 import { useSession } from "../lib/session";
 
@@ -43,7 +45,20 @@ const dashboardGroups = [
                 label: "Ledgers",
                 path: "/ledgers",
                 icon: BookOpen,
-                module: "bank-statements",
+                module: "associations",
+            },
+        ] satisfies DashboardCardDefinition[],
+    },
+    {
+        title: "Inventory",
+        icon: Warehouse,
+        cards: [
+            { label: "Items", path: "/items", icon: Boxes, module: "items" },
+            {
+                label: "Godowns",
+                path: "/godowns",
+                icon: Warehouse,
+                module: "godowns",
             },
         ] satisfies DashboardCardDefinition[],
     },

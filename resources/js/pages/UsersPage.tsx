@@ -459,16 +459,16 @@ function UserForm({
                                         </option>
                                     ))}
                                     {snapshot &&
-                                        !roles.data?.data.some(
+                                        roles.data &&
+                                        String(snapshot.role_id) ===
+                                            values.role_id &&
+                                        !roles.data.data.some(
                                             (role) =>
                                                 String(role.id) ===
                                                 values.role_id,
                                         ) && (
                                             <option value={values.role_id}>
-                                                {String(
-                                                    snapshot.role_name ??
-                                                        "Unavailable",
-                                                )}
+                                                {`${String(snapshot.role_name ?? "Unavailable")} (inactive)`}
                                             </option>
                                         )}
                                 </select>

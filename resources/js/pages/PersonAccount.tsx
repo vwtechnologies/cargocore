@@ -265,6 +265,19 @@ export function PersonAccount({
                                             {role.name}
                                         </option>
                                     ))}
+                                    {snapshot &&
+                                        roles.data &&
+                                        String(snapshot.role_id) ===
+                                            form.role_id &&
+                                        !roles.data.data.some(
+                                            (role) =>
+                                                String(role.id) ===
+                                                form.role_id,
+                                        ) && (
+                                            <option value={form.role_id}>
+                                                {`${String(snapshot.role_name ?? "Unavailable")} (inactive)`}
+                                            </option>
+                                        )}
                                 </select>
                                 {errors.role_id && (
                                     <span role="alert" className="field-error">

@@ -59,9 +59,10 @@ class RecordController extends Controller
             Access::authorize($request->user(), $parentDefinition['module'], 'view');
             $ancestor = $parentDefinition['parent'];
         }
-        $request->validate(['context' => 'sometimes|in:management,lookup']);
+        $request->validate(['context' => 'sometimes|in:management,lookup', 'include_inactive' => 'sometimes|boolean']);
         $query = Access::query($entity, $request->user())->where($parent);
-        if ($request->input('context') !== 'management') {
+        $showsSavedRecords = ! $id && $request->boolean('include_inactive') && ($request->filled('id') || $request->filled('ids'));
+        if ($request->input('context') !== 'management' && ! $showsSavedRecords) {
             VisibleRecords::apply($query, $entity);
         }
         if ($id) {
@@ -89,7 +90,7 @@ class RecordController extends Controller
         if ($entity === 'branches' && $request->filled('country_id')) {
             $query->whereHas('city', fn (Builder $q) => $q->where('country_id', $request->integer('country_id')));
         }
-        if ($request->has('status') && $request->input('status') !== '') {
+        if (! $showsSavedRecords && $request->has('status') && $request->input('status') !== '') {
             $query->where('status', $request->boolean('status'));
         }
         if ($entity === 'people' && ($request->filled('company_id') || $request->filled('business_type_id'))) {
@@ -111,7 +112,7 @@ class RecordController extends Controller
             $fields[] = 'code';
         }
         $relatedSearch = match ($entity) {
-            'people' => ['linkedPeople'], 'branches' => ['city'], 'officers' => ['person', 'branch'], 'accounts' => ['branch', 'branch.bank'], 'bank-accounts' => ['branch', 'branch.bank', 'person', 'company'], 'associations' => ['company'], 'classifications' => ['businessType'], default => []
+            'people' => ['linkedPeople'], 'branches' => ['city'], 'officers' => ['person', 'branch'], 'accounts' => ['branch', 'branch.bank'], 'bank-accounts' => ['branch', 'branch.bank', 'person', 'company'], 'associations' => ['company'], 'classifications' => ['businessType'], 'godowns' => ['city'], default => []
         };
         $relatedSort = match ($entity) {
             'branches' => ['city_name' => '(select name from cities where cities.id=bank_branches.city_id)'],
@@ -157,7 +158,7 @@ class RecordController extends Controller
             return response()->json(['navigation' => collect($navigation)->except('id')->map(fn ($value) => $value === null ? null : (int) $value)]);
         }
         $relations = match ($entity) {
-            'companies' => ['contacts' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'emails' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'addresses' => fn ($query) => $query->where('status', true)->where('is_primary', true)], 'people' => ['city.country', 'linkedPeople', 'associations.company'], 'branches' => ['city.country'],'officers' => ['person.linkedPeople', 'branch'],'accounts' => ['branch.bank', 'branch.city.country'], 'bank-accounts' => ['branch.bank', 'branch.city.country', 'person.linkedPeople', 'company', 'companyAddress'],'associations' => ['company'],'classifications' => ['businessType'],'person-markas' => ['marka'],default => []
+            'companies' => ['contacts' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'emails' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'addresses' => fn ($query) => $query->where('status', true)->where('is_primary', true)], 'people' => ['city.country', 'linkedPeople', 'associations.company'], 'branches' => ['city.country'],'officers' => ['person.linkedPeople', 'branch'],'accounts' => ['branch.bank', 'branch.city.country'], 'bank-accounts' => ['branch.bank', 'branch.city.country', 'person.linkedPeople', 'company', 'companyAddress'],'associations' => ['company'],'classifications' => ['businessType'],'person-markas' => ['marka'],'godowns' => ['city.country', 'companies', 'subCompanies.company'],default => []
         };
         $page = $query->with($relations)->paginate(min(100, max(1, $request->integer('per_page', 20))));
 

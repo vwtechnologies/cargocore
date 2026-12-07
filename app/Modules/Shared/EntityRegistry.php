@@ -82,6 +82,13 @@ class EntityRegistry
             'markas' => $def('Marka', Models\Marka::class, 'markas', null, [
                 'code' => ['label' => 'Marka code', 'required' => true, 'max' => 50, 'unique' => true, 'immutable' => true], 'description' => ['label' => 'Marka description', 'type' => 'textarea', 'required' => true, 'max' => 5000], 'status' => $status,
             ]),
+            'items' => $def('Items', Models\Item::class, 'items', 'ITM', [
+                'name' => ['label' => 'Item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Item description', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
+            ]),
+            'godowns' => $def('Godowns', Models\Godown::class, 'godowns', 'GDN', [
+                'name' => ['label' => 'Godown name', 'required' => true, 'max' => 255], 'country_id' => $ref('Country', 'countries') + ['virtual' => true],
+                'city_id' => $ref('City', 'cities') + ['depends' => 'country_id'], 'address' => ['label' => 'Godown address', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
+            ]),
             'people' => $def('People', Models\Person::class, 'people', 'PER', [
                 'name' => ['label' => 'Full name', 'required' => true, 'max' => 255], 'father_husband_name' => ['label' => 'Father / husband name', 'max' => 255],
                 'cnic' => ['label' => 'CNIC', 'max' => 13, 'unique' => true], 'date_of_birth' => ['label' => 'Date of birth', 'type' => 'date'], 'gender' => ['label' => 'Gender', 'type' => 'combobox', 'options' => ['Male', 'Female', 'Other', 'Prefer Not to Say'], 'max' => 50],
@@ -111,7 +118,7 @@ class EntityRegistry
 
     public static function modules(): array
     {
-        return array_unique([...array_column(self::all(), 'module'), 'employee-details', 'documents', 'users', 'roles', 'audit', 'appearance', 'bank-statements']);
+        return array_unique([...array_column(self::all(), 'module'), 'employee-details', 'documents', 'users', 'roles', 'audit', 'appearance', 'bank-statements', 'ledgers']);
     }
 
     public static function permissions(): array
@@ -119,7 +126,7 @@ class EntityRegistry
         $result = [];
         foreach (self::modules() as $module) {
             foreach (match ($module) {
-                'audit' => ['view'], 'appearance' => ['view', 'update'], 'bank-statements' => ['view', 'create', 'delete'], default => ['view', 'create', 'update', 'delete']
+                'audit' => ['view'], 'appearance' => ['view', 'update'], 'bank-statements' => ['view', 'create', 'delete'], 'ledgers' => ['create'], default => ['view', 'create', 'update', 'delete']
             } as $action) {
                 $result[] = "$module.$action";
             }

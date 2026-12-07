@@ -30,6 +30,9 @@ class DomainRules
 
     public static function check(string $entity, array &$data, ?Record $record, User $user): void
     {
+        if ($entity === 'godowns' && (int) City::findOrFail($data['city_id'])->country_id !== (int) $data['country_id']) {
+            self::fail('city_id', 'Select a city in the selected country.');
+        }
         if ($entity === 'companies' && ! empty($data['parent_company_id'])) {
             $ancestor = (int) $data['parent_company_id'];
             $visited = $record ? [$record->id] : [];
@@ -231,9 +234,10 @@ class DomainRules
             self::fail('record', 'Select a replacement default before deleting this record.');
         }
         $references = [
-            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id']],
+            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id']],
+            'sub-companies' => [['godown_sub_company', 'sub_company_id']],
             'company-addresses' => [['person_bank_accounts', 'company_address_id']],
-            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id']],
+            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id']],
             'banks' => [['bank_branches', 'bank_id'], ['bank_officers', 'bank_id']],
             'branches' => [['bank_officers', 'bank_branch_id'], ['person_bank_accounts', 'bank_branch_id'], ['bank_branch_contacts', 'bank_branch_id']],
             'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id']],
