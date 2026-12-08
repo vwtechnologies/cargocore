@@ -83,7 +83,7 @@ class AccountBalanceTest extends ErpTestCase
             ->assertJsonPath('data.status', 'unverified');
     }
 
-    public function test_overlapping_periods_are_refused_and_newest_first_files_are_stored_in_date_order(): void
+    public function test_overlapping_periods_add_only_new_rows_and_newest_first_files_are_stored_in_date_order(): void
     {
         Storage::fake('local');
         $this->administrator();
@@ -103,10 +103,20 @@ class AccountBalanceTest extends ErpTestCase
             ->assertJsonPath('data.opening_balance', '0.00')
             ->assertJsonPath('data.closing_balance', '75.00');
 
-        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $payload('late-october.csv', '2026-10-15', '2026-11-15', [$line('2026-11-01', null, '1.00', '76.00')]), ['Accept' => 'application/json'])
-            ->assertStatus(409)->assertJsonFragment(['message' => 'This period overlaps the statement for 01 Oct 2026 – 31 Oct 2026 already imported for this account. Delete that statement first, or change the period, so no transaction is counted twice in the balance.']);
+        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $payload('late-october.csv', '2026-10-15', '2026-11-15', [
+            $line('2026-10-20', '25.00', null, '75.00'),
+            $line('2026-11-01', null, '1.00', '76.00'),
+        ]), ['Accept' => 'application/json'])->assertCreated()
+            ->assertJsonPath('data.line_count', 1)
+            ->assertJsonPath('data.duplicate_count', 1)
+            ->assertJsonPath('data.closing_balance', '76.00');
+        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $payload('again.csv', '2026-10-01', '2026-10-31', [$line('2026-10-20', '25.00', null, '75.00')]), ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonFragment(['message' => 'Every transaction in this statement is already imported for this bank account, so there is nothing new to add.']);
 
-        $this->getJson("/api/v1/bank-accounts/{$account->id}/balance")->assertOk()->assertJsonPath('data.calculated_balance', '75.00')->assertJsonPath('data.status', 'reconciled');
+        $this->getJson("/api/v1/bank-accounts/{$account->id}/balance")->assertOk()
+            ->assertJsonPath('data.calculated_balance', '76.00')
+            ->assertJsonPath('data.issues', [])
+            ->assertJsonPath('data.status', 'reconciled');
 
         $this->actingAs($this->operator(['person-accounts.view'], 'Accounts Only'));
         $this->getJson("/api/v1/bank-accounts/{$account->id}/balance")->assertForbidden();

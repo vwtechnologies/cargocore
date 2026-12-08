@@ -157,8 +157,8 @@ class AccountBalance
     }
 
     /**
-     * Missing days between statements, overlapping periods, and statements whose opening balance
-     * is not the previous statement's closing balance.
+     * Missing days between statements, and statements whose opening balance is not the previous statement's
+     * closing balance. Overlapping periods are fine: rows already imported are skipped when a statement is added.
      *
      * @param  Collection<int, BankStatement>  $statements  in period order
      * @return list<array{type: string, message: string}>
@@ -176,9 +176,7 @@ class AccountBalance
                 $expectedStart = $previous->period_to->copy()->addDay();
                 if ($statement->period_from->greaterThan($expectedStart)) {
                     $issues[] = ['type' => 'gap', 'message' => 'No statement from '.$format($expectedStart).' to '.$format($statement->period_from->copy()->subDay()).'.'];
-                } elseif ($statement->period_from->lessThan($expectedStart)) {
-                    $issues[] = ['type' => 'overlap', 'message' => 'Statements '.$format($previous->period_from).' – '.$format($previous->period_to).' and '.$format($statement->period_from).' – '.$format($statement->period_to).' overlap, so shared days are counted twice.'];
-                } elseif ($previous->closing_balance !== null && $statement->opening_balance !== null && self::cents($previous->closing_balance) !== self::cents($statement->opening_balance)) {
+                } elseif ($statement->period_from->equalTo($expectedStart) && $previous->closing_balance !== null && $statement->opening_balance !== null && self::cents($previous->closing_balance) !== self::cents($statement->opening_balance)) {
                     $issues[] = ['type' => 'carry', 'message' => 'The statement from '.$format($statement->period_from).' opens at '.self::amount(self::cents($statement->opening_balance)).', but the one before closed at '.self::amount(self::cents($previous->closing_balance)).'.'];
                 }
             }
@@ -191,7 +189,8 @@ class AccountBalance
     }
 
     /**
-     * Rows whose printed balance is not the row before it plus credit minus debit, within each statement.
+     * Rows whose printed balance is not the row before it plus credit minus debit, within each statement. Rows
+     * skipped on import as already on file leave a gap in the row numbers, and the check starts again after one.
      *
      * @return array{count: int, sample: list<array{statement_id: int, period: string, line_number: int, date: string, expected: string, actual: string}>}
      */
@@ -201,6 +200,7 @@ class AccountBalance
         $sample = [];
         $previous = null;
         $statementId = null;
+        $lineNumber = 0;
         $lines = DB::table('bank_statement_lines as lines')
             ->join('bank_statements as statements', 'statements.id', '=', 'lines.bank_statement_id')
             ->whereNull('statements.deleted_at')
@@ -209,10 +209,11 @@ class AccountBalance
             ->select(['lines.bank_statement_id', 'lines.line_number', 'lines.transaction_date', 'lines.debit', 'lines.credit', 'lines.balance', 'statements.period_from', 'statements.period_to'])
             ->lazy(1000);
         foreach ($lines as $line) {
-            if ($line->bank_statement_id !== $statementId) {
+            if ($line->bank_statement_id !== $statementId || (int) $line->line_number !== $lineNumber + 1) {
                 $statementId = $line->bank_statement_id;
                 $previous = null;
             }
+            $lineNumber = (int) $line->line_number;
             if ($line->balance === null) {
                 $previous = null;
 

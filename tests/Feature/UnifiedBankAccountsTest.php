@@ -54,6 +54,26 @@ class UnifiedBankAccountsTest extends ErpTestCase
         $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, ['account_number' => '999', 'account_holder_cnic' => '123']))->assertUnprocessable()->assertJsonValidationErrors('account_holder_cnic');
     }
 
+    public function test_accounts_keep_their_own_address_and_mobile_number(): void
+    {
+        $this->administrator();
+        $person = Person::factory()->create();
+        $branch = BankBranch::factory()->create();
+        $this->createRecord('people/'.$person->id.'/contacts', ['address' => 'House 1, Street 2', 'mobile' => '0300-1111111']);
+
+        $account = $this->createRecord('people/'.$person->id.'/accounts', $this->accountFields($branch, ['address' => 'House 1, Street 2', 'mobile_number' => '0300-1111111']));
+        $this->assertSame('House 1, Street 2', $account['address']);
+        $this->assertSame('0300-1111111', $account['mobile_number']);
+
+        $this->putJson('/api/v1/people/'.$person->id.'/accounts/'.$account['id'], $this->accountFields($branch, ['address' => 'Office 9, Blue Area', 'mobile_number' => '0321-2222222', 'version' => 1]))
+            ->assertOk()->assertJsonPath('data.address', 'Office 9, Blue Area')->assertJsonPath('data.mobile_number', '0321-2222222');
+        $this->getJson('/api/v1/bank-accounts/'.$account['id'])->assertOk()->assertJsonPath('data.mobile_number', '0321-2222222');
+        $this->getJson('/api/v1/people/'.$person->id.'/contacts')->assertOk()->assertJsonPath('data.0.address', 'House 1, Street 2');
+        $this->putJson('/api/v1/people/'.$person->id.'/accounts/'.$account['id'], $this->accountFields($branch, ['mobile_number' => str_repeat('9', 51), 'version' => 2]))
+            ->assertUnprocessable()->assertJsonValidationErrors('mobile_number');
+        $this->assertStringContainsString('Office 9, Blue Area', $this->get('/api/v1/exports/bank-accounts')->assertOk()->streamedContent());
+    }
+
     public function test_bank_and_branch_store_trade_hub_portals_and_branch_contacts(): void
     {
         $this->administrator();

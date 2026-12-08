@@ -139,4 +139,16 @@ class FoundationTest extends ErpTestCase
         $this->assertDatabaseCount('people', 1);
         $this->assertDatabaseCount('employee_profiles', 0);
     }
+
+    public function test_officers_store_up_to_three_contact_numbers(): void
+    {
+        $this->administrator();
+        $bank = Bank::factory()->create();
+        $person = Person::factory()->create();
+        $officer = $this->createRecord('banks/'.$bank->id.'/officers', ['person_id' => $person->id, 'designation' => 'Manager', 'contact_number' => '0300-1111111', 'contact_number_2' => '0321-2222222', 'contact_number_3' => '042-3333333']);
+        $this->assertSame('0321-2222222', $officer['contact_number_2']);
+        $this->assertSame('042-3333333', $officer['contact_number_3']);
+        $this->putJson('/api/v1/banks/'.$bank->id.'/officers/'.$officer['id'], ['person_id' => $person->id, 'designation' => 'Manager', 'contact_number_2' => str_repeat('9', 51), 'version' => $officer['version']])->assertUnprocessable()->assertJsonValidationErrors('contact_number_2');
+        $this->putJson('/api/v1/banks/'.$bank->id.'/officers/'.$officer['id'], ['person_id' => $person->id, 'designation' => 'Manager', 'contact_number_2' => null, 'contact_number_3' => null, 'version' => $officer['version']])->assertOk()->assertJsonPath('data.contact_number_2', null);
+    }
 }

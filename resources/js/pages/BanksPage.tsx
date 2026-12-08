@@ -76,6 +76,8 @@ type OfficerValues = {
     bank_branch_id: number | null;
     designation: string;
     contact_number: string;
+    contact_number_2: string;
+    contact_number_3: string;
     email: string;
     status: boolean;
 };
@@ -120,6 +122,8 @@ const officerValues = (record?: RecordData): OfficerValues => ({
         : null,
     designation: String(record?.designation ?? ""),
     contact_number: String(record?.contact_number ?? ""),
+    contact_number_2: String(record?.contact_number_2 ?? ""),
+    contact_number_3: String(record?.contact_number_3 ?? ""),
     email: String(record?.email ?? ""),
     status: record?.status ?? true,
 });
@@ -577,6 +581,37 @@ export function BanksPage() {
     ];
     const officerColumns: DetailColumn<OfficerValues>[] = [
         {
+            key: "bank_branch_id",
+            label: "Branch",
+            width: "170px",
+            render: (record, value) =>
+                !value.bank_branch_id ? (
+                    "Bank-wide"
+                ) : value.bank_branch_id === record.bank_branch_id ? (
+                    String(record.branch_name ?? "—")
+                ) : (
+                    <ReferenceSelect
+                        label="Officer Branch"
+                        entity="branches"
+                        readOnly
+                        showCode={false}
+                        filters={{ bank_id: selectedId }}
+                        value={value.bank_branch_id}
+                        onChange={() => {}}
+                    />
+                ),
+            editor: (value, change) => (
+                <ReferenceSelect
+                    label="Officer Branch"
+                    entity="branches"
+                    showCode={false}
+                    filters={{ bank_id: selectedId }}
+                    value={value.bank_branch_id}
+                    onChange={(branch) => change("bank_branch_id", branch)}
+                />
+            ),
+        },
+        {
             key: "person_id",
             label: "Officer Name",
             width: "230px",
@@ -642,39 +677,10 @@ export function BanksPage() {
                 </div>
             ),
         },
-        {
-            key: "bank_branch_id",
-            label: "Branch",
-            width: "170px",
-            render: (record, value) =>
-                !value.bank_branch_id ? (
-                    "Bank-wide"
-                ) : value.bank_branch_id === record.bank_branch_id ? (
-                    String(record.branch_name ?? "—")
-                ) : (
-                    <ReferenceSelect
-                        label="Officer Branch"
-                        entity="branches"
-                        readOnly
-                        showCode={false}
-                        filters={{ bank_id: selectedId }}
-                        value={value.bank_branch_id}
-                        onChange={() => {}}
-                    />
-                ),
-            editor: (value, change) => (
-                <ReferenceSelect
-                    label="Officer Branch"
-                    entity="branches"
-                    showCode={false}
-                    filters={{ bank_id: selectedId }}
-                    value={value.bank_branch_id}
-                    onChange={(branch) => change("bank_branch_id", branch)}
-                />
-            ),
-        },
         textColumn("designation", "Designation", "160px", "text", true),
         textColumn("contact_number", "Officer Contact Number", "145px", "tel"),
+        textColumn("contact_number_2", "Contact Number 2", "145px", "tel"),
+        textColumn("contact_number_3", "Contact Number 3", "145px", "tel"),
         textColumn("email", "Officer Email Address", "210px", "email"),
         {
             key: "status",
@@ -1329,6 +1335,12 @@ export function BanksPage() {
                                                                 value.designation,
                                                             contact_number:
                                                                 value.contact_number,
+                                                            contact_number_2:
+                                                                value.contact_number_2 ||
+                                                                null,
+                                                            contact_number_3:
+                                                                value.contact_number_3 ||
+                                                                null,
                                                             email:
                                                                 value.email ||
                                                                 null,

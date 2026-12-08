@@ -61,7 +61,7 @@ class LedgerTest extends ErpTestCase
         $this->assertSame('1000.00', $zeta['roles'][0]['closing_balance']);
     }
 
-    public function test_imported_bank_statements_do_not_post_to_the_ledger(): void
+    public function test_unassigned_bank_statement_rows_do_not_post_to_the_ledger(): void
     {
         $this->administrator();
         ['person' => $person, 'company' => $company] = $this->ledger();
@@ -112,17 +112,6 @@ class LedgerTest extends ErpTestCase
             ->getJson("/api/v1/ledgers/people/{$person->id}/companies/{$company->id}")->assertOk();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function entryPayload(Person $sender, Person $receiver, Company $company, PersonClassification $role, array $overrides = []): array
-    {
-        return [
-            'entry_date' => '2026-12-05', 'sender_person_id' => $sender->id, 'receiver_person_id' => $receiver->id,
-            'company_id' => $company->id, 'person_classification_id' => $role->id, 'payment_mode' => 'cash', 'amount' => '250.50', ...$overrides,
-        ];
-    }
-
     public function test_entry_form_offers_the_receivers_active_bank_accounts_companies_and_business_roles(): void
     {
         $this->administrator();
@@ -132,86 +121,13 @@ class LedgerTest extends ErpTestCase
 
         $data = $this->getJson("/api/v1/ledgers/entry-options/people/{$person->id}")->assertOk()->json('data');
 
-        $this->assertSame(['cash', 'cheque', 'card'], array_column($data['payment_modes'], 'key'));
+        $this->assertSame(['cash', 'bank', 'cheque', 'card'], array_column($data['payment_modes'], 'key'));
         $this->assertSame(['Nasir Current'], array_column($data['bank_accounts'], 'account_title'));
         $this->assertSame(['Zeta Freight'], array_column($data['companies'], 'name'));
         $this->assertSame(['Vendor'], array_column($data['companies'][0]['roles'], 'name'));
-    }
-
-    public function test_entry_is_credited_to_the_receivers_business_role_with_a_running_balance(): void
-    {
-        $this->administrator();
-        ['person' => $receiver, 'carry' => $carry, 'vendor' => $vendor, 'company' => $company] = $this->ledger();
-        $sender = Person::factory()->create(['name' => 'Bilal']);
-        $account = PersonBankAccount::where('person_id', $receiver->id)->firstOrFail();
-
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry, ['payment_mode' => 'cheque', 'person_bank_account_id' => $account->id, 'notes' => 'Advance']))
-            ->assertCreated()->assertJsonPath('data.credit', '250.50')->assertJsonPath('data.business_role_name', 'Carry')
-            ->assertJsonPath('data.description', 'Received from Bilal · Cheque · Nasir Current · '.$account->account_number.' · Advance');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $vendor, ['entry_date' => '2026-12-06', 'amount' => '100']))->assertCreated();
-
-        $response = $this->getJson("/api/v1/ledgers/people/{$receiver->id}/companies/{$company->id}")->assertOk()
-            ->assertJsonPath('data.summary.entry_count', 2)
-            ->assertJsonPath('data.summary.total_credit', '350.50')
-            ->assertJsonPath('data.summary.closing_balance', '1150.50')
-            ->assertJsonPath('meta.total', 2);
-        $this->assertSame(['1050.50', '1150.50'], array_column($response->json('data.entries'), 'balance'));
-        $this->getJson("/api/v1/ledgers/people/{$receiver->id}/companies/{$company->id}?role={$carry->id}")->assertOk()
-            ->assertJsonPath('data.summary.closing_balance', '1250.50')
-            ->assertJsonPath('data.entries.0.balance', '1250.50')
-            ->assertJsonCount(1, 'data.entries');
-        $this->assertDatabaseHas('ledger_entries', ['receiver_person_id' => $receiver->id, 'sender_person_id' => $sender->id, 'person_classification_id' => $carry->id, 'amount' => '250.50']);
-    }
-
-    public function test_entries_need_active_people_roles_and_accounts_and_a_bank_account_for_cheques_and_cards(): void
-    {
-        $this->administrator();
-        ['person' => $receiver, 'carry' => $carry, 'company' => $company] = $this->ledger();
-        $sender = Person::factory()->create();
-        $closedAccount = PersonBankAccount::factory()->create(['person_id' => $receiver->id, 'status' => false]);
-        $otherRole = PersonClassification::factory()->create();
-
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry, ['payment_mode' => 'card']))->assertUnprocessable()->assertJsonValidationErrors('person_bank_account_id');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry, ['payment_mode' => 'card', 'person_bank_account_id' => $closedAccount->id]))->assertUnprocessable()->assertJsonValidationErrors('person_bank_account_id');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry, ['payment_mode' => 'credit card']))->assertUnprocessable()->assertJsonValidationErrors('payment_mode');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($receiver, $receiver, $company, $carry))->assertUnprocessable()->assertJsonValidationErrors('receiver_person_id');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $otherRole))->assertUnprocessable()->assertJsonValidationErrors('person_classification_id');
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry, ['amount' => '0']))->assertUnprocessable()->assertJsonValidationErrors('amount');
-        $sender->update(['status' => false]);
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($sender, $receiver, $company, $carry))->assertUnprocessable()->assertJsonValidationErrors('sender_person_id');
-        $this->assertSame(0, LedgerEntry::count());
-    }
-
-    public function test_adding_ledger_entries_needs_the_ledger_entries_permission(): void
-    {
-        $this->seed();
-        ['person' => $receiver, 'carry' => $carry, 'company' => $company] = $this->ledger();
-        $payload = $this->entryPayload(Person::factory()->create(), $receiver, $company, $carry);
-
-        $this->actingAs($this->operator(['people.view', 'associations.view']))->postJson('/api/v1/ledgers/entries', $payload)->assertForbidden();
-        $this->actingAs($this->operator(['people.view', 'associations.view', 'ledgers.create'], 'Ledger clerk'))->postJson('/api/v1/ledgers/entries', $payload)->assertCreated();
-    }
-
-    public function test_a_sent_entry_is_debited_to_the_senders_business_role(): void
-    {
-        $this->administrator();
-        ['person' => $person, 'carry' => $carry, 'company' => $company] = $this->ledger();
-        $payee = Person::factory()->create(['name' => 'Kamran']);
-        $account = PersonBankAccount::where('person_id', $person->id)->firstOrFail();
-
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($person, $payee, $company, $carry, ['entry_type' => 'debit', 'payment_mode' => 'cheque', 'person_bank_account_id' => $account->id, 'amount' => '300']))
-            ->assertCreated()->assertJsonPath('data.entry_type', 'debit')->assertJsonPath('data.debit', '300.00')->assertJsonPath('data.credit', null)
-            ->assertJsonPath('data.party_name', 'Kamran')
-            ->assertJsonPath('data.description', 'Sent to Kamran · Cheque · Nasir Current · '.$account->account_number);
-        $this->postJson('/api/v1/ledgers/entries', $this->entryPayload($person, $payee, $company, $carry, ['entry_type' => 'debit', 'payment_mode' => 'card', 'person_bank_account_id' => PersonBankAccount::factory()->create(['person_id' => $payee->id])->id]))
-            ->assertUnprocessable()->assertJsonValidationErrors('person_bank_account_id');
-
-        $this->getJson("/api/v1/ledgers/people/{$person->id}/companies/{$company->id}")->assertOk()
-            ->assertJsonPath('data.summary.total_debit', '300.00')
-            ->assertJsonPath('data.summary.closing_balance', '500.00')
-            ->assertJsonPath('data.entries.0.balance', '500.00')
-            ->assertJsonPath('data.summary.roles.0.closing_balance', '700.00');
-        $this->assertDatabaseHas('ledger_entries', ['sender_person_id' => $person->id, 'receiver_person_id' => $payee->id, 'entry_type' => 'debit']);
+        $account = PersonBankAccount::query()->where('account_title', 'Nasir Current')->with('branch')->firstOrFail();
+        $this->assertSame($account->branch->name, $data['bank_accounts'][0]['branch_name']);
+        $this->assertSame(Company::query()->where('name', 'Zeta Freight')->value('code'), $data['companies'][0]['code']);
     }
 
     public function test_ledger_rows_can_be_filtered_by_type_mode_and_dates_and_sorted(): void

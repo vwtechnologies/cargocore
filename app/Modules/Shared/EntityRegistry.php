@@ -18,11 +18,12 @@ class EntityRegistry
         $ref = fn (string $label, string $entity, bool $required = true): array => ['label' => $label, 'type' => 'reference', 'entity' => $entity, 'required' => $required];
         /** One account register: the person tab and the central Bank Accounts page share these fields. */
         $accountFields = [
-            'bank_id' => $ref('Bank', 'banks') + ['virtual' => true], 'country_id' => $ref('Country', 'countries') + ['virtual' => true],
-            'city_id' => $ref('City', 'cities') + ['virtual' => true, 'depends' => 'country_id'], 'bank_branch_id' => $ref('Branch', 'branches') + ['depends' => 'city_id'],
+            'country_id' => $ref('Country', 'countries') + ['virtual' => true], 'city_id' => $ref('City', 'cities') + ['virtual' => true, 'depends' => 'country_id'],
+            'bank_id' => $ref('Bank', 'banks') + ['virtual' => true], 'bank_branch_id' => $ref('Branch', 'branches') + ['depends' => 'city_id'],
             'account_number' => ['label' => 'Account number', 'max' => 100], 'iban' => ['label' => 'IBAN', 'max' => 34], 'account_title' => ['label' => 'Account title', 'required' => true, 'max' => 255], 'short_title' => ['label' => 'Short title', 'max' => 100],
             'account_holder_name' => ['label' => 'Account holder name', 'max' => 255], 'account_holder_cnic' => ['label' => 'Account holder CNIC / NIC', 'max' => 13],
             'authorized_signatory_name' => ['label' => 'Authorized signatory', 'max' => 255], 'authorized_signatory_cnic' => ['label' => 'Authorized signatory CNIC', 'max' => 13],
+            'address' => ['label' => 'Account address', 'type' => 'textarea', 'max' => 5000], 'mobile_number' => ['label' => 'Account mobile number', 'max' => 50],
             'account_type' => ['label' => 'Account type', 'type' => 'combobox', 'options' => ['Current', 'Savings', 'Foreign Currency', 'Other'], 'max' => 50],
             'is_cheque' => ['label' => 'Cheque', 'type' => 'boolean', 'default' => false], 'is_beneficiary' => ['label' => 'Beneficiary', 'type' => 'boolean', 'default' => false], 'is_employee' => ['label' => 'Employee', 'type' => 'boolean', 'default' => false],
             'is_company' => ['label' => 'Company', 'type' => 'boolean', 'default' => false], 'is_our_account' => ['label' => 'Our account', 'type' => 'boolean', 'default' => false], 'is_other' => ['label' => 'Other', 'type' => 'boolean', 'default' => false],
@@ -73,7 +74,7 @@ class EntityRegistry
                 'title' => ['label' => 'Title', 'required' => true, 'max' => 80], 'number' => ['label' => 'Number', 'required' => true, 'max' => 50], 'is_primary' => ['label' => 'Primary', 'type' => 'boolean'], 'status' => $status,
             ], ['entity' => 'branches', 'key' => 'bank_branch_id']),
             'officers' => $def('Bank officers', Models\BankOfficer::class, 'banks', null, [
-                'person_id' => $ref('Person', 'people'), 'bank_branch_id' => $ref('Branch', 'branches', false), 'designation' => ['label' => 'Officer designation', 'required' => true, 'max' => 255], 'contact_number' => $phone, 'email' => ['label' => 'Email address', 'type' => 'email'], 'status' => $status,
+                'person_id' => $ref('Person', 'people'), 'bank_branch_id' => $ref('Branch', 'branches', false), 'designation' => ['label' => 'Officer designation', 'required' => true, 'max' => 255], 'contact_number' => $phone, 'contact_number_2' => ['label' => 'Contact number 2', 'max' => 50], 'contact_number_3' => ['label' => 'Contact number 3', 'max' => 50], 'email' => ['label' => 'Email address', 'type' => 'email'], 'status' => $status,
             ], ['entity' => 'banks', 'key' => 'bank_id']),
             'employee-types' => $def('Employee types', Models\EmployeeType::class, 'employee-types', 'EMP', [
                 'name' => $name + ['unique' => true], 'status' => $status,
@@ -85,6 +86,9 @@ class EntityRegistry
             'items' => $def('Items', Models\Item::class, 'items', 'ITM', [
                 'name' => ['label' => 'Item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Item description', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
             ]),
+            'sub-items' => $def('Sub-items', Models\SubItem::class, 'items', 'SIT', [
+                'name' => ['label' => 'Sub-item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Sub-item description', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
+            ], ['entity' => 'items', 'key' => 'item_id']),
             'godowns' => $def('Godowns', Models\Godown::class, 'godowns', 'GDN', [
                 'name' => ['label' => 'Godown name', 'required' => true, 'max' => 255], 'country_id' => $ref('Country', 'countries') + ['virtual' => true],
                 'city_id' => $ref('City', 'cities') + ['depends' => 'country_id'], 'address' => ['label' => 'Godown address', 'type' => 'textarea', 'max' => 5000], 'status' => $status,

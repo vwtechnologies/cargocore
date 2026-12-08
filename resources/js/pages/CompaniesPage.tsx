@@ -85,6 +85,7 @@ export function CompaniesPage() {
                 JSON.stringify(initialCompanyForm.current),
     );
     const lastSelectedSub = useRef<number | null>(null);
+    const [selectedSubId, setSelectedSubId] = useState<number | null>(null);
     const tableContainerRef = useRef<HTMLDivElement | null>(null);
     const tableRowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
 
@@ -147,7 +148,6 @@ export function CompaniesPage() {
     const selectedCompanyId = id ? Number(id) : null;
     const recordOpen = isCreating || !!id;
     const [highlightedRow, setHighlightedRow] = useState(0);
-    const [pendingEditId, setPendingEditId] = useState<number | null>(null);
 
     // Fetch selected company detail
     const selectedCompanyQuery = useQuery({
@@ -192,7 +192,10 @@ export function CompaniesPage() {
         const idx = companies.findIndex((c) => c.id === selectedCompanyId);
         return idx >= 0 ? idx : 0;
     }, [companies, selectedCompanyId]);
-    const activeRow = Math.min(highlightedRow, Math.max(0, companies.length - 1));
+    const activeRow = Math.min(
+        highlightedRow,
+        Math.max(0, companies.length - 1),
+    );
 
     // Highlight the company just closed when returning to the table
     useEffect(() => {
@@ -232,6 +235,7 @@ export function CompaniesPage() {
         setInitialSubData(null);
         setUnsavedDrafts({});
         setUnsavedPrompt(null);
+        setSelectedSubId(null);
     }, [id]);
 
     // Auto-focus when adding sub-company
@@ -297,12 +301,11 @@ export function CompaniesPage() {
         tableContainerRef.current?.focus();
     };
 
-    // Opens a company from the table straight into its edit form
+    // Opens a company from the table read-only; Edit switches it to the form
     const openCompany = (company: RecordData) => {
         attemptNavigation(() => {
             setIsCreating(false);
             setIsEditing(false);
-            setPendingEditId(Number(company.id));
             navigate(`/companies/${company.id}`);
         });
     };
@@ -310,7 +313,6 @@ export function CompaniesPage() {
     // Closes the open company and returns to the full table
     const handleBackToList = () => {
         const leave = () => {
-            setPendingEditId(null);
             setIsCreating(false);
             setIsEditing(false);
             navigate("/companies");
@@ -363,7 +365,9 @@ export function CompaniesPage() {
             !e.defaultPrevented &&
             (isEditing || isCreating) &&
             ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
-            !target.closest("[data-detail-record-region], .subcompany-row-inline-editing")
+            !target.closest(
+                "[data-detail-record-region], .subcompany-row-inline-editing",
+            )
         ) {
             e.preventDefault();
             handleCancel();
@@ -436,23 +440,6 @@ export function CompaniesPage() {
 
     const isSaving =
         createCompanyMutation.isPending || updateCompanyMutation.isPending;
-
-    // Once the opened company has loaded, start editing it
-    useEffect(() => {
-        if (
-            pendingEditId === null ||
-            isSaving ||
-            isCreating ||
-            !selectedCompanyQuery.data?.data ||
-            Number(selectedCompanyQuery.data.data.id) !== pendingEditId
-        ) {
-            return;
-        }
-        setPendingEditId(null);
-        if (!session.entities.companies.capabilities.update || isEditing) return;
-        // Run after the effect that resets edit state when the company changes.
-        window.setTimeout(handleStartEdit, 0);
-    }, [pendingEditId, isSaving, isCreating, isEditing, selectedCompanyQuery.data]);
 
     const handleSave = () => {
         if (!formData.name.trim()) {
@@ -711,6 +698,7 @@ export function CompaniesPage() {
         setIsAddingSub(false);
         const subId = Number(sub.id);
         lastSelectedSub.current = subId;
+        setSelectedSubId(subId);
         setEditingSubId(subId);
         const draft = unsavedDrafts[subId];
         const initial: SubCompanyRowData = {
@@ -728,6 +716,17 @@ export function CompaniesPage() {
         setEditingSubData(
             draft ? { ...draft, version: initial.version } : { ...initial },
         );
+    };
+
+    /** Selects a sub-company row for viewing; one with unsaved changes reopens for editing. */
+    const handleSelectSub = (sub: RecordData) => {
+        const subId = Number(sub.id);
+        if (unsavedDrafts[subId]) {
+            handleRowClick(sub);
+            return;
+        }
+        lastSelectedSub.current = subId;
+        setSelectedSubId(subId);
     };
 
     const handleRowClick = (sub: RecordData) => {
@@ -879,7 +878,6 @@ export function CompaniesPage() {
         setViewAllOpen(false);
         setIsEditing(false);
         setIsCreating(false);
-        setPendingEditId(Number(c.id));
         navigate(`/companies/${c.id}`);
     };
 
@@ -1093,36 +1091,36 @@ export function CompaniesPage() {
                             </button>
 
                             {recordOpen && (
-                            <>
-                            <button
-                                type="button"
-                                className="btn-company-edit"
-                                onClick={handleStartEdit}
-                                disabled={
-                                    !selectedCompany ||
-                                    !companyCapabilities.update ||
-                                    isSaving
-                                }
-                                aria-keyshortcuts="Control+e Meta+e"
-                                title="Edit Selected Record (Ctrl/Cmd+E)"
-                            >
-                                <Pencil size={15} />
-                                <span>Edit</span>
-                            </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        className="btn-company-edit"
+                                        onClick={handleStartEdit}
+                                        disabled={
+                                            !selectedCompany ||
+                                            !companyCapabilities.update ||
+                                            isSaving
+                                        }
+                                        aria-keyshortcuts="Control+e Meta+e"
+                                        title="Edit Selected Record (Ctrl/Cmd+E)"
+                                    >
+                                        <Pencil size={15} />
+                                        <span>Edit</span>
+                                    </button>
 
-                            <button
-                                type="button"
-                                className="btn-company-delete"
-                                onClick={() => setDeletingCompany(true)}
-                                disabled={
-                                    !selectedCompany ||
-                                    !companyCapabilities.delete
-                                }
-                            >
-                                <Trash2 size={15} />
-                                <span>Delete</span>
-                            </button>
-                            </>
+                                    <button
+                                        type="button"
+                                        className="btn-company-delete"
+                                        onClick={() => setDeletingCompany(true)}
+                                        disabled={
+                                            !selectedCompany ||
+                                            !companyCapabilities.delete
+                                        }
+                                    >
+                                        <Trash2 size={15} />
+                                        <span>Delete</span>
+                                    </button>
+                                </>
                             )}
                         </>
                     )}
@@ -1882,13 +1880,25 @@ export function CompaniesPage() {
                                                                             hasDraft
                                                                                 ? "subcompany-row-has-draft"
                                                                                 : ""
+                                                                        } ${
+                                                                            selectedSubId ===
+                                                                            Number(
+                                                                                sub.id,
+                                                                            )
+                                                                                ? "subcompany-row-selected"
+                                                                                : ""
                                                                         }`}
                                                                         onClick={() =>
-                                                                            handleRowClick(
+                                                                            handleSelectSub(
                                                                                 sub,
                                                                             )
                                                                         }
-                                                                        title="Click To Edit Sub-Company"
+                                                                        aria-selected={
+                                                                            selectedSubId ===
+                                                                            Number(
+                                                                                sub.id,
+                                                                            )
+                                                                        }
                                                                     >
                                                                         <td className="code-cell">
                                                                             {codeVal ||
@@ -2062,10 +2072,7 @@ export function CompaniesPage() {
                     )}
                 </main>
             ) : (
-                <section
-                    className="record-table-panel"
-                    aria-label="Companies"
-                >
+                <section className="record-table-panel" aria-label="Companies">
                     <div className="record-table-toolbar">
                         <div className="company-search-box">
                             <Search size={16} className="company-search-icon" />
@@ -2212,7 +2219,8 @@ export function CompaniesPage() {
                     {/* Pagination Footer */}
                     <div className="company-list-footer record-table-footer">
                         <span>
-                            {companiesQuery.data?.meta.total ?? companies.length}{" "}
+                            {companiesQuery.data?.meta.total ??
+                                companies.length}{" "}
                             {(companiesQuery.data?.meta.total ??
                                 companies.length) === 1
                                 ? "record"

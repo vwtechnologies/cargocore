@@ -11,6 +11,7 @@ use App\Models\Godown;
 use App\Models\Item;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
+use App\Models\SubItem;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -143,13 +144,13 @@ class RecordExport
         return [
             'modules' => ['person-accounts'],
             'filename' => 'bank-accounts',
-            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Opening Balance Date', 'Opening Balance', 'Status'],
+            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
             'query' => PersonBankAccount::query()->with(['branch.bank:id,name', 'branch.city.country:id,name', 'person:id,name', 'company:id,name'])->orderBy('account_title')->orderBy('id'),
             'rows' => fn (PersonBankAccount $account): array => [[
                 $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type,
                 $account->branch?->bank?->name, $account->branch?->name, $account->branch?->city?->name, $account->branch?->city?->country?->name,
                 implode(', ', array_values(array_filter($categories, fn (string $label, string $flag): bool => (bool) $account->getAttribute($flag), ARRAY_FILTER_USE_BOTH))),
-                $account->person?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->authorized_signatory_name, $account->authorized_signatory_cnic,
+                $account->person?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->authorized_signatory_name, $account->authorized_signatory_cnic, $account->address, $account->mobile_number,
                 $account->opening_balance_date, $account->opening_balance, self::status($account),
             ]],
         ];
@@ -185,9 +186,18 @@ class RecordExport
         return [
             'modules' => ['items'],
             'filename' => 'items',
-            'headings' => ['Item Code', 'Item Name', 'Item Description', 'Status'],
-            'query' => Item::query()->orderBy('name')->orderBy('id'),
-            'rows' => fn (Item $item): array => [[$item->code, $item->name, $item->description, self::status($item)]],
+            'headings' => ['Item Code', 'Item Name', 'Item Description', 'Status', 'Sub-item Code', 'Sub-item Name', 'Sub-item Description', 'Sub-item Status'],
+            'query' => Item::query()->with(['subItems' => fn ($query) => $query->orderBy('name')->orderBy('id')])->orderBy('name')->orderBy('id'),
+            'rows' => function (Item $item): iterable {
+                $parent = [$item->code, $item->name, $item->description, self::status($item)];
+                if ($item->subItems->isEmpty()) {
+                    yield [...$parent, null, null, null, null];
+                }
+                foreach ($item->subItems as $subItem) {
+                    /** @var SubItem $subItem */
+                    yield [...$parent, $subItem->code, $subItem->name, $subItem->description, self::status($subItem)];
+                }
+            },
         ];
     }
 

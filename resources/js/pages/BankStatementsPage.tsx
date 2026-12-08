@@ -1,3 +1,4 @@
+import { BankTransactions } from "../components/BankTransactions";
 import { useMemo, useState } from "react";
 import {
     Link,
@@ -562,6 +563,7 @@ function AccountStatements({ accountId }: { accountId: number }) {
                         </section>
                     </div>
                     <AccountBalanceWorking account={account} />
+                    <BankTransactions accountId={account.id} />
                     <BankStatementsSection
                         key={account.id}
                         account={account}

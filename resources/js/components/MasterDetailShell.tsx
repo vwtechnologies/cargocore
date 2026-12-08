@@ -250,9 +250,6 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
     const listPanelRef = useRef<HTMLElement | null>(null);
     const tableRowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
     const [highlightedRow, setHighlightedRow] = useState(0);
-    const [pendingEditId, setPendingEditId] = useState<
-        number | string | null
-    >(null);
     const activeRow = Math.max(0, Math.min(highlightedRow, items.length - 1));
 
     const selectedIndex = useMemo(() => {
@@ -267,9 +264,8 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [recordOpen]);
 
-    /** Opens a record from the table straight into its edit form. */
+    /** Opens a record from the table read-only; it is edited only after Edit is clicked. */
     function openRecord(item: T, fromDirectory = false) {
-        setPendingEditId(item.id);
         if (fromDirectory && onSelectFromViewAll) {
             onSelectFromViewAll(item);
         } else {
@@ -277,35 +273,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
         }
     }
 
-    useEffect(() => {
-        if (
-            pendingEditId === null ||
-            isSaving ||
-            !recordOpen ||
-            isCreating ||
-            !hasSelectedItem ||
-            selectedId !== pendingEditId
-        ) {
-            return;
-        }
-        setPendingEditId(null);
-        if (!canUpdate || isEditing) return;
-        // Run after the page's own effects for the new record, which may reset its edit state.
-        window.setTimeout(onStartEdit, 0);
-    }, [
-        pendingEditId,
-        recordOpen,
-        isCreating,
-        hasSelectedItem,
-        selectedId,
-        canUpdate,
-        isEditing,
-        isSaving,
-        onStartEdit,
-    ]);
-
     function backToList() {
-        setPendingEditId(null);
         onBackToList();
     }
 
@@ -717,8 +685,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                                                             }}
                                                         >
                                                             {String(
-                                                                item.name ||
-                                                                    "",
+                                                                item.name || "",
                                                             )}
                                                         </button>
                                                     ) : (
@@ -997,8 +964,7 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
                     open
                     onClose={backToList}
                     title={
-                        formModalTitle ??
-                        (isCreating ? `New ${title}` : title)
+                        formModalTitle ?? (isCreating ? `New ${title}` : title)
                     }
                 >
                     <div

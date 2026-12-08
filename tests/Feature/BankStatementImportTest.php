@@ -83,7 +83,7 @@ class BankStatementImportTest extends ErpTestCase
         $this->assertStringContainsString('october.csv', (string) $download->headers->get('Content-Disposition'));
         $this->assertSame(['import', 'download'], AuditEvent::where('entity', 'bank-statements')->orderBy('id')->pluck('action')->all());
 
-        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $this->payload(), ['Accept' => 'application/json'])->assertStatus(409);
+        $this->post("/api/v1/bank-accounts/{$account->id}/statements", $this->payload(), ['Accept' => 'application/json'])->assertUnprocessable();
         $this->deleteJson("/api/v1/bank-accounts/{$account->id}/statements/{$statement['id']}", ['version' => 99])->assertStatus(409);
         $this->deleteJson("/api/v1/bank-accounts/{$account->id}/statements/{$statement['id']}", ['version' => 1])->assertNoContent();
         $this->getJson("/api/v1/bank-accounts/{$account->id}/statements")->assertOk()->assertJsonCount(0, 'data');

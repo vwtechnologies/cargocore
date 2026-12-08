@@ -5,14 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Money a sender sent to a receiver, filled in on the ledger entry form. A credit is posted to the receiver's
- * business role (money the person received); a debit is posted to the sender's business role (money the person sent).
- * The bank account, company and business role always belong to the person whose ledger the entry is on.
+ * One line of a payment voucher, posted to a party's account (khata): a business role the party has in a company.
+ * A debit is money the party sent, a credit money the party received. `person_bank_account_id` is the bank the money
+ * went through (its owner is the other person on the entry); `party_bank_account_id` is the party's own account,
+ * for transfers between two bank accounts. Entries link to the statement rows they account for.
  */
 class LedgerEntry extends Record
 {
     /** Ways the money can be paid, in the order the form offers them. */
-    public const PAYMENT_MODES = ['cash' => 'Cash', 'cheque' => 'Cheque', 'card' => 'Card'];
+    public const PAYMENT_MODES = ['cash' => 'Cash', 'bank' => 'Bank transfer', 'cheque' => 'Cheque', 'card' => 'Card'];
 
     /** Whether the person whose ledger it is received the money or sent it. */
     public const ENTRY_TYPES = ['credit' => 'Received', 'debit' => 'Sent'];
@@ -54,6 +55,29 @@ class LedgerEntry extends Record
     public function bankAccount(): BelongsTo
     {
         return $this->belongsTo(PersonBankAccount::class, 'person_bank_account_id');
+    }
+
+    /** The party's own bank account, when the money left or reached the party through it. */
+    public function partyBankAccount(): BelongsTo
+    {
+        return $this->belongsTo(PersonBankAccount::class, 'party_bank_account_id');
+    }
+
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(LedgerVoucher::class, 'ledger_voucher_id');
+    }
+
+    /** The statement row on the bank's side that this entry accounts for. */
+    public function bankStatementLine(): BelongsTo
+    {
+        return $this->belongsTo(BankStatementLine::class);
+    }
+
+    /** The statement row on the party's own bank account that this entry accounts for. */
+    public function partyStatementLine(): BelongsTo
+    {
+        return $this->belongsTo(BankStatementLine::class, 'party_statement_line_id');
     }
 
     public function creator(): BelongsTo

@@ -11,6 +11,7 @@ import { useSession } from "../lib/session";
 import { api, managementApi, endpoint } from "../lib/api";
 import { ApiError, type Field, type RecordData } from "../lib/types";
 import { ReferenceSelect } from "./ReferenceSelect";
+import { SavedValuePicker } from "./SavedValuePicker";
 import { RepeatableValues } from "./RepeatableValues";
 import { ErrorState, Spinner, Modal } from "./ui";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
@@ -90,6 +91,13 @@ export function RecordForm({
     const contactField = (key: string) =>
         /address|phone|mobile|email|website|contact/.test(key);
     const isAccount = entity === "accounts" || entity === "bank-accounts";
+    /** Whose saved addresses and mobile numbers a bank account can reuse. */
+    const accountPersonId =
+        entity === "accounts" && parent?.entity === "people"
+            ? parent.id
+            : values.person_id
+              ? Number(values.person_id)
+              : null;
     const accountGroup = (title: string, keys: string[]) => ({
         title,
         fields: keys
@@ -103,8 +111,8 @@ export function RecordForm({
             ? [
                   accountGroup("Bank & Branch", [
                       "country_id",
-                      "bank_id",
                       "city_id",
+                      "bank_id",
                       "bank_branch_id",
                   ]),
                   accountGroup("Account Details", [
@@ -118,6 +126,10 @@ export function RecordForm({
                       "account_holder_cnic",
                       "authorized_signatory_name",
                       "authorized_signatory_cnic",
+                  ]),
+                  accountGroup("Account Address & Mobile", [
+                      "address",
+                      "mobile_number",
                   ]),
                   accountGroup("Categories", [
                       "is_our_account",
@@ -343,6 +355,33 @@ export function RecordForm({
                                                     )}
                                                 </label>
                                             )}
+                                            {isAccount &&
+                                                (key === "address" ||
+                                                    key ===
+                                                        "mobile_number") && (
+                                                    <SavedValuePicker
+                                                        personId={
+                                                            accountPersonId
+                                                        }
+                                                        kind={
+                                                            key === "address"
+                                                                ? "address"
+                                                                : "mobile"
+                                                        }
+                                                        accountId={record?.id}
+                                                        value={values[key]}
+                                                        onPick={(picked) =>
+                                                            setValue(
+                                                                key,
+                                                                picked,
+                                                                {
+                                                                    shouldDirty: true,
+                                                                    shouldValidate: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                )}
                                             {type === "reference" ? (
                                                 <>
                                                     <Controller

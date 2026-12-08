@@ -101,6 +101,8 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank officers | Branch | `bank_officers.bank_branch_id` | reference |
 | Bank officers | Officer designation | `bank_officers.designation` | text |
 | Bank officers | Contact number | `bank_officers.contact_number` | text |
+| Bank officers | Contact number 2 | `bank_officers.contact_number_2` | text |
+| Bank officers | Contact number 3 | `bank_officers.contact_number_3` | text |
 | Bank officers | Email address | `bank_officers.email` | email |
 | Bank officers | Status | `bank_officers.status` | boolean |
 | Employee types | Name | `employee_types.name` | text |
@@ -112,6 +114,20 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Marka | Marka code | `markas.code` | text |
 | Marka | Marka description | `markas.description` | textarea |
 | Marka | Status | `markas.status` | boolean |
+| Items | Item name | `items.name` | text |
+| Items | Item description | `items.description` | textarea |
+| Items | Status | `items.status` | boolean |
+| Items | Generated business code | `items.code` | Read-only header |
+| Sub-items | Sub-item name | `sub_items.name` | text |
+| Sub-items | Sub-item description | `sub_items.description` | textarea |
+| Sub-items | Status | `sub_items.status` | boolean |
+| Sub-items | Generated business code | `sub_items.code` | Read-only header |
+| Godowns | Godown name | `godowns.name` | text |
+| Godowns | Country | `Derived through bank_branches → cities → countries / banks` | reference |
+| Godowns | City | `godowns.city_id` | reference |
+| Godowns | Godown address | `godowns.address` | textarea |
+| Godowns | Status | `godowns.status` | boolean |
+| Godowns | Generated business code | `godowns.code` | Read-only header |
 | People | Full name | `people.name` | text |
 | People | Father / husband name | `people.father_husband_name` | text |
 | People | CNIC | `people.cnic` | text |
@@ -134,9 +150,9 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Contacts | Status | `person_contacts.status` | boolean |
 | Markas | Marka code | `person_markas.marka_id` | reference |
 | Markas | Status | `person_markas.status` | boolean |
-| Bank accounts | Bank | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | Country | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | City | `Derived through bank_branches → cities → countries / banks` | reference |
+| Bank accounts | Bank | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | Branch | `person_bank_accounts.bank_branch_id` | reference |
 | Bank accounts | Account number | `person_bank_accounts.account_number` | text |
 | Bank accounts | IBAN | `person_bank_accounts.iban` | text |
@@ -146,6 +162,8 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
+| Bank accounts | Account address | `person_bank_accounts.address` | textarea |
+| Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |
 | Bank accounts | Beneficiary | `person_bank_accounts.is_beneficiary` | boolean |
@@ -159,9 +177,9 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Opening balance | `person_bank_accounts.opening_balance` | money |
 | Bank accounts | Status | `person_bank_accounts.status` | boolean |
 | Bank accounts | Linked person | `person_bank_accounts.person_id` | reference |
-| Bank accounts | Bank | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | Country | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | City | `Derived through bank_branches → cities → countries / banks` | reference |
+| Bank accounts | Bank | `Derived through bank_branches → cities → countries / banks` | reference |
 | Bank accounts | Branch | `person_bank_accounts.bank_branch_id` | reference |
 | Bank accounts | Account number | `person_bank_accounts.account_number` | text |
 | Bank accounts | IBAN | `person_bank_accounts.iban` | text |
@@ -171,6 +189,8 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
+| Bank accounts | Account address | `person_bank_accounts.address` | textarea |
+| Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |
 | Bank accounts | Beneficiary | `person_bank_accounts.is_beneficiary` | boolean |

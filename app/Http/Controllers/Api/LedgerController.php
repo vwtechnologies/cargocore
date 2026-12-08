@@ -10,7 +10,6 @@ use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Modules\Access\Access;
 use App\Modules\BankStatements\AccountBalance;
-use App\Modules\Shared\Audit;
 use App\Modules\Shared\DomainRules;
 use App\Modules\Shared\VisibleRecords;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,9 +21,9 @@ use Illuminate\Validation\Rule;
 
 /**
  * Ledgers kept per person and company: the person's business roles in the company, their opening balances, and
- * the entries filled in on the ledger entry form. Each entry is money a sender sent to a receiver: a credit on the
- * receiver's ledger when the person received it, or a debit on the sender's ledger when the person sent it.
- * Ledgers are kept apart from bank statements, which never post to them.
+ * the entries saved on the payment entry form (see LedgerVoucherController). Each entry is money the person sent or
+ * received: a credit on the ledger when the person received it, a debit when the person sent it. Bank statement rows
+ * reach a ledger only once someone assigns them to a party's account (khata) on that form.
  */
 class LedgerController extends Controller
 {
@@ -34,7 +33,8 @@ class LedgerController extends Controller
     /** Relations shown on each ledger row. */
     private const ENTRY_RELATIONS = [
         'sender:id,name', 'receiver:id,name', 'creator:id,name', 'businessRole.businessType:id,name',
-        'bankAccount:id,account_title,account_number,bank_branch_id', 'bankAccount.branch:id,bank_id', 'bankAccount.branch.bank:id,name',
+        'bankAccount:id,person_id,account_title,account_number,bank_branch_id', 'bankAccount.branch:id,bank_id', 'bankAccount.branch.bank:id,name',
+        'partyBankAccount:id,account_title,account_number,bank_branch_id', 'partyBankAccount.branch:id,bank_id', 'partyBankAccount.branch.bank:id,name',
     ];
 
     /** The signed amount of an entry: credits add to the balance, debits take from it. */
@@ -162,7 +162,7 @@ class LedgerController extends Controller
         Access::authorize($request->user(), 'ledgers', 'create');
         $receiver = $this->activePerson($request, $person, $request->query('type') === 'debit' ? 'sender_person_id' : 'receiver_person_id');
         $accounts = VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')
-            ->where('person_id', $receiver->id)->with('branch.bank:id,name')->orderBy('account_title')->orderBy('id')->get();
+            ->where('person_id', $receiver->id)->with('branch.bank:id,name,short_name')->orderBy('account_title')->orderBy('id')->get();
         $associations = VisibleRecords::apply(Access::query('associations', $request->user()), 'associations')
             ->where('person_id', $receiver->id)
             ->with(['company:id,code,name', 'classifications' => fn ($roles) => VisibleRecords::apply($roles->getQuery(), 'classifications')->with('businessType:id,name')->orderBy('id')])
@@ -178,9 +178,12 @@ class LedgerController extends Controller
                 'account_title' => $account->account_title,
                 'account_number' => $account->account_number,
                 'bank_name' => $account->branch?->bank?->name,
+                'bank_short_name' => $account->branch?->bank?->short_name,
+                'branch_name' => $account->branch?->name,
             ])->values(),
             'companies' => $associations->map(fn (PersonCompany $association): array => [
                 'id' => $association->company_id,
+                'code' => $association->company?->code,
                 'name' => $association->company?->name,
                 'roles' => $association->classifications->map(fn (PersonClassification $role): array => [
                     'id' => $role->id,
@@ -189,72 +192,6 @@ class LedgerController extends Controller
                 ])->values(),
             ])->values(),
         ]]);
-    }
-
-    /**
-     * Posts one entry from the ledger entry form: the amount the sender sent to the receiver. A credit (money
-     * received) goes on the receiver's ledger, a debit (money sent) on the sender's; the company, business role and
-     * bank account must be that person's. Every person, account and role on it must be active. A bank account is
-     * needed for cheque and card payments; cash can be paid without one.
-     */
-    public function storeEntry(Request $request): JsonResponse
-    {
-        Access::authorize($request->user(), 'ledgers', 'create');
-        $sent = $request->input('entry_type') === 'debit';
-        $owner = $sent ? 'sender' : 'receiver';
-        $data = $request->validate([
-            'entry_type' => ['nullable', 'string', Rule::in(array_keys(LedgerEntry::ENTRY_TYPES))],
-            'entry_date' => ['required', 'date_format:Y-m-d'],
-            'sender_person_id' => ['required', 'integer', 'min:1'],
-            'receiver_person_id' => ['required', 'integer', 'min:1', 'different:sender_person_id'],
-            'company_id' => ['required', 'integer', 'min:1'],
-            'person_classification_id' => ['required', 'integer', 'min:1'],
-            'payment_mode' => ['required', 'string', Rule::in(array_keys(LedgerEntry::PAYMENT_MODES))],
-            'person_bank_account_id' => ['nullable', 'integer', 'min:1', Rule::requiredIf(in_array($request->input('payment_mode'), ['cheque', 'card'], true))],
-            'amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:99999999999.99'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'receiver_person_id.different' => 'The receiver must be a different person from the sender.',
-            'person_bank_account_id.required' => "Select the {$owner}'s bank account for a cheque or card payment.",
-            'amount.min' => 'Enter an amount greater than zero.',
-        ]);
-        $sender = $this->activePerson($request, $data['sender_person_id'], 'sender_person_id');
-        $receiver = $this->activePerson($request, $data['receiver_person_id'], 'receiver_person_id');
-        $person = $sent ? $sender : $receiver;
-        $association = VisibleRecords::apply(Access::query('associations', $request->user()), 'associations')
-            ->where('person_id', $person->id)->where('company_id', $data['company_id'])->first()
-            ?? DomainRules::fail('company_id', "Select one of the {$owner}'s active companies.");
-        $role = VisibleRecords::apply(Access::query('classifications', $request->user()), 'classifications')
-            ->where('person_company_id', $association->id)->whereKey($data['person_classification_id'])->first()
-            ?? DomainRules::fail('person_classification_id', "Select one of the {$owner}'s active business roles in this company.");
-        $accountIsUsable = empty($data['person_bank_account_id']) || VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')
-            ->where('person_id', $person->id)->whereKey($data['person_bank_account_id'])->exists();
-        if (! $accountIsUsable) {
-            DomainRules::fail('person_bank_account_id', "Select one of the {$owner}'s active bank accounts.");
-        }
-
-        $entry = DB::transaction(function () use ($request, $data, $sent, $sender, $receiver, $person, $association, $role): LedgerEntry {
-            $entry = LedgerEntry::create([
-                'entry_date' => $data['entry_date'],
-                'entry_type' => $sent ? 'debit' : 'credit',
-                'sender_person_id' => $sender->id,
-                'receiver_person_id' => $receiver->id,
-                'company_id' => $association->company_id,
-                'person_classification_id' => $role->id,
-                'person_bank_account_id' => $data['person_bank_account_id'] ?? null,
-                'payment_mode' => $data['payment_mode'],
-                'amount' => $data['amount'],
-                'notes' => $data['notes'] ?? null,
-                'created_by' => $request->user()->id,
-            ]);
-            Audit::record('create', 'ledger-entries', $entry->id, [], collect($entry->toArray())->only([
-                'entry_date', 'entry_type', 'sender_person_id', 'receiver_person_id', 'company_id', 'person_classification_id', 'person_bank_account_id', 'payment_mode', 'amount', 'notes',
-            ])->all(), $association->company_id, $person->name);
-
-            return $entry;
-        });
-
-        return response()->json(['data' => $this->entrySummary($entry->fresh(self::ENTRY_RELATIONS))], 201);
     }
 
     /** A person the form may use: one the user can see, and still active. */
@@ -284,7 +221,7 @@ class LedgerController extends Controller
     }
 
     /**
-     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, notes: ?string, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
+     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
      */
     private function entrySummary(LedgerEntry $entry): array
     {
@@ -292,9 +229,12 @@ class LedgerController extends Controller
         $party = $received ? $entry->sender : $entry->receiver;
         $mode = LedgerEntry::PAYMENT_MODES[$entry->payment_mode] ?? $entry->payment_mode;
         $amount = AccountBalance::amount(AccountBalance::cents($entry->amount));
-        $account = $entry->bankAccount
-            ? trim($entry->bankAccount->account_title.($entry->bankAccount->account_number ? ' · '.$entry->bankAccount->account_number : ''))
+        $label = fn (?PersonBankAccount $account): ?string => $account
+            ? trim($account->account_title.($account->account_number ? ' · '.$account->account_number : ''))
             : null;
+        $account = $label($entry->bankAccount);
+        $partyAccount = $label($entry->partyBankAccount);
+        $counterpart = $party?->name ?? ($account === null ? 'cash' : 'unavailable person');
 
         return [
             'id' => $entry->id,
@@ -302,7 +242,7 @@ class LedgerController extends Controller
             'value_date' => null,
             'entry_type' => $received ? 'credit' : 'debit',
             'entry_type_label' => LedgerEntry::ENTRY_TYPES[$received ? 'credit' : 'debit'],
-            'description' => implode(' · ', array_filter([($received ? 'Received from ' : 'Sent to ').($party?->name ?? 'unavailable person'), $mode, $account, $entry->notes])),
+            'description' => implode(' · ', array_filter([($received ? 'Received from ' : 'Sent to ').$counterpart, $mode, $account, $entry->notes])),
             'reference' => null,
             'debit' => $received ? null : $amount,
             'credit' => $received ? $amount : null,
@@ -314,7 +254,12 @@ class LedgerController extends Controller
             'payment_mode_label' => $mode,
             'bank_account_title' => $account,
             'bank_name' => $entry->bankAccount?->branch?->bank?->name,
+            'party_bank_account_title' => $partyAccount,
+            'party_bank_name' => $entry->partyBankAccount?->branch?->bank?->name,
             'notes' => $entry->notes,
+            'bank_comment' => $entry->bank_comment,
+            'voucher_id' => $entry->ledger_voucher_id,
+            'on_statement' => $entry->bank_statement_line_id !== null || $entry->party_statement_line_id !== null,
             'business_role_name' => $entry->businessRole?->businessType?->name,
             'entered_by' => $entry->creator?->name,
             'entered_at' => $entry->created_at?->toIso8601String(),

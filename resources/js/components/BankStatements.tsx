@@ -30,6 +30,7 @@ import {
 } from "./BankAccountSummary";
 import { Confirm, ErrorState, Modal, Spinner } from "./ui";
 import { ReferenceSelect } from "./ReferenceSelect";
+import { OptionSelect } from "./OptionSelect";
 import { AccountBalancePanel, balanceQueryKey } from "./AccountBalance";
 import {
     AlertCircle,
@@ -64,6 +65,12 @@ type Statement = {
     person_id: number | null;
     person_name: string | null;
 };
+
+/** The bank's short name (NBP, HBL), or its full name when it has none. */
+function bankShortName(account: RecordData): string | null {
+    const name = account.bank_short_name || account.bank_name;
+    return name ? String(name) : null;
+}
 
 type ImportOptions = {
     person: { id: number; name: string; display_name: string };
@@ -180,6 +187,13 @@ export function BankStatementsSection({
         onSuccess: () => {
             setDeleting(null);
             refresh();
+            [
+                "bank-transactions",
+                "bank-unmatched",
+                "bank-reconciliation",
+            ].forEach(
+                (key) => void cache.invalidateQueries({ queryKey: [key] }),
+            );
             toast.success("Bank statement deleted");
         },
         onError: (error) => toast.error(error.message),
@@ -949,11 +963,9 @@ export function ImportStatementModal({
                 ? "Enter the statement period."
                 : periodTo < periodFrom
                   ? "Period To must be on or after Period From."
-                  : overlapping.length
-                    ? "Change the period so it does not overlap a statement already imported."
-                    : !category
-                      ? "Select the account category (type of money) this statement is for."
-                      : "");
+                  : !category
+                    ? "Select the account category (type of money) this statement is for."
+                    : "");
     const amountsMapped =
         mapping.debit !== null ||
         mapping.credit !== null ||
@@ -1004,14 +1016,43 @@ export function ImportStatementModal({
                     }),
                 ),
             );
-            return api(statementUrl(accountId), {
+            return api<{
+                data: {
+                    line_count: number;
+                    duplicate_count: number;
+                    entries_linked: number;
+                };
+            }>(statementUrl(accountId), {
                 method: "POST",
                 body: form,
             });
         },
-        onSuccess: () => {
+        onSuccess: (response) => {
+            const { line_count, duplicate_count, entries_linked } =
+                response.data;
+            const plural = (count: number, noun: string) =>
+                `${count} ${noun}${count === 1 ? "" : "s"}`;
             toast.success(
-                `Imported ${built.lines.length} transaction${built.lines.length === 1 ? "" : "s"}`,
+                [
+                    `Imported ${plural(line_count, "transaction")}`,
+                    duplicate_count
+                        ? `skipped ${plural(duplicate_count, "duplicate")}`
+                        : null,
+                    entries_linked
+                        ? `matched ${entries_linked} ledger ${entries_linked === 1 ? "entry" : "entries"}`
+                        : null,
+                ]
+                    .filter(Boolean)
+                    .join(" · "),
+            );
+            [
+                "bank-transactions",
+                "bank-unmatched",
+                "bank-reconciliation",
+                "ledger-company",
+                "ledger-person",
+            ].forEach(
+                (key) => void cache.invalidateQueries({ queryKey: [key] }),
             );
             void cache.invalidateQueries({
                 queryKey: ["bank-statements", accountId],
@@ -1102,42 +1143,46 @@ export function ImportStatementModal({
                                     {display(fixedAccount.account_title)}
                                 </div>
                             ) : (
-                                <select
+                                <OptionSelect
                                     id="statement-bank-account"
-                                    value={accountId ?? ""}
-                                    disabled={
-                                        personId === null ||
-                                        !personAccounts.length
-                                    }
-                                    onChange={(event) =>
-                                        setAccountId(
-                                            event.target.value
-                                                ? Number(event.target.value)
-                                                : null,
-                                        )
-                                    }
-                                >
-                                    <option value="">
-                                        {personId === null
+                                    label="Bank account"
+                                    placeholder={
+                                        personId === null
                                             ? "Select the person first"
                                             : options.isPending
                                               ? "Loading…"
                                               : personAccounts.length
                                                 ? "Select a bank account"
-                                                : "No bank account for this person"}
-                                    </option>
-                                    {personAccounts.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                            {display(item.account_title)}
-                                            {item.account_number
-                                                ? ` · ${String(item.account_number)}`
-                                                : ""}
-                                            {item.bank_name
-                                                ? ` · ${String(item.bank_name)}`
-                                                : ""}
-                                        </option>
-                                    ))}
-                                </select>
+                                                : "No bank account for this person"
+                                    }
+                                    searchPlaceholder="Search bank accounts…"
+                                    columns={[
+                                        "Account",
+                                        "Account No.",
+                                        "Bank",
+                                        "Branch",
+                                    ]}
+                                    disabled={
+                                        personId === null ||
+                                        !personAccounts.length
+                                    }
+                                    value={accountId}
+                                    options={personAccounts.map((item) => ({
+                                        value: Number(item.id),
+                                        label: display(item.account_title),
+                                        cells: [
+                                            item.account_number
+                                                ? String(item.account_number)
+                                                : null,
+                                            bankShortName(item),
+                                            item.branch_name
+                                                ? String(item.branch_name)
+                                                : null,
+                                        ],
+                                        keywords: String(item.bank_name ?? ""),
+                                    }))}
+                                    onChange={setAccountId}
+                                />
                             )}
                         </div>
                         <fieldset className="field statement-categories">
@@ -1446,10 +1491,9 @@ export function ImportStatementModal({
                                                     `${shortDate(statement.period_from)} – ${shortDate(statement.period_to)}`,
                                             )
                                             .join(", ")}{" "}
-                                        already imported for this account. Its
-                                        transactions would be counted twice in
-                                        the balance, so delete that statement
-                                        first or change the period.
+                                        already imported for this account.
+                                        Transactions already imported are
+                                        skipped, so only new ones are added.
                                     </p>
                                 )}
                                 <div className="field span-two">

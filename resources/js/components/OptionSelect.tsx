@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
+import { ColourTag } from "./CompanyTags";
 import { SelectPopover } from "./SelectPopover";
 import { X } from "./icons";
 
@@ -6,6 +7,12 @@ export type SelectOption = {
     value: number;
     label: string;
     detail?: string;
+    /** A short coloured tag shown before the label, such as a company code. */
+    tag?: { label: string; colourId: number | null; title?: string };
+    /** The values for the columns after the label, when the list is shown as a table. */
+    cells?: (string | null)[];
+    /** Extra words the search matches that aren't shown, such as a company's full name. */
+    keywords?: string;
 };
 
 /** Moves focus between the options of an open reference-style list with the arrow keys. */
@@ -39,7 +46,26 @@ export function moveOptionFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 /** The full text of an option, shown on one line in the field and the list. */
 function optionText(option: SelectOption): string {
-    return option.detail ? `${option.label} · ${option.detail}` : option.label;
+    return [
+        option.tag?.label,
+        option.label,
+        option.detail,
+        ...(option.cells ?? []),
+    ]
+        .filter(Boolean)
+        .join(" · ");
+}
+
+function OptionTag({ tag }: { tag: NonNullable<SelectOption["tag"]> }) {
+    return (
+        <span className="option-tag">
+            <ColourTag
+                label={tag.label}
+                colourId={tag.colourId}
+                title={tag.title}
+            />
+        </span>
+    );
 }
 
 /**
@@ -55,6 +81,7 @@ export function OptionSelect({
     searchPlaceholder = "Search records…",
     disabled = false,
     clearable = false,
+    columns,
     onChange,
 }: {
     id: string;
@@ -65,6 +92,8 @@ export function OptionSelect({
     searchPlaceholder?: string;
     disabled?: boolean;
     clearable?: boolean;
+    /** Column headings, the label's first, to show the options as a table. */
+    columns?: string[];
     onChange: (value: number | null) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -74,7 +103,9 @@ export function OptionSelect({
     const term = search.trim().toLowerCase();
     const matches = term
         ? options.filter((option) =>
-              optionText(option).toLowerCase().includes(term),
+              `${optionText(option)} ${option.keywords ?? ""}`
+                  .toLowerCase()
+                  .includes(term),
           )
         : options;
 
@@ -99,8 +130,15 @@ export function OptionSelect({
                     setOpen(!open);
                 }}
             >
+                {selected?.tag && <OptionTag tag={selected.tag} />}
                 <span className="reference-selection-label">
-                    {selected ? optionText(selected) : placeholder}
+                    {selected
+                        ? selected.tag
+                            ? [selected.label, selected.detail]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                            : optionText(selected)
+                        : placeholder}
                 </span>
                 <span aria-hidden="true">⌄</span>
             </button>
@@ -108,7 +146,8 @@ export function OptionSelect({
                 <SelectPopover
                     anchorRef={triggerRef}
                     onClose={() => setOpen(false)}
-                    className="reference-popover"
+                    className={`reference-popover${columns ? " option-table" : options.some((option) => option.tag) ? " option-tagged" : ""}`}
+                    maxWidth={columns ? 760 : undefined}
                     onKeyDown={moveOptionFocus}
                 >
                     <input
@@ -125,7 +164,26 @@ export function OptionSelect({
                             }
                         }}
                     />
-                    <div className="reference-options">
+                    <div
+                        className="reference-options"
+                        style={
+                            columns
+                                ? {
+                                      gridTemplateColumns: `repeat(${columns.length}, auto)`,
+                                  }
+                                : undefined
+                        }
+                    >
+                        {columns && matches.length > 0 && (
+                            <div
+                                className="option-table-head"
+                                aria-hidden="true"
+                            >
+                                {columns.map((column) => (
+                                    <span key={column}>{column}</span>
+                                ))}
+                            </div>
+                        )}
                         {clearable && selected && (
                             <button
                                 type="button"
@@ -149,12 +207,22 @@ export function OptionSelect({
                                 }
                                 onClick={() => choose(option.value)}
                             >
+                                {option.tag && <OptionTag tag={option.tag} />}
                                 <span className="reference-option-label">
                                     {option.label}
                                 </span>
                                 {option.detail && (
                                     <small>{option.detail}</small>
                                 )}
+                                {columns &&
+                                    columns.slice(1).map((column, at) => (
+                                        <span
+                                            key={column}
+                                            className="option-cell"
+                                        >
+                                            {option.cells?.[at] || "—"}
+                                        </span>
+                                    ))}
                             </button>
                         ))}
                         {matches.length === 0 && (

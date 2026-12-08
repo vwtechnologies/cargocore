@@ -150,6 +150,16 @@ export function Modal({
                     className={`modal ${wide ? "wide" : ""} ${appearance === "confirmation" ? "confirmation-modal" : ""}`}
                     {...(description ? {} : { "aria-describedby": undefined })}
                     onPointerDownOutside={(e) => e.preventDefault()}
+                    onEscapeKeyDown={(event) => {
+                        // Escape in an open dropdown closes only the dropdown, not the whole dialog.
+                        if (
+                            document.activeElement?.closest(
+                                "[data-select-popover]",
+                            )
+                        ) {
+                            event.preventDefault();
+                        }
+                    }}
                     onOpenAutoFocus={(event) => {
                         const focused = document.activeElement;
                         if (

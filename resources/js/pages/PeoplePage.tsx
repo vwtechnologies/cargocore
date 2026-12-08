@@ -217,13 +217,19 @@ export function PeoplePage() {
                     }
                 }}
                 onStartEdit={() => {
-                    if (tab === "contacts" || tab === "markas")
-                        content.current
-                            ?.querySelector<HTMLElement>(
-                                ".editable-detail-table tbody td",
+                    if (tab === "contacts" || tab === "markas") {
+                        const table = content.current;
+                        const pencil =
+                            ".editable-detail-actions .icon-action-btn:not(.delete)";
+                        (
+                            table?.querySelector<HTMLElement>(
+                                `.editable-detail-table tr[data-selected] ${pencil}`,
+                            ) ??
+                            table?.querySelector<HTMLElement>(
+                                `.editable-detail-table tbody ${pencil}`,
                             )
-                            ?.focus();
-                    else setEditing(true);
+                        )?.click();
+                    } else setEditing(true);
                 }}
                 onSave={() => actions.current?.save()}
                 onCancel={() => {

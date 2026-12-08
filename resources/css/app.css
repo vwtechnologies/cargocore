@@ -5166,6 +5166,19 @@ body {
 .editable-detail-table tr[data-dirty]:not([data-editing]) td {
     background: #fffbee;
 }
+.subcompany-table tr.subcompany-row-selected:not(.subcompany-row-has-draft) td {
+    background: #def7eb;
+}
+.subcompany-table tr.subcompany-row-selected td:first-child {
+    box-shadow: inset 3px 0 0 var(--brand);
+}
+/* A row picked for viewing, not editing: highlighted, with the pencil to edit it. */
+.editable-detail-table tr[data-selected]:not([data-dirty]) td {
+    background: #def7eb;
+}
+.editable-detail-table tr[data-selected] td:first-child {
+    box-shadow: inset 3px 0 0 var(--brand);
+}
 .editable-detail-table td:focus-visible {
     outline: 2px solid var(--action);
     outline-offset: -2px;
@@ -6150,9 +6163,10 @@ select,
 .bank-account-summary {
     display: grid;
     gap: 10px;
+    padding: 14px 20px 6px;
 }
 .bank-account-summary > .detail-grid {
-    padding: 4px 2px;
+    padding: 4px 0;
 }
 .bank-account-categories {
     display: flex;
@@ -7581,8 +7595,9 @@ thead th {
     }
 
     /* A person: name header and tabs stay, the open tab scrolls. */
-    .company-split-layout
+    :is(.company-split-layout, .record-form-mode)
         > .company-detail-panel:has(> .person-workspace-content:only-child) {
+        min-height: 0;
         overflow: hidden;
     }
     .company-detail-panel > .person-workspace-content:only-child {
@@ -8138,7 +8153,9 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 .statement-balance-working h2 {
     margin-bottom: 0;
 }
-.statement-account-page .bank-statements-card {
+.statement-account-page .bank-statements-card,
+.statement-account-page .bank-transactions-card,
+.statement-account-page .bank-reconcile-card {
     margin-top: 0 !important;
     flex: none;
 }
@@ -8472,6 +8489,30 @@ html[data-ap~="theme-color"] .sidebar-link.active::before {
 }
 .record-form-modal .marka-fields-grid {
     grid-template-columns: minmax(0, 1fr);
+}
+/* An item's sub-items, listed under the item's details in its popup */
+.modal:has(.item-subitems-card) {
+    width: 860px;
+}
+.record-form-modal .item-subitems-card {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+}
+.record-form-modal .item-subitems-card .company-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 0 12px;
+    background: transparent;
+    border: 0;
+}
+.record-form-modal .item-subitems-card .company-card-title {
+    color: var(--text);
+}
+.record-form-modal .item-subitems-card .table-toolbar {
+    padding: 0 0 12px;
 }
 
 /* Ledgers */
@@ -9033,5 +9074,407 @@ button.colour-tag:focus-visible {
     font-weight: 600;
 }
 .marka-fields-grid > .company-field.col-span-2 {
+    grid-column: 1 / -1;
+}
+
+/* A bank account's address or mobile number: pick one the person already saved, or type a new one */
+.saved-value-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+.saved-value-hint {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* Payment form: lines that share a bank and/or a party, assigned to bank statement rows. */
+.payment-voucher-head {
+    display: grid;
+    grid-template-columns: auto minmax(160px, 200px) 1fr;
+    gap: 16px;
+    align-items: start;
+}
+.payment-voucher-combine label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-sm);
+    margin-bottom: 4px;
+}
+.payment-voucher-notice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, #d97706 10%, #fff);
+    color: #92400e;
+    font-size: var(--text-sm);
+}
+.payment-voucher-notice svg {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+.payment-voucher-statement {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 18px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-muted, #f8fafc);
+}
+.payment-voucher-statement > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--text-sm);
+}
+.payment-voucher-statement strong {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.payment-voucher-statement .negative,
+.bank-reconcile-figures .negative {
+    color: var(--danger, #b91c1c);
+}
+.payment-voucher-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.payment-voucher-line {
+    position: relative;
+}
+.payment-voucher-linked {
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--teal) 12%, #fff);
+    color: var(--teal);
+    font-size: var(--text-xs, 11px);
+    font-weight: 600;
+}
+.payment-voucher-remove {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+}
+.ledger-entry .form-grid.payment-voucher-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.payment-voucher-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+}
+.modal.wide:has(.payment-voucher) {
+    width: min(1180px, calc(100vw - 32px));
+}
+@media (max-width: 900px) {
+    .payment-voucher-head,
+    .payment-voucher-statement {
+        grid-template-columns: 1fr;
+    }
+    .ledger-entry .form-grid.payment-voucher-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .ledger-entry .form-grid.payment-voucher-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Bank account page: statement rows to assign, and the reconciliation against the ledger. */
+.bank-transactions-card,
+.bank-reconcile-card {
+    margin-top: 16px !important;
+}
+.bank-transactions-card .company-card-body,
+.bank-reconcile-card .company-card-body {
+    padding: 0;
+}
+.bank-transactions-hint {
+    color: rgba(255, 255, 255, 0.8) !important;
+    font-size: var(--text-sm);
+}
+.bank-transactions-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.bank-transactions-filters select,
+.bank-transactions-filters input[type="date"] {
+    width: auto;
+}
+.bank-transactions-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+}
+.bank-transactions-search input {
+    min-width: 220px;
+}
+.bank-transactions-table td,
+.bank-transactions-table th {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-sm);
+    vertical-align: top;
+    text-align: left;
+}
+.bank-transactions-table :is(th, td).numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.bank-transactions-table td:first-child {
+    white-space: nowrap;
+}
+.bank-transactions-table tr.clickable {
+    cursor: pointer;
+}
+.bank-transactions-table tr.clickable:hover td {
+    background: color-mix(in srgb, var(--teal) 5%, #fff);
+}
+.bank-transactions-table tr.status-partial td:last-child {
+    color: #b45309;
+    font-weight: 600;
+}
+.bank-transaction-description {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.bank-transaction-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.bank-transaction-entries .link-button:disabled {
+    color: inherit;
+    text-decoration: none;
+    cursor: default;
+}
+.bank-transaction-open {
+    --category: #b45309;
+    color: var(--category);
+    border-color: color-mix(in srgb, var(--category) 40%, transparent);
+}
+.bank-transactions-note {
+    padding: 10px 14px;
+    margin: 0;
+    font-size: var(--text-sm);
+}
+.bank-reconcile-through {
+    display: inline-flex;
+    white-space: nowrap;
+    align-items: center;
+    gap: 8px;
+    color: #fff;
+    font-size: var(--text-sm);
+}
+.bank-reconcile-through input {
+    width: auto;
+}
+.bank-reconcile-card .company-card-body > .muted {
+    padding: 14px 18px;
+    margin: 0;
+}
+.bank-reconcile-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+}
+.bank-reconcile-figures dt {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+.bank-reconcile-figures dd {
+    margin: 2px 0 0;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+.bank-reconcile-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: flex-end;
+    margin: 0;
+    padding: 14px 18px;
+}
+.bank-reconcile-controls .field {
+    margin: 0;
+}
+.bank-reconcile-controls > p {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+/* Godown stock: what each company holds of each item, and the latest movements. */
+.godown-stock-card {
+    margin-top: 16px !important;
+}
+.godown-stock-card .company-card-body {
+    padding: 0;
+}
+.godown-stock-empty {
+    padding: 16px 20px;
+    margin: 0;
+}
+.godown-stock-subtitle {
+    margin: 0;
+    padding: 12px 18px 6px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-sm);
+    font-weight: 650;
+}
+.godown-stock-table td,
+.godown-stock-table th {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-sm);
+    vertical-align: top;
+    text-align: left;
+}
+.godown-stock-table :is(th, td).numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.godown-stock-when {
+    display: block;
+}
+.godown-stock-in {
+    --category: #0f766e;
+    color: var(--category);
+}
+.godown-stock-out {
+    --category: #b45309;
+    color: var(--category);
+}
+.godown-stock-card .company-card-actions .btn.secondary {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #fff;
+}
+.godown-stock-card .company-card-actions .btn.primary {
+    background: #fff;
+    border-color: #fff;
+    color: var(--teal);
+}
+
+/* Dropdowns shown as a small table (bank accounts) and with a coloured tag before the label (company codes). */
+.option-table .reference-options {
+    display: grid;
+    column-gap: 0;
+    align-content: start;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.option-table .reference-options > button,
+.option-table .reference-options > .option-table-head {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: stretch;
+    padding: 0;
+    border-radius: 0;
+}
+.option-table .reference-options > button > *,
+.option-table .reference-options > .option-table-head > * {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+.option-table .reference-options > button > :last-child,
+.option-table .reference-options > .option-table-head > :last-child {
+    border-right: 0;
+}
+.option-table .reference-options > button:last-child > * {
+    border-bottom: 0;
+}
+.option-table .reference-options > p {
+    grid-column: 1 / -1;
+    padding: 8px 12px;
+    margin: 0;
+}
+.option-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--table-head-bg);
+    color: #fff;
+    font-size: var(--text-xs, 11px);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.option-table-head > * {
+    border-color: color-mix(in srgb, #fff 18%, transparent) !important;
+}
+.option-table .reference-option-label {
+    font-weight: 600;
+}
+.option-table .option-cell {
+    color: var(--muted);
+    white-space: nowrap;
+}
+.option-table .option-cell:first-of-type {
+    font-variant-numeric: tabular-nums;
+}
+.reference-options > button .option-tag,
+.select-button .option-tag {
+    flex: none;
+}
+/* Tagged lists line the labels up in a column after the tags. */
+.option-tagged .reference-options {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-content: start;
+}
+.option-tagged .reference-options > button {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+}
+.option-tagged .reference-options > p {
+    grid-column: 1 / -1;
+}
+.option-tag {
+    display: inline-flex;
+    align-items: center;
+}
+.option-tag .colour-tag {
+    padding: 1px 8px;
+    font-size: var(--text-xs, 11px);
+}
+.select-button:has(.option-tag) {
+    gap: 8px;
+}
+.select-button:has(.option-tag) .reference-selection-label {
+    flex: 1;
+}
+.option-tagged .reference-options > button:not([title]) > span,
+.option-table .reference-options > button:not([title]) > span {
     grid-column: 1 / -1;
 }

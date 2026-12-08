@@ -16,6 +16,7 @@ use App\Models\PersonCompany;
 use App\Models\PersonMarka;
 use App\Models\Record;
 use App\Models\SubCompany;
+use App\Models\SubItem;
 use App\Models\User;
 use App\Modules\Access\Access;
 use Illuminate\Support\Facades\DB;
@@ -196,6 +197,9 @@ class DomainRules
                 self::fail(! empty($data['iban']) && $duplicate->iban === $data['iban'] ? 'iban' : 'account_number', 'This bank account already exists ('.$duplicate->account_title.'). Open it in Bank Accounts and add the category there instead of creating a duplicate.');
             }
         }
+        if ($entity === 'sub-items' && SubItem::where('item_id', $data['item_id'])->where('name', trim((string) $data['name']))->where('id', '!=', $record?->id ?? 0)->exists()) {
+            self::fail('name', 'This item already has a sub-item with this name.');
+        }
         if ($entity === 'officers') {
             if (! empty($data['bank_branch_id']) && (int) BankBranch::findOrFail($data['bank_branch_id'])->bank_id !== (int) $data['bank_id']) {
                 self::fail('bank_branch_id', 'This branch belongs to another bank.');
@@ -234,14 +238,18 @@ class DomainRules
             self::fail('record', 'Select a replacement default before deleting this record.');
         }
         $references = [
-            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id']],
-            'sub-companies' => [['godown_sub_company', 'sub_company_id']],
+            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id']],
+            'sub-companies' => [['godown_sub_company', 'sub_company_id'], ['stock_movements', 'sub_company_id']],
+            'godowns' => [['stock_movements', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
+            'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id']],
+            'bank-accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id']],
             'company-addresses' => [['person_bank_accounts', 'company_address_id']],
             'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id']],
             'banks' => [['bank_branches', 'bank_id'], ['bank_officers', 'bank_id']],
             'branches' => [['bank_officers', 'bank_branch_id'], ['person_bank_accounts', 'bank_branch_id'], ['bank_branch_contacts', 'bank_branch_id']],
             'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id']],
             'markas' => [['person_markas', 'marka_id']],
+            'items' => [['sub_items', 'item_id'], ['stock_movements', 'item_id']],
             'associations' => [['person_classifications', 'person_company_id']],
             'employee-types' => [['employee_profile_type', 'employee_type_id']], 'business-types' => [['person_classifications', 'business_type_id']],
         ];

@@ -147,6 +147,21 @@ export function EditableDetailTable<T extends object>({
         onActive?.();
         if (record) onSelect?.(record);
     }
+    /**
+     * Selects a row without editing it. A row that still holds unsaved changes reopens for editing instead, so
+     * those changes stay in front of the user.
+     */
+    function select(record?: RecordData, column: string = columns[0].key) {
+        if (saving) return;
+        const key = record ? String(record.id) : "new";
+        if (draftsRef.current[key]) {
+            activate(record, column);
+            return;
+        }
+        if (!record) return;
+        setActive({ key, column });
+        onSelect?.(record);
+    }
     function removeDraft(key: string) {
         setDrafts((current) => {
             const next = { ...current };
@@ -300,6 +315,7 @@ export function EditableDetailTable<T extends object>({
         if (event.key === "Enter" && active) {
             const target = event.target as HTMLElement;
             event.stopPropagation();
+            if (!draftsRef.current[active.key]) return;
             if (
                 target.closest(".editable-detail-actions") ||
                 target.tagName === "BUTTON"
@@ -375,7 +391,7 @@ export function EditableDetailTable<T extends object>({
                     rowIndex + (event.key === "ArrowDown" ? 1 : -1),
                 ),
             );
-            if (next !== rowIndex) activate(visible[next], active.column);
+            if (next !== rowIndex) select(visible[next], active.column);
         } else {
             const next = Math.max(
                 0,
@@ -384,7 +400,7 @@ export function EditableDetailTable<T extends object>({
                     columnIndex + (event.key === "ArrowRight" ? 1 : -1),
                 ),
             );
-            activate(visible[rowIndex], columns[next].key);
+            select(visible[rowIndex], columns[next].key);
         }
     }
     function renderRow(record?: RecordData) {
@@ -412,6 +428,12 @@ export function EditableDetailTable<T extends object>({
                 key={key}
                 data-row-key={key}
                 data-editing={isEditing || undefined}
+                data-selected={
+                    (!isEditing &&
+                        (active?.key === key ||
+                            (!!record && selectedId === record.id))) ||
+                    undefined
+                }
                 data-dirty={pending || undefined}
                 aria-label={record ? rowLabel : `New ${singular.toLowerCase()}`}
                 className={`${isEditing ? "editable-detail-row" : ""} ${selectedId === record?.id ? "row-selected" : ""}`}
@@ -431,14 +453,14 @@ export function EditableDetailTable<T extends object>({
                             )
                                 return;
                             if (event.target === event.currentTarget)
-                                activate(record, column.key);
+                                select(record, column.key);
                             else if (isEditing && active?.column !== column.key)
                                 setActive({ key, column: column.key });
                         }}
                         onPointerDown={(event) => {
                             if (!isEditing) {
                                 event.preventDefault();
-                                activate(record, column.key);
+                                select(record, column.key);
                             } else if (active?.column !== column.key)
                                 activate(record, column.key);
                         }}

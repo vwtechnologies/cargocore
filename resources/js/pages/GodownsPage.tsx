@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import {
-    useMutation,
-    useQueries,
-    useQuery,
-    useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MasterDetailShell } from "../components/MasterDetailShell";
+import { GodownStock } from "../components/GodownStock";
 import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
 import { ReferenceSelect } from "../components/ReferenceSelect";
 import { Check, History, Pencil, Trash2, Warehouse } from "../components/icons";
@@ -17,28 +13,18 @@ import { useSession } from "../lib/session";
 import { ApiError, type PageResult, type RecordData } from "../lib/types";
 
 type LinkedCompany = { id: number; name: string; status: boolean };
-type LinkedSubCompany = LinkedCompany & {
-    company_id: number;
-    company_name: string;
-};
 type Values = {
     name: string;
     country_id: number | null;
     city_id: number | null;
     address: string;
-    company_ids: number[];
-    sub_company_ids: number[];
     status: boolean;
 };
-const ids = (list: unknown): number[] =>
-    Array.isArray(list) ? list.map(Number) : [];
 const values = (record?: RecordData): Values => ({
     name: String(record?.name ?? ""),
     country_id: record?.country_id ? Number(record.country_id) : null,
     city_id: record?.city_id ? Number(record.city_id) : null,
     address: String(record?.address ?? ""),
-    company_ids: ids(record?.company_ids),
-    sub_company_ids: ids(record?.sub_company_ids),
     status: record?.status !== false,
 });
 const companyNames = (record: RecordData): string =>
@@ -52,7 +38,7 @@ const columns = [
     { key: "companies", label: "Companies" },
 ];
 
-/** Godowns: where goods are kept, with their location and the companies and sub-companies that use them. */
+/** Godowns: where goods are kept, with their location. Companies and sub-companies are linked by the stock kept there. */
 export function GodownsPage() {
     const { id } = useParams();
     const { pathname } = useLocation();
@@ -95,88 +81,6 @@ export function GodownsPage() {
             managementApi<{ data: RecordData }>(`/api/v1/godowns/${id}`),
         enabled: !!id && mode !== "create",
     });
-    const savedCompanies = useMemo(
-        () => (snapshot?.companies as LinkedCompany[] | undefined) ?? [],
-        [snapshot],
-    );
-    const savedSubCompanies = useMemo(
-        () => (snapshot?.sub_companies as LinkedSubCompany[] | undefined) ?? [],
-        [snapshot],
-    );
-    const selectedCompanies = useQuery({
-        queryKey: ["godown-companies", form.company_ids],
-        queryFn: ({ signal }) =>
-            api<PageResult>(
-                `/api/v1/companies?${params({ ids: form.company_ids.join(","), per_page: 100, include_inactive: 1, context: "lookup" })}`,
-                { signal },
-            ),
-        enabled: mode !== "view" && form.company_ids.length > 0,
-    });
-    const subCompanyLists = useQueries({
-        queries: (mode === "view" ? [] : form.company_ids).map((companyId) => ({
-            queryKey: ["godown-sub-companies", companyId],
-            queryFn: ({ signal }: { signal: AbortSignal }) =>
-                api<PageResult>(
-                    `/api/v1/companies/${companyId}/sub-companies?${params({ status: 1, context: "lookup", per_page: 100 })}`,
-                    { signal },
-                ),
-        })),
-    });
-    /** The sub-companies to choose from, under each selected company: active ones, plus any inactive one already linked. */
-    const subCompanyGroups = form.company_ids.map((companyId, index) => {
-        const active = (subCompanyLists[index]?.data?.data ?? []).map(
-            (row) => ({
-                id: Number(row.id),
-                name: String(row.name),
-                status: true,
-            }),
-        );
-        const inactive = savedSubCompanies
-            .filter(
-                (sub) =>
-                    sub.company_id === companyId &&
-                    !active.some((row) => row.id === sub.id),
-            )
-            .map((sub) => ({ ...sub, status: false }));
-        const name =
-            String(
-                selectedCompanies.data?.data.find(
-                    (row) => Number(row.id) === companyId,
-                )?.name ?? "",
-            ) ||
-            savedCompanies.find((company) => company.id === companyId)?.name ||
-            "Company";
-        return {
-            companyId,
-            name,
-            loading: !!subCompanyLists[index]?.isPending,
-            options: [...active, ...inactive],
-        };
-    });
-    function chooseCompanies(next: number[]) {
-        setForm((current) => {
-            const allowed = new Set(
-                subCompanyGroups
-                    .filter((group) => next.includes(group.companyId))
-                    .flatMap((group) => group.options.map((sub) => sub.id)),
-            );
-            return {
-                ...current,
-                company_ids: next,
-                sub_company_ids: current.sub_company_ids.filter((subId) =>
-                    allowed.has(subId),
-                ),
-            };
-        });
-    }
-    function toggleSubCompany(subId: number) {
-        setForm((current) => ({
-            ...current,
-            sub_company_ids: current.sub_company_ids.includes(subId)
-                ? current.sub_company_ids.filter((value) => value !== subId)
-                : [...current.sub_company_ids, subId],
-        }));
-    }
     const dirty =
         mode !== "view" &&
         JSON.stringify(form) !==
@@ -578,159 +482,6 @@ export function GodownsPage() {
                                         />
                                         <FieldError messages={errors.address} />
                                     </div>
-                                    <div className="company-field col-span-2">
-                                        <label htmlFor="godown-companies">
-                                            Companies
-                                        </label>
-                                        {editable ? (
-                                            <ReferenceSelect
-                                                id="godown-companies"
-                                                label="Companies"
-                                                entity="companies"
-                                                multiple
-                                                showCode={false}
-                                                value={form.company_ids}
-                                                knownNames={Object.fromEntries(
-                                                    savedCompanies.map(
-                                                        (company) => [
-                                                            company.id,
-                                                            company.name,
-                                                        ],
-                                                    ),
-                                                )}
-                                                onChange={(value) =>
-                                                    chooseCompanies(ids(value))
-                                                }
-                                            />
-                                        ) : (
-                                            <LinkedNames
-                                                id="godown-companies"
-                                                links={savedCompanies}
-                                                empty="No companies linked."
-                                            />
-                                        )}
-                                        <FieldError
-                                            messages={[
-                                                ...(errors.company_ids ?? []),
-                                                ...Object.entries(errors)
-                                                    .filter(([key]) =>
-                                                        key.startsWith(
-                                                            "company_ids.",
-                                                        ),
-                                                    )
-                                                    .flatMap(
-                                                        ([, messages]) =>
-                                                            messages,
-                                                    ),
-                                            ]}
-                                        />
-                                    </div>
-                                    <div className="company-field col-span-2">
-                                        <span
-                                            className="company-field-label"
-                                            id="godown-sub-companies"
-                                        >
-                                            Sub-companies
-                                        </span>
-                                        {!editable ? (
-                                            <LinkedNames
-                                                links={savedSubCompanies.map(
-                                                    (sub) => ({
-                                                        ...sub,
-                                                        name: `${sub.name} · ${sub.company_name}`,
-                                                    }),
-                                                )}
-                                                empty="No sub-companies linked."
-                                            />
-                                        ) : subCompanyGroups.length === 0 ? (
-                                            <small className="muted">
-                                                Select a company first to link
-                                                its sub-companies.
-                                            </small>
-                                        ) : (
-                                            <div className="godown-sub-companies">
-                                                {subCompanyGroups.map(
-                                                    (group) => (
-                                                        <div
-                                                            key={
-                                                                group.companyId
-                                                            }
-                                                            className="godown-sub-company-group"
-                                                        >
-                                                            <span className="muted">
-                                                                {group.name}
-                                                            </span>
-                                                            {group.loading ? (
-                                                                <small className="muted">
-                                                                    Loading…
-                                                                </small>
-                                                            ) : group.options
-                                                                  .length ? (
-                                                                <div
-                                                                    className="statement-category-choice"
-                                                                    role="group"
-                                                                    aria-label={`Sub-companies of ${group.name}`}
-                                                                >
-                                                                    {group.options.map(
-                                                                        (
-                                                                            sub,
-                                                                        ) => (
-                                                                            <label
-                                                                                key={
-                                                                                    sub.id
-                                                                                }
-                                                                                className="category-badge"
-                                                                            >
-                                                                                <input
-                                                                                    type="checkbox"
-                                                                                    checked={form.sub_company_ids.includes(
-                                                                                        sub.id,
-                                                                                    )}
-                                                                                    onChange={() =>
-                                                                                        toggleSubCompany(
-                                                                                            sub.id,
-                                                                                        )
-                                                                                    }
-                                                                                />
-                                                                                {
-                                                                                    sub.name
-                                                                                }
-                                                                                {!sub.status &&
-                                                                                    " (inactive)"}
-                                                                            </label>
-                                                                        ),
-                                                                    )}
-                                                                </div>
-                                                            ) : (
-                                                                <small className="muted">
-                                                                    This company
-                                                                    has no
-                                                                    active
-                                                                    sub-companies.
-                                                                </small>
-                                                            )}
-                                                        </div>
-                                                    ),
-                                                )}
-                                            </div>
-                                        )}
-                                        <FieldError
-                                            messages={[
-                                                ...(errors.sub_company_ids ??
-                                                    []),
-                                                ...Object.entries(errors)
-                                                    .filter(([key]) =>
-                                                        key.startsWith(
-                                                            "sub_company_ids.",
-                                                        ),
-                                                    )
-                                                    .flatMap(
-                                                        ([, messages]) =>
-                                                            messages,
-                                                    ),
-                                            ]}
-                                        />
-                                    </div>
                                     <div className="company-toggle-row">
                                         <span className="company-toggle-label">
                                             Status
@@ -782,6 +533,9 @@ export function GodownsPage() {
                         )}
                     </div>
                 </section>
+            )}
+            {mode !== "create" && id && snapshot?.id && (
+                <GodownStock key={id} godownId={Number(snapshot.id)} />
             )}
             <Modal
                 open={!!pendingAction}
@@ -843,34 +597,5 @@ function FieldError({ messages }: { messages?: string[] }) {
         <span className="field-error" role="alert">
             {messages.join(" ")}
         </span>
-    );
-}
-
-/** The companies or sub-companies linked to a godown, as read-only badges. */
-function LinkedNames({
-    id,
-    links,
-    empty,
-}: {
-    id?: string;
-    links: LinkedCompany[];
-    empty: string;
-}) {
-    if (!links.length) {
-        return (
-            <small id={id} className="muted">
-                {empty}
-            </small>
-        );
-    }
-    return (
-        <div id={id} className="category-badges">
-            {links.map((link) => (
-                <span key={link.id} className="category-badge">
-                    {link.name}
-                    {!link.status && " (inactive)"}
-                </span>
-            ))}
-        </div>
     );
 }

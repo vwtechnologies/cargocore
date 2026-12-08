@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\City;
 use App\Models\Company;
 use App\Models\Godown;
+use App\Models\Item;
 use App\Models\SubCompany;
+use App\Models\SubItem;
 use Tests\ErpTestCase;
 
 class ItemAndGodownTest extends ErpTestCase
@@ -52,11 +54,13 @@ class ItemAndGodownTest extends ErpTestCase
             ->assertUnprocessable()->assertJsonValidationErrors('sub_company_ids');
         $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'company_ids' => [$beta->id], 'sub_company_ids' => [], 'version' => 1])
             ->assertOk()->assertJsonPath('data.company_ids', [$beta->id])->assertJsonPath('data.sub_company_ids', []);
+        $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'address' => 'Plot 5, Port Qasim', 'version' => 2])
+            ->assertOk()->assertJsonPath('data.address', 'Plot 5, Port Qasim')->assertJsonPath('data.company_ids', [$beta->id]);
         $this->postJson('/api/v1/godowns', ['name' => 'No City'])->assertUnprocessable()->assertJsonValidationErrors(['country_id', 'city_id']);
         $this->postJson('/api/v1/godowns', ['name' => 'Wrong Country', 'country_id' => City::factory()->create()->country_id, 'city_id' => $city->id])
             ->assertUnprocessable()->assertJsonValidationErrors('city_id');
         $this->deleteJson('/api/v1/companies/'.$beta->id, ['version' => 1])->assertUnprocessable()->assertJsonValidationErrors('record');
-        $this->deleteJson('/api/v1/godowns/'.$godown['id'], ['version' => 2])->assertNoContent();
+        $this->deleteJson('/api/v1/godowns/'.$godown['id'], ['version' => 3])->assertNoContent();
         $this->assertDatabaseMissing('company_godown', ['godown_id' => $godown['id']]);
     }
 
@@ -87,6 +91,34 @@ class ItemAndGodownTest extends ErpTestCase
         $this->actingAs($this->operator(['companies.view'], 'Clerk'))->postJson('/api/v1/godowns', ['name' => 'Main', 'city_id' => $city->id])->assertForbidden();
         $this->actingAs($this->operator(['items.view', 'items.create'], 'Store keeper'))->postJson('/api/v1/items', ['name' => 'Rice'])->assertCreated();
         $this->actingAs($this->operator(['godowns.view', 'godowns.create', 'geography.view'], 'Godown keeper'))->postJson('/api/v1/godowns', ['name' => 'Main', 'country_id' => $city->country_id, 'city_id' => $city->id])->assertCreated();
+    }
+
+    public function test_items_have_sub_items_with_their_own_codes(): void
+    {
+        $this->administrator();
+        $item = $this->createRecord('items', ['name' => 'Rice']);
+        $other = Item::factory()->create();
+
+        $basmati = $this->createRecord('items/'.$item['id'].'/sub-items', ['name' => 'Basmati', 'description' => 'Long grain']);
+        $this->assertSame('SIT-'.str_pad((string) $basmati['id'], 6, '0', STR_PAD_LEFT), $basmati['code']);
+        $this->assertSame($item['id'], $basmati['item_id']);
+        $this->createRecord('items/'.$item['id'].'/sub-items', ['name' => 'Sella']);
+        $this->postJson('/api/v1/items/'.$item['id'].'/sub-items', ['name' => 'Basmati'])->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->postJson('/api/v1/items/'.$other->id.'/sub-items', ['name' => 'Basmati'])->assertCreated();
+        $this->postJson('/api/v1/items/'.$item['id'].'/sub-items', ['name' => ''])->assertUnprocessable()->assertJsonValidationErrors('name');
+
+        $this->getJson('/api/v1/items/'.$item['id'].'/sub-items')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/items/'.$item['id'].'/sub-items?search=Long grain')->assertOk()->assertJsonCount(1, 'data');
+        $this->putJson('/api/v1/items/'.$item['id'].'/sub-items/'.$basmati['id'], ['name' => 'Super Basmati', 'description' => null, 'status' => false, 'version' => 1])
+            ->assertOk()->assertJsonPath('data.name', 'Super Basmati')->assertJsonPath('data.code', $basmati['code']);
+        $this->getJson('/api/v1/items/'.$other->id.'/sub-items/'.$basmati['id'])->assertNotFound();
+
+        $this->deleteJson('/api/v1/items/'.$item['id'], ['version' => 1])->assertUnprocessable()->assertJsonValidationErrors('record');
+        $this->assertStringContainsString('Super Basmati', $this->get('/api/v1/exports/items')->assertOk()->streamedContent());
+        $this->deleteJson('/api/v1/items/'.$item['id'].'/sub-items/'.$basmati['id'], ['version' => 2])->assertNoContent();
+        $this->assertSoftDeleted(SubItem::class, ['id' => $basmati['id']]);
+        $this->actingAs($this->operator(['items.view', 'items.create'], 'Store keeper'))->postJson('/api/v1/items/'.$item['id'].'/sub-items', ['name' => 'Brown'])->assertCreated();
+        $this->actingAs($this->operator(['godowns.view'], 'Godown viewer'))->getJson('/api/v1/items/'.$item['id'].'/sub-items')->assertForbidden();
     }
 
     public function test_items_and_godowns_can_be_exported_as_csv(): void

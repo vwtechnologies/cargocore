@@ -3,8 +3,29 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MasterDetailShell } from "../components/MasterDetailShell";
-import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
-import { Boxes, Check, History, Pencil, Trash2 } from "../components/icons";
+import {
+    EditableDetailTable,
+    InlineStatus,
+    type DetailColumn,
+    type DetailTableHandle,
+} from "../components/EditableDetailTable";
+import {
+    Badge,
+    Confirm,
+    ErrorState,
+    Loading,
+    Modal,
+    useDebounced,
+} from "../components/ui";
+import {
+    Boxes,
+    Check,
+    History,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+} from "../components/icons";
 import { api, managementApi, params } from "../lib/api";
 import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -16,13 +37,19 @@ const values = (record?: RecordData): Values => ({
     description: String(record?.description ?? ""),
     status: record?.status !== false,
 });
+type SubItemValues = { name: string; description: string; status: boolean };
+const subItemValues = (record?: RecordData): SubItemValues => ({
+    name: String(record?.name ?? ""),
+    description: String(record?.description ?? ""),
+    status: record?.status !== false,
+});
 const columns = [
     { key: "code", label: "Item Code" },
     { key: "name", label: "Item Name" },
     { key: "description", label: "Item Description" },
 ];
 
-/** Items: a code the system gives each item, its name, description and status. */
+/** Items: a code the system gives each item, its name, description, status and sub-items. */
 export function ItemsPage() {
     const { id } = useParams();
     const { pathname } = useLocation();
@@ -47,6 +74,13 @@ export function ItemsPage() {
     );
     const formRef = useRef<HTMLFormElement>(null);
     const nameRef = useRef<HTMLInputElement>(null);
+    const subItemTable = useRef<DetailTableHandle>(null);
+    const subItemCapabilities = session.entities["sub-items"].capabilities;
+    const [subItemSearch, setSubItemSearch] = useState("");
+    const subItemTerm = useDebounced(subItemSearch);
+    const [deletingSubItem, setDeletingSubItem] = useState<RecordData | null>(
+        null,
+    );
     const list = useQuery({
         queryKey: ["item-master", term, page],
         queryFn: () =>
@@ -64,6 +98,77 @@ export function ItemsPage() {
             managementApi<{ data: RecordData }>(`/api/v1/items/${id}`),
         enabled: !!id && mode !== "create",
     });
+    const subItems = useQuery({
+        queryKey: ["sub-items", snapshot?.id, subItemTerm],
+        queryFn: () =>
+            managementApi<PageResult>(
+                `/api/v1/items/${snapshot!.id}/sub-items?${params({ search: subItemTerm, per_page: 100 })}`,
+            ),
+        enabled: !!snapshot?.id && mode !== "create",
+    });
+    const removeSubItem = useMutation({
+        mutationFn: (subItem: RecordData) =>
+            api(`/api/v1/items/${snapshot!.id}/sub-items/${subItem.id}`, {
+                method: "DELETE",
+                body: JSON.stringify({ version: subItem.version }),
+            }),
+        onSuccess: () => {
+            cache.invalidateQueries({ queryKey: ["sub-items", snapshot?.id] });
+            setDeletingSubItem(null);
+            toast.success("Sub-item deleted");
+        },
+        onError: (error) => toast.error(error.message),
+    });
+    const subItemColumns: DetailColumn<SubItemValues>[] = [
+        {
+            key: "name",
+            label: "Sub-item Name",
+            width: "240px",
+            render: (_record, value) => value.name || "—",
+            editor: (value, change) => (
+                <input
+                    aria-label="Sub-item Name"
+                    required
+                    maxLength={255}
+                    value={value.name}
+                    onChange={(event) => change("name", event.target.value)}
+                />
+            ),
+        },
+        {
+            key: "description",
+            label: "Sub-item Description",
+            render: (_record, value) => value.description || "—",
+            editor: (value, change) => (
+                <input
+                    aria-label="Sub-item Description"
+                    maxLength={5000}
+                    value={value.description}
+                    onChange={(event) =>
+                        change("description", event.target.value)
+                    }
+                />
+            ),
+        },
+        {
+            key: "status",
+            label: "Status",
+            width: "110px",
+            render: (_record, value) => (
+                <Badge
+                    active={value.status}
+                    label={value.status ? "Active" : "Inactive"}
+                />
+            ),
+            editor: (value, change) => (
+                <InlineStatus
+                    label="Sub-item Status"
+                    value={value.status}
+                    onChange={(status) => change("status", status)}
+                />
+            ),
+        },
+    ];
     const dirty =
         mode !== "view" &&
         JSON.stringify(form) !==
@@ -234,7 +339,9 @@ export function ItemsPage() {
                 if (snapshot) setMode("edit");
             }}
             onSave={() => {
-                if (editable) save.mutate();
+                if (subItemTable.current?.hasActive())
+                    subItemTable.current.saveActive();
+                else if (editable) save.mutate();
             }}
             onCancel={cancel}
             onDelete={() => attempt(() => setDeleting(true))}
@@ -439,6 +546,105 @@ export function ItemsPage() {
                     </div>
                 </section>
             )}
+            {snapshot && mode !== "create" && (
+                <section
+                    className="company-card subcompanies-card item-subitems-card"
+                    data-detail-record-region
+                >
+                    <div className="company-card-header">
+                        <div className="company-card-header-left">
+                            <h3 className="company-card-title">Sub-items</h3>
+                        </div>
+                        <button
+                            type="button"
+                            className="btn-subcompany-add"
+                            aria-label="Add sub-item"
+                            disabled={
+                                snapshot.status === false ||
+                                !subItemCapabilities.create ||
+                                busy
+                            }
+                            onClick={() => subItemTable.current?.create()}
+                        >
+                            <Plus size={15} />
+                            <span>Add Sub-item</span>
+                        </button>
+                    </div>
+                    <div className="table-toolbar">
+                        <div className="search-input">
+                            <Search size={16} />
+                            <input
+                                aria-label="Search Sub-items"
+                                placeholder="Search sub-items…"
+                                value={subItemSearch}
+                                onChange={(event) =>
+                                    setSubItemSearch(event.target.value)
+                                }
+                            />
+                        </div>
+                    </div>
+                    {subItems.error ? (
+                        <ErrorState error={subItems.error} />
+                    ) : (
+                        <EditableDetailTable<SubItemValues>
+                            key={String(snapshot.id)}
+                            controllerRef={subItemTable}
+                            title="Sub-items"
+                            singular="Sub-item"
+                            rows={subItems.data?.data ?? []}
+                            columns={subItemColumns}
+                            loading={subItems.isPending}
+                            values={subItemValues}
+                            disabled={busy}
+                            canCreate={
+                                subItemCapabilities.create &&
+                                snapshot.status !== false
+                            }
+                            canUpdate={subItemCapabilities.update}
+                            canDelete={subItemCapabilities.delete}
+                            onDelete={setDeletingSubItem}
+                            onReload={async (subItem) =>
+                                (
+                                    await managementApi<{ data: RecordData }>(
+                                        `/api/v1/items/${snapshot.id}/sub-items/${subItem.id}`,
+                                    )
+                                ).data
+                            }
+                            onSave={async (value, subItem) => {
+                                const response = await api<{
+                                    data: RecordData;
+                                }>(
+                                    `/api/v1/items/${snapshot.id}/sub-items${subItem ? `/${subItem.id}` : ""}`,
+                                    {
+                                        method: subItem ? "PUT" : "POST",
+                                        body: JSON.stringify({
+                                            name: value.name.trim(),
+                                            description:
+                                                value.description.trim() ||
+                                                null,
+                                            status: value.status,
+                                            ...(subItem
+                                                ? { version: subItem.version }
+                                                : {}),
+                                        }),
+                                    },
+                                );
+                                return response.data;
+                            }}
+                        />
+                    )}
+                </section>
+            )}
+            <Confirm
+                open={!!deletingSubItem}
+                title="Delete Sub-item?"
+                description={`Are you sure you want to delete ${deletingSubItem?.name ?? "this sub-item"}? To keep its history, deactivate it instead.`}
+                busy={removeSubItem.isPending}
+                onClose={() => setDeletingSubItem(null)}
+                onConfirm={() => {
+                    if (deletingSubItem) removeSubItem.mutate(deletingSubItem);
+                }}
+            />
             <Modal
                 open={!!pendingAction}
                 onClose={() => setPendingAction(null)}

@@ -71,7 +71,7 @@ export function BusinessTypesPage() {
             JSON.stringify(values(mode === "create" ? undefined : snapshot));
     useDirtyForm(dirty);
 
-    function load(item: RecordData, editing = capabilities.update) {
+    function load(item: RecordData, editing = false) {
         setSnapshot(item);
         setForm(values(item));
         setMode(editing ? "edit" : "view");
@@ -113,7 +113,6 @@ export function BusinessTypesPage() {
     }
     function select(item: RecordData) {
         if (snapshot?.id === item.id && mode !== "create") {
-            if (mode === "view" && capabilities.update) load(item);
             return;
         }
         attempt(() => {
@@ -169,7 +168,7 @@ export function BusinessTypesPage() {
                 `/api/v1/business-types/${snapshot!.id}`,
             ),
         onSuccess: (response) => {
-            load(response.data);
+            load(response.data, capabilities.update);
             cache.setQueryData(
                 ["business-role-record", String(response.data.id)],
                 response,
@@ -246,7 +245,7 @@ export function BusinessTypesPage() {
             }
             onStartEdit={() => {
                 if (snapshot) {
-                    load(snapshot);
+                    load(snapshot, capabilities.update);
                     nameRef.current?.focus();
                 }
             }}

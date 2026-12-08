@@ -117,12 +117,12 @@ function withCode(name: unknown, code: unknown): string {
 /** Read-only view of one record from the unified bank account register. */
 export function BankAccountSummary({ record }: { record: RecordData }) {
     const rows: [string, ReactNode, string?][] = [
-        ["Bank", withCode(record.bank_name, record.bank_code)],
-        ["Branch", withCode(record.branch_name, record.branch_code)],
         [
             "Country / City",
             `${display(record.country_name)} / ${display(record.city_name)}`,
         ],
+        ["Bank", withCode(record.bank_name, record.bank_code)],
+        ["Branch", withCode(record.branch_name, record.branch_code)],
         ["Account Number", display(record.account_number), "code-value"],
         ["IBAN", display(record.iban), "code-value"],
         ["Account Title", display(record.account_title)],
@@ -141,6 +141,8 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
             display(record.authorized_signatory_cnic),
             "code-value",
         ],
+        ["Account Address", display(record.address)],
+        ["Account Mobile Number", display(record.mobile_number), "code-value"],
         ["Linked Person", display(record.person_name)],
         ["Opening Balance Date", display(record.opening_balance_date)],
         ["Opening Balance", money(record.opening_balance)],

@@ -14,6 +14,7 @@ export function SelectPopover({
     style,
     children,
     onKeyDown,
+    maxWidth = 480,
 }: {
     anchorRef: RefObject<HTMLElement | null>;
     onClose: () => void;
@@ -21,6 +22,8 @@ export function SelectPopover({
     style?: CSSProperties;
     children: ReactNode;
     onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+    /** The widest the panel may grow to fit its options. */
+    maxWidth?: number;
 }) {
     const panelRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef(onClose);
@@ -40,8 +43,12 @@ export function SelectPopover({
                 closeRef.current();
                 return;
             }
+            // Grow past the field to fit the longest option, so long names don't wrap.
+            // The extra room covers the option list's scrollbar, which max-content leaves out.
+            panel.style.width = "max-content";
+            const contentWidth = Math.min(panel.scrollWidth + 20, maxWidth);
             const width = Math.min(
-                Math.max(bounds.width, 220),
+                Math.max(bounds.width, 220, contentWidth),
                 viewportWidth - 16,
             );
             panel.style.width = `${width}px`;
@@ -64,6 +71,8 @@ export function SelectPopover({
         const observer = new ResizeObserver(position);
         observer.observe(anchor);
         observer.observe(panel);
+        const contentObserver = new MutationObserver(position);
+        contentObserver.observe(panel, { childList: true, subtree: true });
         function handleScroll(event: Event) {
             if (!panel?.contains(event.target as Node)) position();
         }
@@ -78,6 +87,7 @@ export function SelectPopover({
         document.addEventListener("focusin", handleOutside);
         return () => {
             observer.disconnect();
+            contentObserver.disconnect();
             window.removeEventListener("resize", position);
             document.removeEventListener("scroll", handleScroll, true);
             document.removeEventListener("pointerdown", handleOutside);
@@ -87,7 +97,7 @@ export function SelectPopover({
             if (restoreFocus && anchor.isConnected)
                 anchor.focus({ preventScroll: true });
         };
-    }, [anchorRef]);
+    }, [anchorRef, maxWidth]);
 
     return (
         <div

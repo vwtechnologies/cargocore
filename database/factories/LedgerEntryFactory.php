@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\LedgerEntry;
+use App\Models\LedgerVoucher;
 use App\Models\Person;
 use App\Models\PersonClassification;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -24,6 +25,10 @@ class LedgerEntryFactory extends Factory
         return [
             'entry_date' => '2026-12-01',
             'entry_type' => 'credit',
+            'ledger_voucher_id' => fn (array $attributes): int => LedgerVoucher::factory()->create([
+                'entry_date' => $attributes['entry_date'],
+                'direction' => $attributes['entry_type'] === 'debit' ? 'received' : 'paid',
+            ])->id,
             'sender_person_id' => Person::factory(),
             'person_classification_id' => PersonClassification::factory(),
             'receiver_person_id' => fn (array $attributes): int => PersonClassification::findOrFail($attributes['person_classification_id'])->association->person_id,

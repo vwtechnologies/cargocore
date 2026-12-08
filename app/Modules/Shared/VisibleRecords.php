@@ -15,6 +15,7 @@ class VisibleRecords
             'company-contacts', 'company-emails', 'company-addresses', 'company-owners' => ['company' => 'companies'],
             'sub-companies' => ['company' => 'companies'],
             'cities' => ['country' => 'countries'],
+            'sub-items' => ['item' => 'items'],
             'branches' => ['bank' => 'banks', 'city' => 'cities'],
             'officers' => ['bank' => 'banks', 'person' => 'people'],
             'branch-contacts' => ['branch' => 'branches'],

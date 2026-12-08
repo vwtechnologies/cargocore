@@ -1,4 +1,6 @@
 import {
+    useEffect,
+    useRef,
     useState,
     type CSSProperties,
     type KeyboardEvent,
@@ -22,6 +24,7 @@ import {
     ChevronsRight,
     Download,
     Filter,
+    Pencil,
     Plus,
     ScaleBalanced,
     Search,
@@ -53,7 +56,7 @@ import {
 import { api, dateTime, display, money, params } from "../lib/api";
 import type { PageResult, RecordData } from "../lib/types";
 import { initials } from "./PeoplePage";
-import { LedgerEntryForm } from "../components/LedgerEntryForm";
+import { PaymentVoucherForm } from "../components/PaymentVoucherForm";
 
 type LedgerRole = {
     id: number;
@@ -111,7 +114,12 @@ export type LedgerEntry = {
     payment_mode_label: string;
     bank_account_title: string | null;
     bank_name: string | null;
+    party_bank_account_title: string | null;
+    party_bank_name: string | null;
     notes: string | null;
+    bank_comment: string | null;
+    voucher_id: number | null;
+    on_statement: boolean;
     business_role_name: string | null;
     entered_by: string | null;
     entered_at: string | null;
@@ -131,8 +139,9 @@ type SortOrder = "asc" | "desc";
 /** Payment modes, numbered for the searchable dropdown. */
 const paymentModes = [
     { value: 1, key: "cash", label: "Cash" },
-    { value: 2, key: "cheque", label: "Cheque" },
-    { value: 3, key: "card", label: "Card" },
+    { value: 2, key: "bank", label: "Bank transfer" },
+    { value: 3, key: "cheque", label: "Cheque" },
+    { value: 4, key: "card", label: "Card" },
 ];
 
 /** The ledger filters and sort kept in the URL, so a filtered ledger can be linked to and reloaded. */
@@ -153,16 +162,14 @@ export function LedgersPage() {
 }
 
 /**
- * The "New Entry" button and its form, for users who may add ledger entries. The form starts with the given
- * person, company and business role filled in; once saved, that person's ledger for the role opens.
+ * The "New Entry" button and its payment form, for users who may add ledger entries. The form starts with the given
+ * person and khata filled in; once saved, the first line's ledger opens.
  */
 function NewEntryButton({
     personId = null,
-    companyId = null,
     roleId = null,
 }: {
     personId?: number | null;
-    companyId?: number | null;
     roleId?: number | null;
 }) {
     const { session } = useSession();
@@ -179,16 +186,17 @@ function NewEntryButton({
                 <Plus size={15} aria-hidden="true" /> New Entry
             </button>
             {open && (
-                <LedgerEntryForm
-                    initialPersonId={personId}
-                    initialCompanyId={companyId}
-                    initialRoleId={roleId}
+                <PaymentVoucherForm
+                    openedFrom="party"
+                    prefill={{ partyPersonId: personId, khataId: roleId }}
                     onClose={() => setOpen(false)}
-                    onPosted={(entry) => {
-                        setOpen(false);
-                        navigate(
-                            `/ledgers/${entry.personId}/${entry.companyId}?role=${entry.roleId}`,
-                        );
+                    onSaved={(voucher) => {
+                        const line = voucher.lines[0];
+                        if (line?.company_id) {
+                            navigate(
+                                `/ledgers/${line.party_person_id}/${line.company_id}?role=${line.person_classification_id}`,
+                            );
+                        }
                     }}
                 />
             )}
@@ -204,6 +212,7 @@ function LedgerTable<T extends { id: number }>({
     isLoading,
     emptyText,
     onOpen,
+    onEdit,
     rowLabel,
     sort,
     onSort,
@@ -214,11 +223,44 @@ function LedgerTable<T extends { id: number }>({
     isLoading?: boolean;
     emptyText: string;
     onOpen?: (item: T) => void;
+    /** Opened by double-clicking a row; a single click then waits a moment so the two don't both open. */
+    onEdit?: (item: T) => void;
     rowLabel?: (item: T) => string;
     sort?: { key: string; order: SortOrder };
     onSort?: (key: string) => void;
 }) {
     const [highlighted, setHighlighted] = useState(0);
+    const clickTimer = useRef<number | null>(null);
+    useEffect(
+        () => () => {
+            if (clickTimer.current !== null) {
+                window.clearTimeout(clickTimer.current);
+            }
+        },
+        [],
+    );
+    function handleClick(item: T) {
+        if (!onOpen) return;
+        if (!onEdit) {
+            onOpen(item);
+            return;
+        }
+        if (clickTimer.current !== null) {
+            window.clearTimeout(clickTimer.current);
+        }
+        clickTimer.current = window.setTimeout(() => {
+            clickTimer.current = null;
+            onOpen(item);
+        }, 250);
+    }
+    function handleDoubleClick(item: T) {
+        if (!onEdit) return;
+        if (clickTimer.current !== null) {
+            window.clearTimeout(clickTimer.current);
+            clickTimer.current = null;
+        }
+        onEdit(item);
+    }
     const active = Math.min(highlighted, Math.max(items.length - 1, 0));
     function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         if (!onOpen || items.length === 0) return;
@@ -318,7 +360,12 @@ function LedgerTable<T extends { id: number }>({
                                 key={item.id}
                                 className={`view-all-row${onOpen && index === active ? " record-row-highlight" : ""}${onOpen ? "" : " ledger-static-row"}`}
                                 onClick={
-                                    onOpen ? () => onOpen(item) : undefined
+                                    onOpen ? () => handleClick(item) : undefined
+                                }
+                                onDoubleClick={
+                                    onEdit
+                                        ? () => handleDoubleClick(item)
+                                        : undefined
                                 }
                                 aria-label={rowLabel?.(item)}
                             >
@@ -666,7 +713,9 @@ function CompanyLedger({
     const [page, setPage] = useState(1);
     const [exporting, setExporting] = useState(false);
     const [openEntry, setOpenEntry] = useState<LedgerEntry | null>(null);
+    const [editEntryId, setEditEntryId] = useState<number | null>(null);
     const { session, company: workingCompany } = useSession();
+    const canEdit = session.permissions.includes("ledgers.create");
     /** Narrows the ledger to one business role ("" for all), kept in the URL so it can be linked to. */
     function setRole(next: string) {
         setSearchParams(
@@ -861,7 +910,6 @@ function CompanyLedger({
                             <NewEntryButton
                                 key={`${personId}-${companyId}-${role}`}
                                 personId={data.person.id}
-                                companyId={data.company.id}
                                 roleId={selectedRole ? selectedRole.id : null}
                             />
                         </>
@@ -1137,11 +1185,16 @@ function CompanyLedger({
                             emptyText={
                                 filtering
                                     ? "No ledger entries match these filters."
-                                    : "No ledger entries yet. Add one with New Entry. Bank statements are kept separately and do not post to ledgers."
+                                    : "No ledger entries yet. Add one with New Entry, or assign a bank statement row to this party."
                             }
                             sort={sort}
                             onSort={toggleSort}
                             onOpen={setOpenEntry}
+                            onEdit={
+                                canEdit
+                                    ? (entry) => setEditEntryId(entry.id)
+                                    : undefined
+                            }
                             rowLabel={(entry) =>
                                 `${entry.entry_type_label} ${money(entry.amount)} on ${shortDate(entry.transaction_date)}. Open details`
                             }
@@ -1252,7 +1305,22 @@ function CompanyLedger({
                         entry={openEntry}
                         companyName={display(data.company.name)}
                         onClose={() => setOpenEntry(null)}
+                        onEdit={
+                            canEdit
+                                ? (entry) => {
+                                      setOpenEntry(null);
+                                      setEditEntryId(entry.id);
+                                  }
+                                : undefined
+                        }
                     />
+                    {editEntryId !== null && (
+                        <PaymentVoucherForm
+                            entryId={editEntryId}
+                            openedFrom="party"
+                            onClose={() => setEditEntryId(null)}
+                        />
+                    )}
                 </div>
             )}
         </>
@@ -1277,10 +1345,12 @@ function EntryDetails({
     entry,
     companyName,
     onClose,
+    onEdit,
 }: {
     entry: LedgerEntry | null;
     companyName: string;
     onClose: () => void;
+    onEdit?: (entry: LedgerEntry) => void;
 }) {
     const facts: [string, ReactNode][] = entry
         ? [
@@ -1297,6 +1367,16 @@ function EntryDetails({
                   entry.bank_account_title
                       ? `${entry.bank_account_title}${entry.bank_name ? ` · ${entry.bank_name}` : ""}`
                       : "—",
+              ],
+              [
+                  "Party's Bank",
+                  entry.party_bank_account_title
+                      ? `${entry.party_bank_account_title}${entry.party_bank_name ? ` · ${entry.party_bank_name}` : ""}`
+                      : "—",
+              ],
+              [
+                  "Bank Statement",
+                  entry.on_statement ? "Matched" : "Not on a statement yet",
               ],
               [
                   "Balance After Entry",
@@ -1332,9 +1412,25 @@ function EntryDetails({
                         ))}
                     </dl>
                     <div className="ledger-entry-notes">
-                        <span>Details</span>
-                        <p>{entry.notes || "No details were added."}</p>
+                        <span>Party Comment</span>
+                        <p>{entry.notes || "No comment was added."}</p>
                     </div>
+                    <div className="ledger-entry-notes">
+                        <span>Bank Comment</span>
+                        <p>{entry.bank_comment || "No comment was added."}</p>
+                    </div>
+                    {onEdit && entry.voucher_id !== null && (
+                        <div className="modal-actions">
+                            <button
+                                type="button"
+                                className="btn primary"
+                                onClick={() => onEdit(entry)}
+                            >
+                                <Pencil size={14} aria-hidden="true" />
+                                Edit Payment
+                            </button>
+                        </div>
+                    )}
                 </div>
             )}
         </Modal>
