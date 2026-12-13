@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, params, display } from "../lib/api";
-import type { PageResult, RecordData } from "../lib/types";
+import { isForbidden, type PageResult, type RecordData } from "../lib/types";
 import { useDebounced, Spinner } from "./ui";
 import { SelectPopover } from "./SelectPopover";
 import { Check, X } from "./icons";
@@ -279,7 +279,9 @@ export function ReferenceSelect({
                         {query.isPending ? (
                             <Spinner />
                         ) : query.error ? (
-                            <p role="alert">{query.error.message}</p>
+                            isForbidden(query.error) ? null : (
+                                <p role="alert">{query.error.message}</p>
+                            )
                         ) : (
                             query.data?.data
                                 .filter((r) => !exclude.includes(r.id))

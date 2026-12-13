@@ -4,12 +4,18 @@ import { Controller, useForm } from "react-hook-form";
 import { formSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { Check, History, Plus, Trash2, X } from "./icons";
 import { useDirtyForm, useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { api, managementApi, endpoint } from "../lib/api";
-import { ApiError, type Field, type RecordData } from "../lib/types";
+import { PendingChangeBanner, useWaitingChange } from "./PendingChangeBanner";
+import {
+    ApiError,
+    isPendingAuthorization,
+    type Field,
+    type RecordData,
+} from "../lib/types";
 import { ReferenceSelect } from "./ReferenceSelect";
 import { SavedValuePicker } from "./SavedValuePicker";
 import { RepeatableValues } from "./RepeatableValues";
@@ -33,6 +39,7 @@ export function RecordForm({
     formId,
     hideActions = false,
     allowCreatePerson = true,
+    pendingBanner = true,
 }: {
     entity: string;
     record?: RecordData;
@@ -46,6 +53,8 @@ export function RecordForm({
     hideActions?: boolean;
     /** Shows the "Create person" link under a person field. */
     allowCreatePerson?: boolean;
+    /** Shows the "waiting for authorization" banner. Off when the page shows it already. */
+    pendingBanner?: boolean;
 }) {
     const { session, refresh } = useSession();
     const definition = session.entities[entity];
@@ -53,6 +62,7 @@ export function RecordForm({
     const [personQuick, setPersonQuick] = useState(false);
     const shortcutScope = useRef<HTMLFormElement>(null);
     const [editVersion, setEditVersion] = useState(record?.version);
+    const waiting = useWaitingChange(entity, record?.id);
     const initial = useMemo(
         () =>
             Object.fromEntries(
@@ -72,7 +82,11 @@ export function RecordForm({
             ),
         [record, entity],
     );
-    const schema = useMemo(() => formSchema(definition.fields), [entity]);
+    const fieldKeys = Object.keys(definition.fields).join(",");
+    const schema = useMemo(
+        () => formSchema(definition.fields),
+        [entity, fieldKeys],
+    );
     const {
         register,
         handleSubmit,
@@ -198,6 +212,8 @@ export function RecordForm({
                 ...(record ? { version: editVersion } : {}),
             };
             Object.entries(definition.fields).forEach(([k, f]) => {
+                if (f.readonly) delete body[k];
+                if (!(k in body)) return;
                 if (body[k] === "") body[k] = null;
                 if (f.type === "number" && body[k] !== null)
                     body[k] = Number(body[k]);
@@ -216,7 +232,15 @@ export function RecordForm({
             toast.success(record ? "Changes saved" : "Record created");
             onDone(true, response?.data);
         },
-        onError: (error) => {
+        onError: async (error) => {
+            if (isPendingAuthorization(error)) {
+                reset(values);
+                onDirty?.(false);
+                guard.clear();
+                await cache.invalidateQueries();
+                onDone(true);
+                return;
+            }
             if (error instanceof ApiError)
                 Object.entries(error.errors).forEach(([key, messages]) =>
                     setError(key, { message: messages.join(" ") }),
@@ -226,7 +250,7 @@ export function RecordForm({
 
     useRecordShortcuts({
         scope: shortcutScope,
-        enabled: !mutation.isPending,
+        enabled: !mutation.isPending && !waiting,
         canSave: record
             ? definition.capabilities.update
             : definition.capabilities.create,
@@ -290,6 +314,9 @@ export function RecordForm({
                 className="record-form"
                 onKeyDown={handleEnterNav}
             >
+                {record && pendingBanner && (
+                    <PendingChangeBanner entity={entity} recordId={record.id} />
+                )}
                 <div className="form-grid">
                     {fieldGroups.map((group, index) => (
                         <section
@@ -301,9 +328,12 @@ export function RecordForm({
                                 {group.fields.map(([key, field]) => {
                                     const type = field.type ?? "text";
                                     const disabled =
-                                        !!record && !!field.immutable;
+                                        (!!record && !!field.immutable) ||
+                                        !!field.readonly;
                                     if (
                                         (field.depends &&
+                                            field.depends in
+                                                definition.fields &&
                                             !values[field.depends]) ||
                                         (isAccount &&
                                             field.entity === "banks" &&
@@ -333,8 +363,14 @@ export function RecordForm({
                                         filters.city_id = values.city_id;
                                     }
                                     return (
-                                        <div
+                                        <fieldset
                                             key={key}
+                                            disabled={!!field.readonly}
+                                            title={
+                                                field.readonly
+                                                    ? "Read-only for you"
+                                                    : undefined
+                                            }
                                             className={`field ${["textarea", "list"].includes(type) ? "span-two" : ""}`}
                                         >
                                             {!isToggleOnlyGroup(
@@ -568,7 +604,7 @@ export function RecordForm({
                                                     )}
                                                 </span>
                                             )}
-                                        </div>
+                                        </fieldset>
                                     );
                                 })}
                             </div>
@@ -643,7 +679,7 @@ export function RecordForm({
                         </button>
                         <button
                             className="btn primary"
-                            disabled={mutation.isPending}
+                            disabled={mutation.isPending || !!waiting}
                         >
                             {mutation.isPending ? (
                                 <Spinner />

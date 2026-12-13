@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { PageActions } from "./PageActions";
 import { useIsSaving } from "../lib/saving";
+import { isForbidden, isPendingAuthorization } from "../lib/types";
 import {
     AlertCircle,
     ArrowLeft,
@@ -16,8 +17,10 @@ import {
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
+    Clock3,
     Inbox,
     History,
+    Info,
     LoaderCircle,
     Trash2,
     X,
@@ -84,6 +87,20 @@ export function ErrorState({
     error: unknown;
     retry?: () => void;
 }) {
+    if (isForbidden(error)) return null;
+    if (isPendingAuthorization(error))
+        return (
+            <div className="error-state held-state" role="status">
+                <Clock3 size={20} />
+                <div>
+                    <strong>Sent for authorization</strong>
+                    <p>
+                        Nothing has changed yet. It takes effect once an
+                        authorizer approves it.
+                    </p>
+                </div>
+            </div>
+        );
     return (
         <div className="error-state" role="alert">
             <AlertCircle size={20} />
@@ -225,6 +242,31 @@ export function Modal({
         </Dialog.Root>
     );
 }
+/** A small (i) button that shows a short explanation on hover or keyboard focus. */
+export function InfoTip({
+    text,
+    label,
+    align = "center",
+}: {
+    text: string;
+    label: string;
+    align?: "center" | "end";
+}) {
+    return (
+        <span className={`info-tip ${align}`}>
+            <button
+                type="button"
+                aria-label={`About ${label}: ${text}`}
+                onClick={(event) => event.preventDefault()}
+            >
+                <Info size={13} aria-hidden="true" />
+            </button>
+            <span className="info-tip-text" role="tooltip">
+                {text}
+            </span>
+        </span>
+    );
+}
 export function Confirm({
     open,
     title,
@@ -232,6 +274,8 @@ export function Confirm({
     onConfirm,
     onClose,
     busy = false,
+    actionLabel = "Delete record",
+    actionIcon,
 }: {
     open: boolean;
     title: string;
@@ -239,6 +283,8 @@ export function Confirm({
     onConfirm: () => void;
     onClose: () => void;
     busy?: boolean;
+    actionLabel?: string;
+    actionIcon?: ReactNode;
 }) {
     return (
         <Modal
@@ -266,9 +312,9 @@ export function Confirm({
                     {busy ? (
                         <Spinner />
                     ) : (
-                        <Trash2 size={15} aria-hidden="true" />
+                        (actionIcon ?? <Trash2 size={15} aria-hidden="true" />)
                     )}
-                    Delete record
+                    {actionLabel}
                 </button>
             </div>
         </Modal>

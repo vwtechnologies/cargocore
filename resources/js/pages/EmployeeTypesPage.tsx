@@ -1,8 +1,9 @@
+import { FieldGate } from "../components/FieldGate";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Contact, AlertCircle, Plus, Pencil } from "../components/icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, managementApi, params } from "../lib/api";
 import { useSession } from "../lib/session";
 import type { PageResult, RecordData } from "../lib/types";
@@ -464,62 +465,76 @@ export function EmployeeTypesPage() {
                             }}
                         >
                             <div className="country-fields-grid employee-type-fields">
-                                <div className="company-field">
-                                    <label htmlFor="emp-name">
-                                        Employee Type{" "}
-                                        <span className="required-star">*</span>
-                                    </label>
-                                    <input
-                                        ref={nameInputRef}
-                                        id="emp-name"
-                                        type="text"
-                                        readOnly={!isEditing && !isCreating}
-                                        value={formData.name}
-                                        placeholder="e.g. Managing Director"
-                                        maxLength={255}
-                                        onChange={(e) =>
-                                            setFormData((prev) => ({
-                                                ...prev,
-                                                name: e.target.value,
-                                            }))
-                                        }
-                                        required
-                                    />
-                                </div>
-                                <div className="company-toggle-row">
-                                    <span className="company-toggle-label">
-                                        Status
-                                    </span>
-                                    <div className="company-toggle-switch">
-                                        <button
-                                            type="button"
-                                            role="switch"
-                                            aria-label="Employee type status"
-                                            aria-checked={formData.status}
-                                            disabled={!isEditing && !isCreating}
-                                            className={`switch-track ${formData.status ? "active" : ""} ${isEditing || isCreating ? "interactive" : ""}`}
-                                            onClick={() => {
-                                                if (isEditing || isCreating) {
-                                                    setFormData((prev) => ({
-                                                        ...prev,
-                                                        status: !prev.status,
-                                                    }));
-                                                }
-                                            }}
-                                            style={{
-                                                border: "none",
-                                                padding: 0,
-                                            }}
-                                        >
-                                            <span className="switch-knob" />
-                                        </button>
-                                        <span className="switch-text">
-                                            {formData.status
-                                                ? "Active"
-                                                : "Inactive"}
-                                        </span>
+                                <FieldGate entity="employee-types" field="name">
+                                    <div className="company-field">
+                                        <label htmlFor="emp-name">
+                                            Employee Type{" "}
+                                            <span className="required-star">
+                                                *
+                                            </span>
+                                        </label>
+                                        <input
+                                            ref={nameInputRef}
+                                            id="emp-name"
+                                            type="text"
+                                            readOnly={!isEditing && !isCreating}
+                                            value={formData.name}
+                                            placeholder="e.g. Managing Director"
+                                            maxLength={255}
+                                            onChange={(e) =>
+                                                setFormData((prev) => ({
+                                                    ...prev,
+                                                    name: e.target.value,
+                                                }))
+                                            }
+                                            required
+                                        />
                                     </div>
-                                </div>
+                                </FieldGate>
+                                <FieldGate
+                                    entity="employee-types"
+                                    field="status"
+                                >
+                                    <div className="company-toggle-row">
+                                        <span className="company-toggle-label">
+                                            Status
+                                        </span>
+                                        <div className="company-toggle-switch">
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-label="Employee type status"
+                                                aria-checked={formData.status}
+                                                disabled={
+                                                    !isEditing && !isCreating
+                                                }
+                                                className={`switch-track ${formData.status ? "active" : ""} ${isEditing || isCreating ? "interactive" : ""}`}
+                                                onClick={() => {
+                                                    if (
+                                                        isEditing ||
+                                                        isCreating
+                                                    ) {
+                                                        setFormData((prev) => ({
+                                                            ...prev,
+                                                            status: !prev.status,
+                                                        }));
+                                                    }
+                                                }}
+                                                style={{
+                                                    border: "none",
+                                                    padding: 0,
+                                                }}
+                                            >
+                                                <span className="switch-knob" />
+                                            </button>
+                                            <span className="switch-text">
+                                                {formData.status
+                                                    ? "Active"
+                                                    : "Inactive"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </FieldGate>
                             </div>
                         </form>
                     </div>

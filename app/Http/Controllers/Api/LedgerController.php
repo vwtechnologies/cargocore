@@ -159,7 +159,7 @@ class LedgerController extends Controller
      */
     public function entryOptions(Request $request, int $person): JsonResponse
     {
-        Access::authorize($request->user(), 'ledgers', 'create');
+        abort_unless($request->user()->permits('ledgers.create') || $request->user()->permits('ledgers.update'), 403, 'You do not have permission for this action.');
         $receiver = $this->activePerson($request, $person, $request->query('type') === 'debit' ? 'sender_person_id' : 'receiver_person_id');
         $accounts = VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')
             ->where('person_id', $receiver->id)->with('branch.bank:id,name,short_name')->orderBy('account_title')->orderBy('id')->get();
@@ -268,7 +268,7 @@ class LedgerController extends Controller
 
     private function person(Request $request, int $person): Person
     {
-        foreach (['people', 'associations'] as $module) {
+        foreach (['people', 'ledgers'] as $module) {
             Access::authorize($request->user(), $module, 'view');
         }
 

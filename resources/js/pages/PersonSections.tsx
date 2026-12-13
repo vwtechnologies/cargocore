@@ -14,7 +14,7 @@ import {
     X,
 } from "../components/icons";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, managementApi, dateTime, display, money } from "../lib/api";
 import { useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -111,12 +111,7 @@ export function Documents({
         setFile(undefined);
         save.reset();
     }
-    if (!can("view"))
-        return (
-            <div className="notice">
-                Document access is restricted by your role.
-            </div>
-        );
+    if (!can("view")) return null;
     return (
         <>
             <section className="panel">
@@ -428,12 +423,7 @@ export function EmployeeDetails({
             JSON.stringify(types) !==
                 JSON.stringify(query.data?.data?.types.map((t) => t.id) ?? []));
     useDirtyForm(employeeDirty);
-    if (!canView)
-        return (
-            <div className="notice">
-                Employee details are restricted by your role.
-            </div>
-        );
+    if (!canView) return null;
     if (query.isPending) return <Loading />;
     if (query.error) return <ErrorState error={query.error} />;
     const record = query.data?.data;
@@ -612,12 +602,7 @@ export function UserAccess({ person }: { person: number }) {
         queryFn: () => api<PageResult>(`/api/v1/users?person_id=${person}`),
         enabled: can,
     });
-    if (!can)
-        return (
-            <div className="notice">
-                User administration is restricted by your role.
-            </div>
-        );
+    if (!can) return null;
     return (
         <section className="panel">
             <PanelTitle

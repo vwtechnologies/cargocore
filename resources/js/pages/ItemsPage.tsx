@@ -1,7 +1,8 @@
+import { FieldGate } from "../components/FieldGate";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import {
     EditableDetailTable,
@@ -430,98 +431,112 @@ export function ItemsPage() {
                                 disabled={busy}
                             >
                                 <div className="marka-fields-grid">
-                                    <div className="company-field">
-                                        <label htmlFor="item-name">
-                                            Item Name{" "}
-                                            <span className="required-star">
-                                                *
-                                            </span>
-                                        </label>
-                                        <input
-                                            id="item-name"
-                                            ref={nameRef}
-                                            required
-                                            maxLength={
-                                                definition.fields.name.max
-                                            }
-                                            readOnly={!editable}
-                                            value={form.name}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    name: event.target.value,
-                                                }))
-                                            }
-                                            aria-invalid={!!errors.name}
-                                        />
-                                        {errors.name && (
-                                            <span
-                                                className="field-error"
-                                                role="alert"
-                                            >
-                                                {errors.name.join(" ")}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="company-field col-span-2">
-                                        <label htmlFor="item-description">
-                                            Item Description
-                                        </label>
-                                        <textarea
-                                            id="item-description"
-                                            rows={3}
-                                            maxLength={
-                                                definition.fields.description
-                                                    .max
-                                            }
-                                            readOnly={!editable}
-                                            value={form.description}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    description:
-                                                        event.target.value,
-                                                }))
-                                            }
-                                            aria-invalid={!!errors.description}
-                                        />
-                                        {errors.description && (
-                                            <span
-                                                className="field-error"
-                                                role="alert"
-                                            >
-                                                {errors.description.join(" ")}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="company-toggle-row">
-                                        <span className="company-toggle-label">
-                                            Status
-                                        </span>
-                                        <div className="company-toggle-switch">
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-label="Item status"
-                                                aria-checked={form.status}
-                                                disabled={!editable}
-                                                className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
-                                                onClick={() =>
+                                    <FieldGate entity="items" field="name">
+                                        <div className="company-field">
+                                            <label htmlFor="item-name">
+                                                Item Name{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                id="item-name"
+                                                ref={nameRef}
+                                                required
+                                                maxLength={
+                                                    definition.fields.name?.max
+                                                }
+                                                readOnly={!editable}
+                                                value={form.name}
+                                                onChange={(event) =>
                                                     setForm((current) => ({
                                                         ...current,
-                                                        status: !current.status,
+                                                        name: event.target
+                                                            .value,
                                                     }))
                                                 }
-                                            >
-                                                <span className="switch-knob" />
-                                            </button>
-                                            <span>
-                                                {form.status
-                                                    ? "Active"
-                                                    : "Inactive"}
-                                            </span>
+                                                aria-invalid={!!errors.name}
+                                            />
+                                            {errors.name && (
+                                                <span
+                                                    className="field-error"
+                                                    role="alert"
+                                                >
+                                                    {errors.name.join(" ")}
+                                                </span>
+                                            )}
                                         </div>
-                                    </div>
+                                    </FieldGate>
+                                    <FieldGate
+                                        entity="items"
+                                        field="description"
+                                    >
+                                        <div className="company-field col-span-2">
+                                            <label htmlFor="item-description">
+                                                Item Description
+                                            </label>
+                                            <textarea
+                                                id="item-description"
+                                                rows={3}
+                                                maxLength={
+                                                    definition.fields
+                                                        .description?.max
+                                                }
+                                                readOnly={!editable}
+                                                value={form.description}
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        description:
+                                                            event.target.value,
+                                                    }))
+                                                }
+                                                aria-invalid={
+                                                    !!errors.description
+                                                }
+                                            />
+                                            {errors.description && (
+                                                <span
+                                                    className="field-error"
+                                                    role="alert"
+                                                >
+                                                    {errors.description.join(
+                                                        " ",
+                                                    )}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </FieldGate>
+                                    <FieldGate entity="items" field="status">
+                                        <div className="company-toggle-row">
+                                            <span className="company-toggle-label">
+                                                Status
+                                            </span>
+                                            <div className="company-toggle-switch">
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-label="Item status"
+                                                    aria-checked={form.status}
+                                                    disabled={!editable}
+                                                    className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
+                                                    onClick={() =>
+                                                        setForm((current) => ({
+                                                            ...current,
+                                                            status: !current.status,
+                                                        }))
+                                                    }
+                                                >
+                                                    <span className="switch-knob" />
+                                                </button>
+                                                <span>
+                                                    {form.status
+                                                        ? "Active"
+                                                        : "Inactive"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </FieldGate>
                                 </div>
                             </fieldset>
                         </form>
@@ -590,6 +605,7 @@ export function ItemsPage() {
                             key={String(snapshot.id)}
                             controllerRef={subItemTable}
                             title="Sub-items"
+                            fieldEntity="sub-items"
                             singular="Sub-item"
                             rows={subItems.data?.data ?? []}
                             columns={subItemColumns}

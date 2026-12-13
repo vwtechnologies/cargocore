@@ -1,9 +1,10 @@
 import { titleCaseLabel } from "../lib/labels";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, endpoint, managementApi, params } from "../lib/api";
 import { useSession } from "../lib/session";
+import { isPendingAuthorization } from "../lib/types";
 import type { PageResult, RecordData } from "../lib/types";
 import type { Parent } from "./RecordForm";
 import {
@@ -155,6 +156,26 @@ export function RelatedDetailTable({
                 String(value[key] || "—")
             ),
         editor: (value, change) => {
+            if (field.readonly)
+                return (
+                    <span className="field-readonly" title="Read-only for you">
+                        {field.type === "boolean" ? (
+                            <Badge active={!!value[key]} />
+                        ) : field.type === "reference" ? (
+                            <ReferenceSelect
+                                entity={field.entity!}
+                                label={titleCaseLabel(field.label)}
+                                value={value[key]}
+                                readOnly
+                                showCode={false}
+                                filters={referenceFilters(key, value)}
+                                onChange={() => {}}
+                            />
+                        ) : (
+                            String(value[key] || "—")
+                        )}
+                    </span>
+                );
             if (key === "is_primary")
                 return (
                     <input
@@ -175,7 +196,11 @@ export function RelatedDetailTable({
                         field={key}
                     />
                 );
-            if (field.depends && !value[field.depends])
+            if (
+                field.depends &&
+                field.depends in definition.fields &&
+                !value[field.depends]
+            )
                 return (
                     <span className="muted">
                         Select{" "}
@@ -275,7 +300,10 @@ export function RelatedDetailTable({
             setDeleting(null);
             toast.success("Record deleted successfully");
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) => {
+            toast.error(error.message);
+            if (isPendingAuthorization(error)) setDeleting(null);
+        },
     });
     if (!definition.capabilities.view)
         return (
@@ -406,7 +434,8 @@ export function RelatedDetailTable({
                     onSave={async (value, record) => {
                         const body: Values = { ...value };
                         for (const [key, field] of fields) {
-                            if (field.type === "list")
+                            if (field.readonly) delete body[key];
+                            else if (field.type === "list")
                                 body[key] = String(value[key] ?? "")
                                     .split(/[,;\n]/)
                                     .map((item) => item.trim())

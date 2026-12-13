@@ -8,11 +8,17 @@ import {
     type ReactNode,
     type Ref,
 } from "react";
-import { toast } from "sonner";
-import { ApiError, type RecordData } from "../lib/types";
+import { toast } from "../lib/toast";
+import {
+    ApiError,
+    isPendingAuthorization,
+    type RecordData,
+} from "../lib/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDirtyForm } from "../lib/dirty";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
+import { useSession } from "../lib/session";
+import { fieldAccess, hiddenKeys } from "../lib/fieldAccess";
 import { Check, History, LoaderCircle, Pencil, Plus, Trash2, X } from "./icons";
 
 export type DetailTableHandle = {
@@ -38,7 +44,7 @@ export function EditableDetailTable<T extends object>({
     title,
     singular,
     rows,
-    columns,
+    columns: allColumns,
     values,
     onSave,
     onSaved,
@@ -53,6 +59,7 @@ export function EditableDetailTable<T extends object>({
     controllerRef,
     loading = false,
     onActive,
+    fieldEntity,
 }: {
     title: string;
     singular: string;
@@ -76,7 +83,21 @@ export function EditableDetailTable<T extends object>({
     controllerRef?: Ref<DetailTableHandle>;
     loading?: boolean;
     onActive?: () => void;
+    /** The form whose field rules apply: hidden columns are dropped and read-only ones can't be edited. */
+    fieldEntity?: string;
 }) {
+    const { session } = useSession();
+    const hidden = fieldEntity
+        ? hiddenKeys(session.fields, fieldEntity)
+        : new Set<string>();
+    const columns = allColumns
+        .filter((column) => !hidden.has(column.key))
+        .map((column) => ({
+            ...column,
+            readOnly:
+                !!fieldEntity &&
+                fieldAccess(session.fields, fieldEntity, column.key) === "read",
+        }));
     const cache = useQueryClient();
     const [conflicts, setConflicts] = useState<Record<string, boolean>>({});
     const [drafts, setDrafts] = useState<Record<string, Draft<T>>>({});
@@ -242,6 +263,11 @@ export function EditableDetailTable<T extends object>({
             onSaved?.(record);
             toast.success(`${singular} saved successfully`);
         } catch (error) {
+            if (isPendingAuthorization(error)) {
+                removeDraft(key);
+                await cache.invalidateQueries();
+                return;
+            }
             if (error instanceof ApiError && error.status === 409)
                 setConflicts((current) => ({ ...current, [key]: true }));
             toast.error(
@@ -465,7 +491,14 @@ export function EditableDetailTable<T extends object>({
                                 activate(record, column.key);
                         }}
                     >
-                        {isEditing ? (
+                        {isEditing && column.readOnly ? (
+                            <span
+                                className="field-readonly"
+                                title="Read-only for you"
+                            >
+                                {record ? column.render(record, rowValue) : "—"}
+                            </span>
+                        ) : isEditing ? (
                             <fieldset
                                 className="inline-cell-fields"
                                 disabled={

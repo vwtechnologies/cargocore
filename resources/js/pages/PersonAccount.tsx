@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { History, LockKeyhole } from "../components/icons";
 import { ErrorState, Loading } from "../components/ui";
 import { api } from "../lib/api";
@@ -157,12 +157,7 @@ export function PersonAccount({
     ) {
         setForm((current) => ({ ...current, [key]: value }));
     }
-    if (!canView)
-        return (
-            <div className="notice">
-                User administration is restricted by your role.
-            </div>
-        );
+    if (!canView) return null;
     if (query.isPending || roles.isPending) return <Loading />;
     if (query.error || roles.error)
         return <ErrorState error={query.error ?? roles.error} />;

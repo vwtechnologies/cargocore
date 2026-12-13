@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogIn, Box, Eye, EyeOff } from "../components/icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, csrf } from "../lib/api";
 import { ApiError } from "../lib/types";
 import { Spinner } from "../components/ui";

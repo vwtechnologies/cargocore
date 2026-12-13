@@ -45,7 +45,7 @@ class UserRoleSeeder extends Seeder
     {
         $permissions = ['companies.view', 'geography.view', 'banks.view'];
         foreach (['people', 'associations', 'employee-details', 'documents', 'person-accounts', 'markas'] as $module) {
-            foreach (['view', 'create', 'update', 'delete'] as $action) {
+            foreach (['view', 'create', 'update', 'delete', 'input_authorized'] as $action) {
                 $permissions[] = $module.'.'.$action;
             }
         }

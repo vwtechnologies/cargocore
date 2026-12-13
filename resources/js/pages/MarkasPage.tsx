@@ -1,8 +1,9 @@
+import { FieldGate } from "../components/FieldGate";
 import { titleCaseLabel } from "../lib/labels";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
 import { Check, History, Pencil, Tag, Trash2 } from "../components/icons";
@@ -326,88 +327,108 @@ export function MarkasPage() {
                                 <div className="marka-fields-grid">
                                     {(["code", "description"] as const).map(
                                         (key) => (
-                                            <div
-                                                className="company-field"
+                                            <FieldGate
                                                 key={key}
+                                                entity="markas"
+                                                field={key}
                                             >
-                                                <label htmlFor={`marka-${key}`}>
-                                                    Marka {titleCaseLabel(key)}{" "}
-                                                    <span className="required-star">
-                                                        *
-                                                    </span>
-                                                </label>
-                                                <input
-                                                    id={`marka-${key}`}
-                                                    ref={
-                                                        key === "code"
-                                                            ? codeRef
-                                                            : undefined
-                                                    }
-                                                    required
-                                                    maxLength={
-                                                        definition.fields[key]
-                                                            .max
-                                                    }
-                                                    readOnly={
-                                                        !editable ||
-                                                        (key === "code" &&
-                                                            mode !== "create")
-                                                    }
-                                                    value={form[key]}
-                                                    onChange={(event) =>
-                                                        setForm((current) => ({
-                                                            ...current,
-                                                            [key]: event.target
-                                                                .value,
-                                                        }))
-                                                    }
-                                                    aria-invalid={!!errors[key]}
-                                                    aria-describedby={
-                                                        errors[key]
-                                                            ? `marka-${key}-error`
-                                                            : undefined
-                                                    }
-                                                />
-                                                {errors[key] && (
-                                                    <span
-                                                        className="field-error"
-                                                        role="alert"
-                                                        id={`marka-${key}-error`}
+                                                <div
+                                                    className="company-field"
+                                                    key={key}
+                                                >
+                                                    <label
+                                                        htmlFor={`marka-${key}`}
                                                     >
-                                                        {errors[key].join(" ")}
-                                                    </span>
-                                                )}
-                                            </div>
+                                                        Marka{" "}
+                                                        {titleCaseLabel(key)}{" "}
+                                                        <span className="required-star">
+                                                            *
+                                                        </span>
+                                                    </label>
+                                                    <input
+                                                        id={`marka-${key}`}
+                                                        ref={
+                                                            key === "code"
+                                                                ? codeRef
+                                                                : undefined
+                                                        }
+                                                        required
+                                                        maxLength={
+                                                            definition.fields[
+                                                                key
+                                                            ]?.max
+                                                        }
+                                                        readOnly={
+                                                            !editable ||
+                                                            (key === "code" &&
+                                                                mode !==
+                                                                    "create")
+                                                        }
+                                                        value={form[key]}
+                                                        onChange={(event) =>
+                                                            setForm(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    [key]: event
+                                                                        .target
+                                                                        .value,
+                                                                }),
+                                                            )
+                                                        }
+                                                        aria-invalid={
+                                                            !!errors[key]
+                                                        }
+                                                        aria-describedby={
+                                                            errors[key]
+                                                                ? `marka-${key}-error`
+                                                                : undefined
+                                                        }
+                                                    />
+                                                    {errors[key] && (
+                                                        <span
+                                                            className="field-error"
+                                                            role="alert"
+                                                            id={`marka-${key}-error`}
+                                                        >
+                                                            {errors[key].join(
+                                                                " ",
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </FieldGate>
                                         ),
                                     )}
-                                    <div className="company-toggle-row">
-                                        <span className="company-toggle-label">
-                                            Status
-                                        </span>
-                                        <div className="company-toggle-switch">
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-label="Marka status"
-                                                aria-checked={form.status}
-                                                disabled={!editable}
-                                                className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
-                                                onClick={() =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        status: !current.status,
-                                                    }))
-                                                }
-                                            >
-                                                <span className="switch-knob" />
-                                            </button>
-                                            <span>
-                                                {form.status
-                                                    ? "Active"
-                                                    : "Inactive"}
+                                    <FieldGate entity="markas" field="status">
+                                        <div className="company-toggle-row">
+                                            <span className="company-toggle-label">
+                                                Status
                                             </span>
+                                            <div className="company-toggle-switch">
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-label="Marka status"
+                                                    aria-checked={form.status}
+                                                    disabled={!editable}
+                                                    className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
+                                                    onClick={() =>
+                                                        setForm((current) => ({
+                                                            ...current,
+                                                            status: !current.status,
+                                                        }))
+                                                    }
+                                                >
+                                                    <span className="switch-knob" />
+                                                </button>
+                                                <span>
+                                                    {form.status
+                                                        ? "Active"
+                                                        : "Inactive"}
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
+                                    </FieldGate>
                                 </div>
                             </fieldset>
                         </form>

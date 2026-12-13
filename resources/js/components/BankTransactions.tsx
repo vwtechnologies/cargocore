@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, money, params } from "../lib/api";
 import { ApiError } from "../lib/types";
 import { useSession } from "../lib/session";
@@ -149,7 +149,10 @@ export function BankTransactions({ accountId }: { accountId: number }) {
     }
 
     function openVoucher(voucherId: number | null) {
-        if (canAssign && voucherId !== null) {
+        if (
+            (canAssign || session.permissions.includes("ledgers.update")) &&
+            voucherId !== null
+        ) {
             setOpening({ kind: "voucher", voucherId });
         }
     }

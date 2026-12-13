@@ -1,3 +1,4 @@
+import { FieldGate } from "../components/FieldGate";
 import { useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -9,7 +10,7 @@ import {
 } from "../components/BankAccountSummary";
 import { display, managementApi, params } from "../lib/api";
 import { useSession } from "../lib/session";
-import type { PageResult, RecordData } from "../lib/types";
+import { isForbidden, type PageResult, type RecordData } from "../lib/types";
 
 export const emptyCompany = {
     name: "",
@@ -47,6 +48,8 @@ const tabs = [
 
 /** Read-only list of the company's accounts from the unified bank account register. */
 function CompanyBankAccounts({ company }: { company: number }) {
+    const { session } = useSession();
+    const canOpen = session.permissions.includes("person-accounts.view");
     const accounts = useQuery({
         queryKey: ["company-bank-accounts", company],
         queryFn: () =>
@@ -62,14 +65,18 @@ function CompanyBankAccounts({ company }: { company: number }) {
         >
             <div className="table-toolbar">
                 <h3 className="company-card-title">Bank Accounts</h3>
-                <Link className="btn secondary small" to="/bank-accounts">
-                    Open Bank Accounts
-                </Link>
+                {canOpen && (
+                    <Link className="btn secondary small" to="/bank-accounts">
+                        Open Bank Accounts
+                    </Link>
+                )}
             </div>
             {accounts.isLoading ? (
                 <p className="muted">Loading bank accounts…</p>
             ) : accounts.isError ? (
-                <p className="notice">{accounts.error.message}</p>
+                isForbidden(accounts.error) ? null : (
+                    <p className="notice">{accounts.error.message}</p>
+                )
             ) : !rows.length ? (
                 <p className="notice">
                     No bank accounts are linked to this company yet.
@@ -161,7 +168,8 @@ export function CompanyProfile({
 }) {
     const [tab, setTab] = useState("details");
     const { session } = useSession();
-    const canViewBankAccounts = !!session.entities["bank-accounts"];
+    const canViewBankAccounts =
+        !!session.entities["bank-accounts"]?.capabilities.view;
     const visibleTabs = tabs.filter(
         ([key]) => key !== "banking" || canViewBankAccounts,
     );
@@ -172,31 +180,33 @@ export function CompanyProfile({
         label: string,
         required = false,
     ) => (
-        <div className="company-field" key={key}>
-            <label htmlFor={`company-${key}`}>
-                {label}
-                {required && <span className="required"> *</span>}
-            </label>
-            <input
-                id={`company-${key}`}
-                aria-label={label}
-                ref={key === "name" ? firstInputRef : undefined}
-                readOnly={!editable}
-                disabled={busy}
-                required={required}
-                value={String(value[key] ?? "")}
-                maxLength={
-                    key === "name"
-                        ? 255
-                        : key === "short_name" || key === "fax_number"
-                          ? 50
-                          : key === "website"
+        <FieldGate key={key} entity="companies" field={key}>
+            <div className="company-field" key={key}>
+                <label htmlFor={`company-${key}`}>
+                    {label}
+                    {required && <span className="required"> *</span>}
+                </label>
+                <input
+                    id={`company-${key}`}
+                    aria-label={label}
+                    ref={key === "name" ? firstInputRef : undefined}
+                    readOnly={!editable}
+                    disabled={busy}
+                    required={required}
+                    value={String(value[key] ?? "")}
+                    maxLength={
+                        key === "name"
                             ? 255
-                            : 100
-                }
-                onChange={(event) => change(key, event.target.value)}
-            />
-        </div>
+                            : key === "short_name" || key === "fax_number"
+                              ? 50
+                              : key === "website"
+                                ? 255
+                                : 100
+                    }
+                    onChange={(event) => change(key, event.target.value)}
+                />
+            </div>
+        </FieldGate>
     );
     const detailTable = (entity: string, title: string) =>
         company ? (
@@ -278,85 +288,103 @@ export function CompanyProfile({
                 <div className="form-grid company-profile-fields">
                     {input("name", "Company Name", true)}
                     {input("short_name", "Short Name")}
-                    <div className="company-field">
-                        <label htmlFor="company-type">Type</label>
-                        <input
-                            id="company-type"
-                            aria-label="Type"
-                            list="company-type-options"
-                            readOnly={!editable}
-                            disabled={busy}
-                            maxLength={80}
-                            value={value.type}
-                            onChange={(event) =>
-                                change("type", event.target.value)
-                            }
-                        />
-                        <datalist id="company-type-options">
-                            {[
-                                "Private Limited",
-                                "Public Limited",
-                                "Partnership",
-                                "Sole Proprietorship",
-                                "Other",
-                            ].map((type) => (
-                                <option key={type} value={type} />
-                            ))}
-                        </datalist>
-                    </div>
-                    <div className="company-field">
-                        <label htmlFor="company-parent">Parent Company</label>
-                        <ReferenceSelect
-                            id="company-parent"
-                            label="Parent Company"
-                            entity="companies"
-                            value={value.parent_company_id}
-                            readOnly={!editable}
-                            disabled={busy}
-                            clearUnavailable={false}
-                            onChange={(next) =>
-                                change("parent_company_id", next)
-                            }
-                        />
-                    </div>
-                    <div className="company-field">
-                        <label>Status</label>
-                        <div className="company-toggle-switch">
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-label="Company status"
-                                aria-checked={value.status}
-                                disabled={!editable || busy}
-                                className={`switch-track ${value.status ? "active" : ""}`}
-                                onClick={() => change("status", !value.status)}
-                            >
-                                <span className="switch-knob" />
-                            </button>
-                            <span>{value.status ? "Active" : "Inactive"}</span>
-                        </div>
-                    </div>
-                    <div className="company-field">
-                        <label>Set As Default</label>
-                        <div className="company-toggle-switch">
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-label="Default company"
-                                aria-checked={value.is_default}
-                                disabled={!editable || busy || !value.status}
-                                className={`switch-track ${value.is_default ? "active" : ""}`}
-                                onClick={() =>
-                                    change("is_default", !value.is_default)
+                    <FieldGate entity="companies" field="type">
+                        <div className="company-field">
+                            <label htmlFor="company-type">Type</label>
+                            <input
+                                id="company-type"
+                                aria-label="Type"
+                                list="company-type-options"
+                                readOnly={!editable}
+                                disabled={busy}
+                                maxLength={80}
+                                value={value.type}
+                                onChange={(event) =>
+                                    change("type", event.target.value)
                                 }
-                            >
-                                <span className="switch-knob" />
-                            </button>
-                            <span>
-                                {value.is_default ? "Default" : "Not Default"}
-                            </span>
+                            />
+                            <datalist id="company-type-options">
+                                {[
+                                    "Private Limited",
+                                    "Public Limited",
+                                    "Partnership",
+                                    "Sole Proprietorship",
+                                    "Other",
+                                ].map((type) => (
+                                    <option key={type} value={type} />
+                                ))}
+                            </datalist>
                         </div>
-                    </div>
+                    </FieldGate>
+                    <FieldGate entity="companies" field="parent_company_id">
+                        <div className="company-field">
+                            <label htmlFor="company-parent">
+                                Parent Company
+                            </label>
+                            <ReferenceSelect
+                                id="company-parent"
+                                label="Parent Company"
+                                entity="companies"
+                                value={value.parent_company_id}
+                                readOnly={!editable}
+                                disabled={busy}
+                                clearUnavailable={false}
+                                onChange={(next) =>
+                                    change("parent_company_id", next)
+                                }
+                            />
+                        </div>
+                    </FieldGate>
+                    <FieldGate entity="companies" field="status">
+                        <div className="company-field">
+                            <label>Status</label>
+                            <div className="company-toggle-switch">
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-label="Company status"
+                                    aria-checked={value.status}
+                                    disabled={!editable || busy}
+                                    className={`switch-track ${value.status ? "active" : ""}`}
+                                    onClick={() =>
+                                        change("status", !value.status)
+                                    }
+                                >
+                                    <span className="switch-knob" />
+                                </button>
+                                <span>
+                                    {value.status ? "Active" : "Inactive"}
+                                </span>
+                            </div>
+                        </div>
+                    </FieldGate>
+                    <FieldGate entity="companies" field="is_default">
+                        <div className="company-field">
+                            <label>Set As Default</label>
+                            <div className="company-toggle-switch">
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-label="Default company"
+                                    aria-checked={value.is_default}
+                                    disabled={
+                                        !editable || busy || !value.status
+                                    }
+                                    className={`switch-track ${value.is_default ? "active" : ""}`}
+                                    onClick={() =>
+                                        change("is_default", !value.is_default)
+                                    }
+                                >
+                                    <span className="switch-knob" />
+                                </button>
+                                <span>
+                                    {value.is_default
+                                        ? "Default"
+                                        : "Not Default"}
+                                </span>
+                            </div>
+                        </div>
+                    </FieldGate>
                     {input("website", "Website")}
                     {input("fax_number", "Fax Number")}
                 </div>

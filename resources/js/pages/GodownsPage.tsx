@@ -1,7 +1,8 @@
+import { FieldGate } from "../components/FieldGate";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { GodownStock } from "../components/GodownStock";
 import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
@@ -347,169 +348,188 @@ export function GodownsPage() {
                                 disabled={busy}
                             >
                                 <div className="marka-fields-grid">
-                                    <div className="company-field">
-                                        <label htmlFor="godown-name">
-                                            Godown Name{" "}
-                                            <span className="required-star">
-                                                *
-                                            </span>
-                                        </label>
-                                        <input
-                                            id="godown-name"
-                                            ref={nameRef}
-                                            required
-                                            maxLength={
-                                                definition.fields.name.max
-                                            }
-                                            readOnly={!editable}
-                                            value={form.name}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    name: event.target.value,
-                                                }))
-                                            }
-                                            aria-invalid={!!errors.name}
-                                        />
-                                        <FieldError messages={errors.name} />
-                                    </div>
-                                    <div className="company-field">
-                                        <label htmlFor="godown-country">
-                                            Country{" "}
-                                            <span className="required-star">
-                                                *
-                                            </span>
-                                        </label>
-                                        <ReferenceSelect
-                                            id="godown-country"
-                                            label="Country"
-                                            entity="countries"
-                                            showCode={false}
-                                            readOnly={!editable}
-                                            value={form.country_id}
-                                            knownNames={
-                                                snapshot?.country_id
-                                                    ? {
-                                                          [Number(
-                                                              snapshot.country_id,
-                                                          )]: String(
-                                                              snapshot.country_name ??
-                                                                  "",
-                                                          ),
-                                                      }
-                                                    : {}
-                                            }
-                                            onChange={(value) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    country_id: value
-                                                        ? Number(value)
-                                                        : null,
-                                                    city_id:
-                                                        Number(value) ===
-                                                        current.country_id
-                                                            ? current.city_id
-                                                            : null,
-                                                }))
-                                            }
-                                        />
-                                        <FieldError
-                                            messages={errors.country_id}
-                                        />
-                                    </div>
-                                    <div className="company-field">
-                                        <label htmlFor="godown-city">
-                                            City{" "}
-                                            <span className="required-star">
-                                                *
-                                            </span>
-                                        </label>
-                                        <ReferenceSelect
-                                            id="godown-city"
-                                            label="City"
-                                            entity="cities"
-                                            showCode={false}
-                                            readOnly={!editable}
-                                            disabled={
-                                                editable && !form.country_id
-                                            }
-                                            filters={{
-                                                country_id: form.country_id,
-                                            }}
-                                            value={form.city_id}
-                                            knownNames={
-                                                snapshot?.city_id
-                                                    ? {
-                                                          [Number(
-                                                              snapshot.city_id,
-                                                          )]: String(
-                                                              snapshot.city_name ??
-                                                                  "",
-                                                          ),
-                                                      }
-                                                    : {}
-                                            }
-                                            onChange={(value) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    city_id: value
-                                                        ? Number(value)
-                                                        : null,
-                                                }))
-                                            }
-                                        />
-                                        <FieldError messages={errors.city_id} />
-                                    </div>
-                                    <div className="company-field col-span-2">
-                                        <label htmlFor="godown-address">
-                                            Godown Address
-                                        </label>
-                                        <textarea
-                                            id="godown-address"
-                                            rows={3}
-                                            maxLength={
-                                                definition.fields.address.max
-                                            }
-                                            readOnly={!editable}
-                                            value={form.address}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    address: event.target.value,
-                                                }))
-                                            }
-                                            aria-invalid={!!errors.address}
-                                        />
-                                        <FieldError messages={errors.address} />
-                                    </div>
-                                    <div className="company-toggle-row">
-                                        <span className="company-toggle-label">
-                                            Status
-                                        </span>
-                                        <div className="company-toggle-switch">
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-label="Godown status"
-                                                aria-checked={form.status}
-                                                disabled={!editable}
-                                                className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
-                                                onClick={() =>
+                                    <FieldGate entity="godowns" field="name">
+                                        <div className="company-field">
+                                            <label htmlFor="godown-name">
+                                                Godown Name{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                id="godown-name"
+                                                ref={nameRef}
+                                                required
+                                                maxLength={
+                                                    definition.fields.name?.max
+                                                }
+                                                readOnly={!editable}
+                                                value={form.name}
+                                                onChange={(event) =>
                                                     setForm((current) => ({
                                                         ...current,
-                                                        status: !current.status,
+                                                        name: event.target
+                                                            .value,
                                                     }))
                                                 }
-                                            >
-                                                <span className="switch-knob" />
-                                            </button>
-                                            <span>
-                                                {form.status
-                                                    ? "Active"
-                                                    : "Inactive"}
-                                            </span>
+                                                aria-invalid={!!errors.name}
+                                            />
+                                            <FieldError
+                                                messages={errors.name}
+                                            />
                                         </div>
-                                    </div>
+                                    </FieldGate>
+                                    <FieldGate entity="godowns" field="city_id">
+                                        <div className="company-field">
+                                            <label htmlFor="godown-country">
+                                                Country{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <ReferenceSelect
+                                                id="godown-country"
+                                                label="Country"
+                                                entity="countries"
+                                                showCode={false}
+                                                readOnly={!editable}
+                                                value={form.country_id}
+                                                knownNames={
+                                                    snapshot?.country_id
+                                                        ? {
+                                                              [Number(
+                                                                  snapshot.country_id,
+                                                              )]: String(
+                                                                  snapshot.country_name ??
+                                                                      "",
+                                                              ),
+                                                          }
+                                                        : {}
+                                                }
+                                                onChange={(value) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        country_id: value
+                                                            ? Number(value)
+                                                            : null,
+                                                        city_id:
+                                                            Number(value) ===
+                                                            current.country_id
+                                                                ? current.city_id
+                                                                : null,
+                                                    }))
+                                                }
+                                            />
+                                            <FieldError
+                                                messages={errors.country_id}
+                                            />
+                                        </div>
+                                    </FieldGate>
+                                    <FieldGate entity="godowns" field="city_id">
+                                        <div className="company-field">
+                                            <label htmlFor="godown-city">
+                                                City{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <ReferenceSelect
+                                                id="godown-city"
+                                                label="City"
+                                                entity="cities"
+                                                showCode={false}
+                                                readOnly={!editable}
+                                                disabled={
+                                                    editable && !form.country_id
+                                                }
+                                                filters={{
+                                                    country_id: form.country_id,
+                                                }}
+                                                value={form.city_id}
+                                                knownNames={
+                                                    snapshot?.city_id
+                                                        ? {
+                                                              [Number(
+                                                                  snapshot.city_id,
+                                                              )]: String(
+                                                                  snapshot.city_name ??
+                                                                      "",
+                                                              ),
+                                                          }
+                                                        : {}
+                                                }
+                                                onChange={(value) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        city_id: value
+                                                            ? Number(value)
+                                                            : null,
+                                                    }))
+                                                }
+                                            />
+                                            <FieldError
+                                                messages={errors.city_id}
+                                            />
+                                        </div>
+                                    </FieldGate>
+                                    <FieldGate entity="godowns" field="address">
+                                        <div className="company-field col-span-2">
+                                            <label htmlFor="godown-address">
+                                                Godown Address
+                                            </label>
+                                            <textarea
+                                                id="godown-address"
+                                                rows={3}
+                                                maxLength={
+                                                    definition.fields.address
+                                                        ?.max
+                                                }
+                                                readOnly={!editable}
+                                                value={form.address}
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        address:
+                                                            event.target.value,
+                                                    }))
+                                                }
+                                                aria-invalid={!!errors.address}
+                                            />
+                                            <FieldError
+                                                messages={errors.address}
+                                            />
+                                        </div>
+                                    </FieldGate>
+                                    <FieldGate entity="godowns" field="status">
+                                        <div className="company-toggle-row">
+                                            <span className="company-toggle-label">
+                                                Status
+                                            </span>
+                                            <div className="company-toggle-switch">
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-label="Godown status"
+                                                    aria-checked={form.status}
+                                                    disabled={!editable}
+                                                    className={`switch-track ${form.status ? "active" : ""} ${editable ? "interactive" : ""}`}
+                                                    onClick={() =>
+                                                        setForm((current) => ({
+                                                            ...current,
+                                                            status: !current.status,
+                                                        }))
+                                                    }
+                                                >
+                                                    <span className="switch-knob" />
+                                                </button>
+                                                <span>
+                                                    {form.status
+                                                        ? "Active"
+                                                        : "Inactive"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </FieldGate>
                                 </div>
                             </fieldset>
                         </form>

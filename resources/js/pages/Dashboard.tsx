@@ -45,7 +45,7 @@ const dashboardGroups = [
                 label: "Ledgers",
                 path: "/ledgers",
                 icon: BookOpen,
-                module: "associations",
+                module: "ledgers",
             },
         ] satisfies DashboardCardDefinition[],
     },

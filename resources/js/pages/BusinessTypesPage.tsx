@@ -1,8 +1,9 @@
+import { FieldGate } from "../components/FieldGate";
 import { titleCaseLabel } from "../lib/labels";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
 import { Check, History, Pencil, Plus, Tag, Trash2 } from "../components/icons";
@@ -334,46 +335,52 @@ export function BusinessTypesPage() {
                                 disabled={busy}
                             >
                                 <div className="country-fields-grid employee-type-fields">
-                                    <div className="company-field">
-                                        <label htmlFor="business-type-name">
-                                            {titleCaseLabel(singular)}{" "}
-                                            <span className="required-star">
-                                                *
-                                            </span>
-                                        </label>
-                                        <input
-                                            ref={nameRef}
-                                            id="business-type-name"
-                                            required
-                                            maxLength={
-                                                definition.fields.name.max ??
-                                                255
-                                            }
-                                            readOnly={!editable}
-                                            value={form.name}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    name: event.target.value,
-                                                }))
-                                            }
-                                            aria-invalid={!!errors.name}
-                                            aria-describedby={
-                                                errors.name
-                                                    ? "business-name-error"
-                                                    : undefined
-                                            }
-                                        />
-                                        {errors.name && (
-                                            <span
-                                                id="business-name-error"
-                                                className="field-error"
-                                                role="alert"
-                                            >
-                                                {errors.name.join(" ")}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <FieldGate
+                                        entity="business-types"
+                                        field="name"
+                                    >
+                                        <div className="company-field">
+                                            <label htmlFor="business-type-name">
+                                                {titleCaseLabel(singular)}{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                ref={nameRef}
+                                                id="business-type-name"
+                                                required
+                                                maxLength={
+                                                    definition.fields.name
+                                                        ?.max ?? 255
+                                                }
+                                                readOnly={!editable}
+                                                value={form.name}
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        name: event.target
+                                                            .value,
+                                                    }))
+                                                }
+                                                aria-invalid={!!errors.name}
+                                                aria-describedby={
+                                                    errors.name
+                                                        ? "business-name-error"
+                                                        : undefined
+                                                }
+                                            />
+                                            {errors.name && (
+                                                <span
+                                                    id="business-name-error"
+                                                    className="field-error"
+                                                    role="alert"
+                                                >
+                                                    {errors.name.join(" ")}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </FieldGate>
                                     <div className="company-toggle-row">
                                         <span className="company-toggle-label">
                                             Status

@@ -125,13 +125,48 @@ class EntityRegistry
         return array_unique([...array_column(self::all(), 'module'), 'employee-details', 'documents', 'users', 'roles', 'audit', 'appearance', 'bank-statements', 'ledgers']);
     }
 
+    /** The authorization rights every form has on top of its record actions. */
+    public const AUTHORIZATION_ACTIONS = ['authorize_self', 'input_authorized', 'authorize_others'];
+
+    /** What each right is called on screen. */
+    public const ACTION_LABELS = [
+        'view' => 'Can View', 'create' => 'Can Add', 'update' => 'Can Edit', 'delete' => 'Can Delete',
+        'authorize_self' => 'Can Authorize Self Entry', 'input_authorized' => 'Can Input Authorized', 'authorize_others' => 'Can Be Authorizer for Another Inputter',
+        'sensitive' => 'Can See Sensitive Values', 'revert' => 'Can Revert Changes',
+    ];
+
+    /**
+     * The rights a module has, in display order.
+     *
+     * @return list<string>
+     */
+    public static function actions(string $module): array
+    {
+        return match ($module) {
+            'audit' => ['view', 'sensitive', 'revert'],
+            'roles' => ['view', 'create', 'update', 'delete'],
+            'appearance' => ['view', 'update', ...self::AUTHORIZATION_ACTIONS],
+            'bank-statements' => ['view', 'create', 'delete', ...self::AUTHORIZATION_ACTIONS],
+            default => ['view', 'create', 'update', 'delete', ...self::AUTHORIZATION_ACTIONS],
+        };
+    }
+
+    /**
+     * Forms whose access can be managed per user from inside the form. User management and roles are excluded,
+     * so those rights can only be given through a role.
+     *
+     * @return list<string>
+     */
+    public static function userManagedModules(): array
+    {
+        return array_values(array_diff(self::modules(), ['users', 'roles']));
+    }
+
     public static function permissions(): array
     {
         $result = [];
         foreach (self::modules() as $module) {
-            foreach (match ($module) {
-                'audit' => ['view'], 'appearance' => ['view', 'update'], 'bank-statements' => ['view', 'create', 'delete'], 'ledgers' => ['create'], default => ['view', 'create', 'update', 'delete']
-            } as $action) {
+            foreach (self::actions($module) as $action) {
                 $result[] = "$module.$action";
             }
         }

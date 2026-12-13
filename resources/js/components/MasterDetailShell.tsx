@@ -18,9 +18,13 @@ import {
 import { Loading, Confirm, Modal, StatusIndicator } from "./ui";
 import type { RecordData } from "../lib/types";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
+import { useSession } from "../lib/session";
+import { useDirty } from "../lib/dirty";
+import { hiddenKeys } from "../lib/fieldAccess";
 import { PageActions } from "./PageActions";
 import { useDirectoryDialog } from "../lib/use-directory-dialog";
 import { ExportCsvButton, type ExportEntity } from "./ExportCsvButton";
+import { PendingChangeBanner, useWaitingChange } from "./PendingChangeBanner";
 
 export interface MasterColumn<T = RecordData> {
     key: string;
@@ -88,6 +92,8 @@ export interface MasterDetailShellProps<T extends RecordData = RecordData> {
 
     /** When set, the list header offers the whole list as a CSV download. */
     exportEntity?: ExportEntity;
+    /** Form whose records may have a change waiting for authorization. Defaults to `exportEntity`. */
+    recordEntity?: string;
 
     // Delete Modal
     isDeleting?: boolean;
@@ -112,7 +118,58 @@ export interface MasterDetailShellProps<T extends RecordData = RecordData> {
     children: React.ReactNode;
 }
 
-export function MasterDetailShell<T extends RecordData = RecordData>({
+export function MasterDetailShell<T extends RecordData = RecordData>(
+    props: MasterDetailShellProps<T>,
+) {
+    const entity = props.recordEntity ?? props.exportEntity;
+    const { clear: clearDirty } = useDirty();
+    const latest = useRef(props);
+    latest.current = props;
+    useEffect(() => {
+        /**
+         * A save or delete sent for authorization changes nothing yet, so the
+         * page leaves the form or the delete prompt as it would after a save.
+         * Only the page's own request in flight counts, not nested tables.
+         */
+        function closeHeldForm() {
+            const current = latest.current;
+            if (current.isDeletingBusy && current.isDeleting) {
+                current.onCloseDelete?.();
+            } else if (
+                current.isSaving &&
+                (current.isEditing || current.isCreating)
+            ) {
+                clearDirty();
+                window.setTimeout(() => latest.current.onCancel(), 0);
+            }
+        }
+        window.addEventListener("change-held", closeHeldForm);
+        return () => window.removeEventListener("change-held", closeHeldForm);
+    }, [clearDirty]);
+    const waiting = useWaitingChange(
+        entity ?? "",
+        entity && props.hasSelectedItem && !props.isCreating
+            ? Number(props.selectedId)
+            : undefined,
+    );
+    return (
+        <MasterDetailLayout
+            {...props}
+            canUpdate={(props.canUpdate ?? true) && !waiting}
+            canDelete={(props.canDelete ?? true) && !waiting}
+        >
+            {entity && props.hasSelectedItem && !props.isCreating && (
+                <PendingChangeBanner
+                    entity={entity}
+                    recordId={Number(props.selectedId)}
+                />
+            )}
+            {props.children}
+        </MasterDetailLayout>
+    );
+}
+
+function MasterDetailLayout<T extends RecordData = RecordData>({
     title,
     icon,
     backTo = "/",
@@ -205,33 +262,45 @@ export function MasterDetailShell<T extends RecordData = RecordData>({
         onEdit: onStartEdit,
         onSave: onSaveShortcut ?? onSave,
     });
+    const { session } = useSession();
+    const hidden = exportEntity
+        ? hiddenKeys(session.fields, exportEntity)
+        : new Set<string>();
     const directoryColumns: MasterColumn<T>[] = [
         ...(viewAllColumns ?? columns).filter(
-            (column) => column.key !== "status",
+            (column) => column.key !== "status" && !hidden.has(column.key),
         ),
-        {
-            key: "status",
-            label: "Status",
-            render: (item) => (
-                <StatusIndicator active={item.status !== false} />
-            ),
-        },
+        ...(hidden.has("status")
+            ? []
+            : [
+                  {
+                      key: "status",
+                      label: "Status",
+                      render: (item: T) => (
+                          <StatusIndicator active={item.status !== false} />
+                      ),
+                  },
+              ]),
     ];
     const fullTableColumns: MasterColumn<T>[] = [
         ...(tableColumns ?? viewAllColumns ?? columns).filter(
-            (column) => column.key !== "status",
+            (column) => column.key !== "status" && !hidden.has(column.key),
         ),
-        {
-            key: "status",
-            label: "Status",
-            render: (item) => (
-                <span
-                    className={`view-all-badge ${item.status !== false ? "active" : "inactive"}`}
-                >
-                    {item.status !== false ? "Active" : "Inactive"}
-                </span>
-            ),
-        },
+        ...(hidden.has("status")
+            ? []
+            : [
+                  {
+                      key: "status",
+                      label: "Status",
+                      render: (item: T) => (
+                          <span
+                              className={`view-all-badge ${item.status !== false ? "active" : "inactive"}`}
+                          >
+                              {item.status !== false ? "Active" : "Inactive"}
+                          </span>
+                      ),
+                  },
+              ]),
     ];
     const primaryTableColumn =
         fullTableColumns.find((column) => column.key === "name")?.key ??

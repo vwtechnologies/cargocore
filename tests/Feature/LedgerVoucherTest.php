@@ -247,6 +247,42 @@ class LedgerVoucherTest extends ErpTestCase
         $this->assertNull($entry->fresh()->bank_statement_line_id);
     }
 
+    public function test_editing_and_deleting_an_entry_need_their_own_ledger_rights_and_deleting_frees_the_statement_row(): void
+    {
+        $this->administrator();
+        $this->books();
+        $row = $this->statementRow('2026-12-07', '200000');
+        $saved = $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['bank_statement_line_id' => $row->id])]))->assertCreated()->json('data');
+        $edit = $this->voucher([$this->line(['id' => $saved['lines'][0]['id'], 'bank_statement_line_id' => $row->id, 'party_comment' => 'Edited'])], ['version' => $saved['version']]);
+
+        $clerk = $this->operator(['people.view', 'ledgers.view', 'ledgers.create'], 'Clerk');
+        $this->actingAs($clerk)->putJson("/api/v1/ledgers/vouchers/{$saved['id']}", $edit)->assertForbidden();
+        $this->actingAs($clerk)->deleteJson("/api/v1/ledgers/vouchers/{$saved['id']}", ['version' => $saved['version']])->assertForbidden();
+
+        $editor = $this->operator(['people.view', 'ledgers.view', 'ledgers.update', 'ledgers.delete'], 'Editor');
+        $this->actingAs($editor)->putJson("/api/v1/ledgers/vouchers/{$saved['id']}", $edit)->assertOk();
+        $this->actingAs($editor)->deleteJson("/api/v1/ledgers/vouchers/{$saved['id']}", ['version' => $saved['version']])->assertConflict();
+        $this->actingAs($editor)->deleteJson("/api/v1/ledgers/vouchers/{$saved['id']}", ['version' => $saved['version'] + 1])->assertNoContent();
+
+        $this->assertSoftDeleted('ledger_vouchers', ['id' => $saved['id']]);
+        $this->assertSoftDeleted('ledger_entries', ['id' => $saved['lines'][0]['id']]);
+        $this->assertSame(1, AuditEvent::where(['action' => 'delete', 'entity' => 'ledger-vouchers', 'record_id' => $saved['id']])->count());
+        $this->actingAs($editor)->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['bank_statement_line_id' => $row->id])]))->assertForbidden();
+        $this->actingAs($this->operator(['people.view', 'ledgers.create', 'bank-statements.view'], 'Reuser'))
+            ->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['bank_statement_line_id' => $row->id])]))->assertCreated();
+    }
+
+    public function test_an_entry_on_a_closed_date_cannot_be_deleted(): void
+    {
+        $this->administrator();
+        $this->books();
+        $saved = $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash'])], ['entry_date' => '2026-12-06']))->assertCreated()->json('data');
+        $this->travelTo('2026-12-20 12:00:00');
+
+        $this->deleteJson("/api/v1/ledgers/vouchers/{$saved['id']}", ['version' => $saved['version']])->assertUnprocessable()->assertJsonValidationErrors('entry_date');
+        $this->assertNotSoftDeleted('ledger_vouchers', ['id' => $saved['id']]);
+    }
+
     public function test_entries_need_the_ledger_permission_and_the_closing_date_needs_the_statement_permission(): void
     {
         $this->seed();

@@ -15,6 +15,19 @@ class Access
         abort_unless(Gate::forUser($user)->allows("$module.$action") && ($module !== 'roles' || $user->isSuperAdmin()), 403, 'You do not have permission for this action.');
     }
 
+    /**
+     * Stops a manager from changing Super Admin, a senior account, or an account with rights the manager lacks.
+     */
+    public static function manageable(User $actor, User $target): void
+    {
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+        abort_if($target->role?->name === 'Super Admin', 404, 'Account is unavailable.');
+        abort_if($target->role?->name === 'Admin' && $actor->role?->name !== 'Admin', 403, 'You may manage subordinate accounts only.');
+        abort_if(array_diff($target->effectivePermissions(), $actor->effectivePermissions()), 403, 'Account has permissions outside your role.');
+    }
+
     public static function company(User $user, int $companyId): void
     {
         Company::query()->findOrFail($companyId);

@@ -1,3 +1,4 @@
+import { FieldGate } from "../components/FieldGate";
 import { titleCaseLabel } from "../lib/labels";
 import {
     useEffect,
@@ -10,7 +11,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Landmark, Plus } from "../components/icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import {
     EditableDetailTable,
     InlineStatus,
@@ -851,92 +852,109 @@ export function BanksPage() {
                                             ],
                                         ] as const
                                     ).map(([key, label, type, maxLength]) => (
-                                        <Field
+                                        <FieldGate
                                             key={key}
-                                            label={label}
-                                            htmlFor={`bank-${key}`}
-                                            required={key === "name"}
-                                            error={bankErrors[key]}
+                                            entity="banks"
+                                            field={key}
+                                        >
+                                            <Field
+                                                key={key}
+                                                label={label}
+                                                htmlFor={`bank-${key}`}
+                                                required={key === "name"}
+                                                error={bankErrors[key]}
+                                            >
+                                                <input
+                                                    ref={
+                                                        key === "name"
+                                                            ? bankNameInput
+                                                            : undefined
+                                                    }
+                                                    id={`bank-${key}`}
+                                                    aria-label={label}
+                                                    type={type}
+                                                    maxLength={maxLength}
+                                                    value={values[key]}
+                                                    readOnly={!bankEditor}
+                                                    required={key === "name"}
+                                                    placeholder={
+                                                        type === "url"
+                                                            ? "https://example.com"
+                                                            : undefined
+                                                    }
+                                                    aria-invalid={
+                                                        !!bankErrors[key]
+                                                    }
+                                                    onChange={(event) =>
+                                                        changeBank(
+                                                            key,
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            </Field>
+                                        </FieldGate>
+                                    ))}
+                                    <FieldGate
+                                        entity="banks"
+                                        field="country_id"
+                                    >
+                                        <Field
+                                            label="Country"
+                                            htmlFor="bank-country"
+                                            required
+                                            error={bankErrors.country_id}
+                                        >
+                                            <SearchableSelect
+                                                id="bank-country"
+                                                ariaLabel="Bank Country"
+                                                placeholder="Select country"
+                                                searchPlaceholder="Search countries…"
+                                                value={values.country_id}
+                                                options={countryOptions}
+                                                readOnly={!bankEditor}
+                                                onChange={(value) =>
+                                                    changeBank(
+                                                        "country_id",
+                                                        value
+                                                            ? Number(value)
+                                                            : null,
+                                                    )
+                                                }
+                                            />
+                                        </Field>
+                                    </FieldGate>
+                                    <FieldGate entity="banks" field="address">
+                                        <Field
+                                            label="Address"
+                                            htmlFor="bank-address"
+                                            error={bankErrors.address}
                                         >
                                             <input
-                                                ref={
-                                                    key === "name"
-                                                        ? bankNameInput
-                                                        : undefined
-                                                }
-                                                id={`bank-${key}`}
-                                                aria-label={label}
-                                                type={type}
-                                                maxLength={maxLength}
-                                                value={values[key]}
+                                                id="bank-address"
+                                                aria-label="Bank Address"
+                                                maxLength={5000}
+                                                value={values.address}
                                                 readOnly={!bankEditor}
-                                                required={key === "name"}
-                                                placeholder={
-                                                    type === "url"
-                                                        ? "https://example.com"
-                                                        : undefined
-                                                }
-                                                aria-invalid={!!bankErrors[key]}
                                                 onChange={(event) =>
                                                     changeBank(
-                                                        key,
+                                                        "address",
                                                         event.target.value,
                                                     )
                                                 }
                                             />
                                         </Field>
-                                    ))}
-                                    <Field
-                                        label="Country"
-                                        htmlFor="bank-country"
-                                        required
-                                        error={bankErrors.country_id}
-                                    >
-                                        <SearchableSelect
-                                            id="bank-country"
-                                            ariaLabel="Bank Country"
-                                            placeholder="Select country"
-                                            searchPlaceholder="Search countries…"
-                                            value={values.country_id}
-                                            options={countryOptions}
-                                            readOnly={!bankEditor}
+                                    </FieldGate>
+                                    <FieldGate entity="banks" field="status">
+                                        <Status
+                                            label="Bank Status"
+                                            value={values.status}
+                                            disabled={!bankEditor}
                                             onChange={(value) =>
-                                                changeBank(
-                                                    "country_id",
-                                                    value
-                                                        ? Number(value)
-                                                        : null,
-                                                )
+                                                changeBank("status", value)
                                             }
                                         />
-                                    </Field>
-                                    <Field
-                                        label="Address"
-                                        htmlFor="bank-address"
-                                        error={bankErrors.address}
-                                    >
-                                        <input
-                                            id="bank-address"
-                                            aria-label="Bank Address"
-                                            maxLength={5000}
-                                            value={values.address}
-                                            readOnly={!bankEditor}
-                                            onChange={(event) =>
-                                                changeBank(
-                                                    "address",
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    </Field>
-                                    <Status
-                                        label="Bank Status"
-                                        value={values.status}
-                                        disabled={!bankEditor}
-                                        onChange={(value) =>
-                                            changeBank("status", value)
-                                        }
-                                    />
+                                    </FieldGate>
                                 </div>
                                 <h3 className="bank-form-subheading">
                                     Centralized Trade Hub
@@ -970,28 +988,36 @@ export function BanksPage() {
                                             ],
                                         ] as const
                                     ).map(([key, label, type, maxLength]) => (
-                                        <Field
+                                        <FieldGate
                                             key={key}
-                                            label={label}
-                                            htmlFor={`bank-${key}`}
-                                            error={bankErrors[key]}
+                                            entity="banks"
+                                            field={key}
                                         >
-                                            <input
-                                                id={`bank-${key}`}
-                                                aria-label={label}
-                                                type={type}
-                                                maxLength={maxLength}
-                                                value={values[key]}
-                                                readOnly={!bankEditor}
-                                                aria-invalid={!!bankErrors[key]}
-                                                onChange={(event) =>
-                                                    changeBank(
-                                                        key,
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                        </Field>
+                                            <Field
+                                                key={key}
+                                                label={label}
+                                                htmlFor={`bank-${key}`}
+                                                error={bankErrors[key]}
+                                            >
+                                                <input
+                                                    id={`bank-${key}`}
+                                                    aria-label={label}
+                                                    type={type}
+                                                    maxLength={maxLength}
+                                                    value={values[key]}
+                                                    readOnly={!bankEditor}
+                                                    aria-invalid={
+                                                        !!bankErrors[key]
+                                                    }
+                                                    onChange={(event) =>
+                                                        changeBank(
+                                                            key,
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            </Field>
+                                        </FieldGate>
                                     ))}
                                 </div>
                                 {bankEditor && (
@@ -1061,6 +1087,7 @@ export function BanksPage() {
                                             key={selectedId}
                                             controllerRef={branchTable}
                                             title="Branches"
+                                            fieldEntity="branches"
                                             singular="Branch"
                                             rows={branches}
                                             columns={branchColumns}
@@ -1242,6 +1269,7 @@ export function BanksPage() {
                                             key={selectedId}
                                             controllerRef={officerTable}
                                             title="Officers"
+                                            fieldEntity="officers"
                                             singular="Officer"
                                             rows={officers}
                                             columns={officerColumns}

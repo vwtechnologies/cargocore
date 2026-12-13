@@ -1881,6 +1881,48 @@ tbody tr:hover {
 .audit-detail {
     padding: 0 20px 20px;
 }
+.audit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 14px;
+}
+.audit-actions .btn.primary {
+    margin-left: auto;
+}
+.audit-detail .notice {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+}
+.audit-detail .notice.warning {
+    border-color: #f0d48a;
+    background: #fff8e6;
+    color: #7a5a00;
+}
+.audit-detail td strong {
+    display: block;
+}
+.audit-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+.event-tag.warning {
+    border-color: #f0d48a;
+    color: #7a5a00;
+    background: #fff8e6;
+}
+.audit-record-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
 .audit-detail pre {
     font-family: inherit;
     white-space: pre-wrap;
@@ -5390,7 +5432,7 @@ body {
 }
 .role-permission-matrix {
     table-layout: fixed;
-    min-width: 620px;
+    min-width: 980px;
 }
 .role-permission-matrix thead th {
     background: var(--surface-muted);
@@ -5399,8 +5441,12 @@ body {
     color: var(--text-secondary);
 }
 .role-permission-matrix thead th:not(:first-child) {
-    width: 84px;
+    width: 92px;
+    padding: 10px 4px;
     text-align: center;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
 }
 .role-permission-matrix tbody th[scope="row"] {
     padding: 13px 18px;
@@ -9477,4 +9523,416 @@ button.colour-tag:focus-visible {
 .option-tagged .reference-options > button:not([title]) > span,
 .option-table .reference-options > button:not([title]) > span {
     grid-column: 1 / -1;
+}
+
+.form-access-button {
+    white-space: nowrap;
+}
+.form-access {
+    display: grid;
+    gap: 18px;
+    padding: 20px;
+}
+.form-access-user {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+}
+.form-access-user small {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+.form-access-search {
+    position: relative;
+}
+.form-access-search .field > span:first-child {
+    font-size: var(--text-sm);
+    font-weight: 550;
+    color: var(--text-muted);
+}
+.form-access-search-input {
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--text-muted);
+}
+.form-access-search-input > svg {
+    position: absolute;
+    left: 12px;
+    pointer-events: none;
+}
+.form-access .form-access-search-input input {
+    flex: 1;
+    min-height: 40px;
+    padding: 8px 40px 8px 36px;
+    font-size: var(--text-sm);
+    background: #fff;
+}
+.form-access-search-input .icon-button {
+    position: absolute;
+    right: 6px;
+}
+.form-access-results {
+    display: grid;
+    margin-top: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--surface);
+}
+.form-access-results > button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.form-access-results > button:last-child {
+    border-bottom: 0;
+}
+.form-access-results > button:hover,
+.form-access-results > button:focus-visible {
+    background: var(--surface-subtle);
+}
+.form-access-results small {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+.form-access-results .section-note {
+    padding: 10px 14px;
+    margin: 0;
+}
+.form-access-forms {
+    display: grid;
+    gap: 16px;
+}
+.form-access-form {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+}
+.form-access-form > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.form-access-form h3 {
+    margin: 0;
+    font-size: var(--text-base);
+}
+.form-access-form .checkbox-grid > label {
+    flex-wrap: nowrap;
+}
+.form-access-form .checkbox-grid > label > span:not(.info-tip) {
+    min-width: 0;
+}
+.form-access-source {
+    white-space: nowrap;
+}
+.form-access-source {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+.form-access-source.own {
+    color: var(--accent);
+    font-weight: 600;
+}
+.form-access-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.info-tip {
+    position: relative;
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: 4px;
+}
+.info-tip > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: help;
+}
+.info-tip > button:hover,
+.info-tip > button:focus-visible {
+    color: var(--accent);
+}
+.info-tip-text {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 30;
+    width: 240px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #1f2a33;
+    color: #fff;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    text-transform: none;
+    white-space: normal;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+    transform: translateX(-50%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+.info-tip.end .info-tip-text {
+    left: auto;
+    right: -6px;
+    transform: none;
+}
+.info-tip:hover .info-tip-text,
+.info-tip:focus-within .info-tip-text {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* A read-only field on a custom form: keep the layout, only disable the inputs. */
+fieldset.field-gate {
+    display: contents;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+fieldset.field {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+/* Per-field rules inside the in-form access panel and the role field rules dialog. */
+.form-access-fields {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+}
+.form-access-fields > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: var(--text-sm);
+}
+.form-access-fields > summary > small {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+.form-access-fields[open] > summary {
+    margin-bottom: 10px;
+}
+.field-rules {
+    display: grid;
+    gap: 14px;
+}
+.field-rules-section h4 {
+    margin: 0 0 6px;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+.field-rules-list {
+    display: grid;
+    gap: 2px;
+}
+.field-rules-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px 120px;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+}
+.field-rules-row:last-child {
+    border-bottom: 0;
+}
+.field-rules-row > label {
+    font-size: var(--text-sm);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.field-rules-row > select {
+    height: 30px;
+    font-size: var(--text-sm);
+}
+.field-rules-row .form-access-source {
+    margin-left: 0;
+}
+.field-rules-warning {
+    grid-column: 1 / -1;
+    color: var(--danger);
+    font-size: var(--text-xs);
+}
+.field-readonly {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+@media (max-width: 640px) {
+    .field-rules-row {
+        grid-template-columns: minmax(0, 1fr) 130px;
+    }
+}
+.role-form-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.role-field-rules-button {
+    font-size: var(--text-xs);
+    font-weight: 500;
+}
+
+/* Maker-checker: held saves, the Authorizations button, record banners and the review dialog */
+.error-state.held-state {
+    background: #fff8e6;
+    border-color: #f0d48a;
+    color: #7a5a00;
+}
+.count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 6px;
+    border-radius: 9px;
+    background: var(--danger);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+}
+.count-badge.muted {
+    background: var(--text-muted);
+}
+.authorizations-button {
+    white-space: nowrap;
+    text-decoration: none;
+}
+.pending-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border: 1px solid #f0d48a;
+    border-radius: 7px;
+    background: #fff8e6;
+    color: #7a5a00;
+    font-size: var(--text-sm);
+}
+.detail-panel > .pending-banner {
+    margin: 0 20px 14px;
+}
+.record-form > .pending-banner {
+    grid-column: 1 / -1;
+}
+.pending-banner p {
+    flex: 1;
+    margin: 0;
+}
+.pending-banner strong {
+    font-weight: 600;
+}
+.pending-status.authorized {
+    border-color: #b9dcc9;
+    background: #edf7f1;
+    color: #2d6a4f;
+}
+.pending-status.pending,
+.pending-status.stale {
+    border-color: #f0d48a;
+    background: #fff8e6;
+    color: #7a5a00;
+}
+.pending-status.rejected {
+    border-color: var(--danger-line);
+    background: var(--danger-tint);
+    color: var(--danger);
+}
+.pending-change {
+    display: grid;
+    gap: 14px;
+    padding-top: 4px;
+}
+.pending-change-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px 18px;
+    margin: 0;
+}
+.pending-change-facts dt {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+.pending-change-facts dd {
+    margin: 2px 0 0;
+    font-size: var(--text-sm);
+}
+.pending-change-item h3 {
+    margin: 0 0 8px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+.pending-change .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+@media (max-width: 720px) {
+    .authorizations-button-text {
+        display: none;
+    }
+    .authorizations-button .count-badge {
+        margin-left: 4px;
+    }
+}
+
+/* Pending Authorization page: tabs sit under the title, aligned with its text. */
+.pending-panel > .panel-title {
+    border-bottom: 0;
+    padding-bottom: 4px;
+}
+.pending-panel > .tabs {
+    padding: 0 21px;
+    gap: 24px;
+}
+.pending-panel > .tabs button {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 2px 12px;
+    font-weight: 600;
+}
+.pending-panel > .tabs button:hover:not(.current) {
+    color: var(--text);
 }

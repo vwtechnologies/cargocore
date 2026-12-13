@@ -6,7 +6,7 @@ import {
     useSearchParams,
 } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import {
     accountCategoryKeys,
@@ -347,6 +347,7 @@ export function BankAccountsPage() {
                             <RecordForm
                                 key={`${mode}-${snapshot?.id ?? "new"}`}
                                 entity="bank-accounts"
+                                pendingBanner={false}
                                 record={mode === "edit" ? snapshot : undefined}
                                 defaults={
                                     mode === "create" && flag

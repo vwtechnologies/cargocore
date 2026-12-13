@@ -27,6 +27,7 @@ import {
     faChevronRight,
     faCircleExclamation,
     faCircleCheck,
+    faCircleInfo,
     faCircleXmark,
     faCircleNotch,
     faClock,
@@ -114,6 +115,7 @@ export const BriefcaseBusiness = makeIcon(faBriefcase);
 export const Building2 = makeIcon(faBuilding);
 export const Check = makeIcon(faCheck);
 export const CircleCheck = makeIcon(faCircleCheck);
+export const Info = makeIcon(faCircleInfo);
 export const CircleXmark = makeIcon(faCircleXmark);
 export const ChevronDown = makeIcon(faChevronDown);
 export const ChevronLeft = makeIcon(faChevronLeft);

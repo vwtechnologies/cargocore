@@ -30,7 +30,7 @@ import {
     Check,
     X,
 } from "./icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import {
     api,
     managementApi,
@@ -42,7 +42,8 @@ import {
 import { useDirty } from "../lib/dirty";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { useSession } from "../lib/session";
-import { ApiError } from "../lib/types";
+import { ApiError, isPendingAuthorization } from "../lib/types";
+import { PendingChangeBanner, useWaitingChange } from "./PendingChangeBanner";
 import type { PageResult, RecordData } from "../lib/types";
 import { RecordForm, type Parent } from "./RecordForm";
 import { RelatedDetailTable } from "./RelatedDetailTable";
@@ -59,6 +60,7 @@ import {
     useDebounced,
 } from "./ui";
 import { BankAccountSummary } from "./BankAccountSummary";
+import { hiddenKeys } from "../lib/fieldAccess";
 const columnsByEntity: Record<string, string[]> = {
     companies: ["name", "code", "short_name", "status"],
     countries: ["name", "short_name", "display_sequence", "status"],
@@ -229,9 +231,12 @@ export function RecordGrid({
     useEffect(() => {
         if (persistFilters) setUrlFilters(filterQuery, { replace: true });
     }, [filterQuery, persistFilters]);
-    const keys = compact
-        ? ["name", "status"]
-        : (columnsByEntity[entity] ?? ["name", "status"]);
+    const hidden = hiddenKeys(session.fields, entity);
+    const keys = (
+        compact
+            ? ["name", "status"]
+            : (columnsByEntity[entity] ?? ["name", "status"])
+    ).filter((key) => !hidden.has(key));
     const columns = useMemo<ColumnDef<RecordData>[]>(
         () =>
             keys.map((key) => ({
@@ -276,7 +281,7 @@ export function RecordGrid({
                         </span>
                     ),
             })),
-        [entity, compact],
+        [entity, compact, keys.join(",")],
     );
     const table = useReactTable({
         data: query.data?.data ?? [],
@@ -573,6 +578,7 @@ export function RecordDetails({
         onError: (e) => {
             toast.error(e.message);
             setDeleting(false);
+            if (isPendingAuthorization(e)) cache.invalidateQueries();
         },
     });
     const cancel = (saved = false) => {
@@ -582,12 +588,14 @@ export function RecordDetails({
             setDirty(false);
         }
     };
+    const waiting = useWaitingChange(entity, record.id);
     useRecordShortcuts({
         scope: shortcutScope,
         page: !parent,
         enabled: !remove.isPending,
         canCreate: definition.capabilities.create,
-        canUpdate: definition.capabilities.update && !editing && !creating,
+        canUpdate:
+            definition.capabilities.update && !editing && !creating && !waiting,
         onNew: () => {
             if (dirty && !window.confirm("Discard unsaved changes?")) return;
             setEditing(false);
@@ -645,6 +653,12 @@ export function RecordDetails({
                             {!editing && definition.capabilities.update && (
                                 <button
                                     className="btn secondary small"
+                                    disabled={!!waiting}
+                                    title={
+                                        waiting
+                                            ? "A change to this record is waiting for authorization."
+                                            : undefined
+                                    }
                                     onClick={() => setEditing(true)}
                                 >
                                     <Pencil size={14} />
@@ -656,6 +670,7 @@ export function RecordDetails({
                                     className="icon-button delete-button"
                                     title="Delete Record"
                                     aria-label="Delete record"
+                                    disabled={!!waiting}
                                     onClick={() => setDeleting(true)}
                                 >
                                     <Trash2 size={16} />
@@ -664,6 +679,9 @@ export function RecordDetails({
                         </PageActions>
                     }
                 />
+                {!editing && (
+                    <PendingChangeBanner entity={entity} recordId={record.id} />
+                )}
                 {editing ? (
                     <RecordForm
                         key={record.id}

@@ -5,7 +5,7 @@ import {
     useQueryClient,
     useIsMutating,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { Building2, Eye, History, Search } from "../components/icons";
 import {
     ErrorState,
@@ -184,12 +184,7 @@ export function PersonCompanyAssociations({
             ),
         [snapshot, roleOptions],
     );
-    if (!canView)
-        return (
-            <div className="notice">
-                Company and business-role access is restricted by your role.
-            </div>
-        );
+    if (!canView) return null;
     return (
         <div className="section-stack">
             <div className="person-association-layout">

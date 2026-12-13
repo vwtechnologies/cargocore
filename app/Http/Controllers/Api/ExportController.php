@@ -20,14 +20,15 @@ class ExportController extends Controller
             Access::authorize($request->user(), $module, 'view');
         }
         Audit::record('export', $entity, null, label: $definition['filename'].'.csv');
+        $visible = array_flip(RecordExport::visibleColumns($definition, $request->user()));
 
-        return response()->streamDownload(function () use ($definition): void {
+        return response()->streamDownload(function () use ($definition, $visible): void {
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, $definition['headings'], escape: '');
+            fputcsv($output, array_values(array_intersect_key($definition['headings'], $visible)), escape: '');
             foreach ($definition['query']->lazy(200) as $record) {
                 foreach (($definition['rows'])($record) as $row) {
-                    fputcsv($output, array_map(RecordExport::cell(...), $row), escape: '');
+                    fputcsv($output, array_map(RecordExport::cell(...), array_values(array_intersect_key($row, $visible))), escape: '');
                 }
             }
             fclose($output);

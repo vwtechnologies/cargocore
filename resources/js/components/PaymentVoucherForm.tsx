@@ -5,10 +5,11 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, money } from "../lib/api";
 import { ApiError } from "../lib/types";
-import { Loading, ErrorState, Modal, Spinner } from "./ui";
+import { Confirm, Loading, ErrorState, Modal, Spinner } from "./ui";
+import { useSession } from "../lib/session";
 import { ReferenceSelect } from "./ReferenceSelect";
 import { OptionSelect, type SelectOption } from "./OptionSelect";
 import { AlertCircle, Check, Plus, Trash2 } from "./icons";
@@ -302,6 +303,10 @@ function VoucherForm({
     onSaved?: (voucher: Voucher) => void;
 }) {
     const cache = useQueryClient();
+    const { session } = useSession();
+    const canDelete =
+        voucher !== null && session.permissions.includes("ledgers.delete");
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
     const row = prefill?.statementRow;
     const locked = !voucher && row !== undefined;
     const defaultMode: PaymentMode = openedFrom === "bank" ? "bank" : "cash";
@@ -676,6 +681,37 @@ function VoucherForm({
         },
     });
 
+    const refreshLedgers = () =>
+        [
+            "ledger-company",
+            "ledger-person",
+            "ledger-voucher",
+            "bank-transactions",
+            "bank-unmatched",
+            "bank-reconciliation",
+            "bank-balance",
+        ].forEach((key) => void cache.invalidateQueries({ queryKey: [key] }));
+    const remove = useMutation({
+        mutationFn: () =>
+            api(`/api/v1/ledgers/vouchers/${voucher!.id}`, {
+                method: "DELETE",
+                body: JSON.stringify({ version: voucher!.version }),
+            }),
+        onSuccess: () => {
+            toast.success("Entry deleted");
+            refreshLedgers();
+            onClose();
+        },
+        onError: (error) => {
+            setConfirmingDelete(false);
+            setErrors(
+                error instanceof ApiError && Object.keys(error.errors).length
+                    ? error.errors
+                    : { form: [error.message] },
+            );
+        },
+    });
+
     const fieldError = (key: string) =>
         errors[key] ? (
             <span className="field-error" role="alert">
@@ -909,6 +945,17 @@ function VoucherForm({
                                 ? `Last changed by ${voucher.updated_by}`
                                 : null)}
                     </span>
+                    {canDelete && (
+                        <button
+                            type="button"
+                            className="btn danger"
+                            disabled={save.isPending || remove.isPending}
+                            onClick={() => setConfirmingDelete(true)}
+                        >
+                            <Trash2 size={14} aria-hidden="true" />
+                            Delete Entry
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="btn secondary"
@@ -931,6 +978,14 @@ function VoucherForm({
                     </button>
                 </div>
             </form>
+            <Confirm
+                open={confirmingDelete}
+                title="Delete this entry?"
+                description="Every line of this entry is removed from the ledgers, and any bank statement rows it was matched to become unassigned again."
+                busy={remove.isPending}
+                onConfirm={() => remove.mutate()}
+                onClose={() => setConfirmingDelete(false)}
+            />
         </Modal>
     );
 }

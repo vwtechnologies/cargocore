@@ -1,3 +1,5 @@
+import { FieldGate } from "../components/FieldGate";
+import { withoutLockedFields } from "../lib/fieldAccess";
 import {
     useEffect,
     useImperativeHandle,
@@ -6,7 +8,7 @@ import {
     type Ref,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { ReferenceSelect } from "../components/ReferenceSelect";
 import { ErrorState, StatusIndicator } from "../components/ui";
 import { User, Image, History } from "../components/icons";
@@ -144,28 +146,30 @@ export function PersonBasic({
                 `/api/v1/people${creating ? "" : `/${person!.id}`}`,
                 {
                     method: creating ? "POST" : "PUT",
-                    body: JSON.stringify({
-                        ...personal,
-                        ...(canViewEmployee
-                            ? { is_employee: !!is_employee }
-                            : {}),
-                        ...(is_employee && employeeDirty && employeeDraft
-                            ? {
-                                  employee: {
-                                      type_ids: employeeDraft.types,
-                                      version: employeeDraft.version,
-                                  },
-                              }
-                            : {}),
-                        name: String(form.name).trim(),
-                        cnic: form.cnic || null,
-                        date_of_birth: form.date_of_birth || null,
-                        gender: form.gender || null,
-                        city_id: form.city_id || null,
-                        linked_person_ids: form.linked_person_ids,
-                        ...(form.city_id ? { place: null } : {}),
-                        ...(creating ? {} : { version: snapshot!.version }),
-                    }),
+                    body: JSON.stringify(
+                        withoutLockedFields(session.fields, "people", {
+                            ...personal,
+                            ...(canViewEmployee
+                                ? { is_employee: !!is_employee }
+                                : {}),
+                            ...(is_employee && employeeDirty && employeeDraft
+                                ? {
+                                      employee: {
+                                          type_ids: employeeDraft.types,
+                                          version: employeeDraft.version,
+                                      },
+                                  }
+                                : {}),
+                            name: String(form.name).trim(),
+                            cnic: form.cnic || null,
+                            date_of_birth: form.date_of_birth || null,
+                            gender: form.gender || null,
+                            city_id: form.city_id || null,
+                            linked_person_ids: form.linked_person_ids,
+                            ...(form.city_id ? { place: null } : {}),
+                            ...(creating ? {} : { version: snapshot!.version }),
+                        }),
+                    ),
                 },
             );
         },
@@ -273,134 +277,147 @@ export function PersonBasic({
                         >
                             <div className="person-fields-grid">
                                 {inputs.map(([key, label]) => (
-                                    <div className="company-field" key={key}>
-                                        <label htmlFor={`person-${key}`}>
-                                            {label}
-                                            {key === "name" && (
-                                                <span className="required-star">
-                                                    {" "}
-                                                    *
+                                    <FieldGate
+                                        key={key}
+                                        entity="people"
+                                        field={key}
+                                    >
+                                        <div
+                                            className="company-field"
+                                            key={key}
+                                        >
+                                            <label htmlFor={`person-${key}`}>
+                                                {label}
+                                                {key === "name" && (
+                                                    <span className="required-star">
+                                                        {" "}
+                                                        *
+                                                    </span>
+                                                )}
+                                            </label>
+                                            {key === "gender" ? (
+                                                <select
+                                                    id={`person-${key}`}
+                                                    value={String(form[key])}
+                                                    disabled={!canEdit}
+                                                    onChange={(event) =>
+                                                        update(
+                                                            key,
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        Select gender
+                                                    </option>
+                                                    {[
+                                                        ...genderOptions,
+                                                        ...(![
+                                                            "",
+                                                            ...genderOptions,
+                                                        ].includes(
+                                                            String(form.gender),
+                                                        )
+                                                            ? [
+                                                                  String(
+                                                                      form.gender,
+                                                                  ),
+                                                              ]
+                                                            : []),
+                                                    ].map((value) => (
+                                                        <option
+                                                            key={value}
+                                                            value={value}
+                                                        >
+                                                            {value}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : key === "city_id" ? (
+                                                !canEdit ? (
+                                                    <div className="person-readonly-value">
+                                                        {String(
+                                                            snapshot?.city_id
+                                                                ? (snapshot.city_name ??
+                                                                      "Unavailable")
+                                                                : (snapshot?.place ??
+                                                                      "—"),
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <ReferenceSelect
+                                                        entity="cities"
+                                                        label="Place"
+                                                        id={`person-${key}`}
+                                                        value={form.city_id}
+                                                        onChange={(value) =>
+                                                            update(key, value)
+                                                        }
+                                                        showCode={false}
+                                                    />
+                                                )
+                                            ) : (
+                                                <input
+                                                    id={`person-${key}`}
+                                                    aria-label={label}
+                                                    ref={
+                                                        key === "name"
+                                                            ? nameRef
+                                                            : undefined
+                                                    }
+                                                    type={
+                                                        key === "date_of_birth"
+                                                            ? "date"
+                                                            : "text"
+                                                    }
+                                                    readOnly={!canEdit}
+                                                    value={String(form[key])}
+                                                    required={key === "name"}
+                                                    maxLength={
+                                                        key === "cnic"
+                                                            ? 15
+                                                            : key === "ntn" ||
+                                                                key === "strn"
+                                                              ? 50
+                                                              : 255
+                                                    }
+                                                    max={
+                                                        key === "date_of_birth"
+                                                            ? new Date()
+                                                                  .toISOString()
+                                                                  .slice(0, 10)
+                                                            : undefined
+                                                    }
+                                                    inputMode={
+                                                        key === "cnic"
+                                                            ? "numeric"
+                                                            : undefined
+                                                    }
+                                                    aria-invalid={!!errors[key]}
+                                                    aria-describedby={
+                                                        errors[key]
+                                                            ? `person-error-${key}`
+                                                            : undefined
+                                                    }
+                                                    onChange={(event) =>
+                                                        update(
+                                                            key,
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                            {errors[key] && (
+                                                <span
+                                                    className="field-error"
+                                                    role="alert"
+                                                    id={`person-error-${key}`}
+                                                >
+                                                    {errors[key].join(" ")}
                                                 </span>
                                             )}
-                                        </label>
-                                        {key === "gender" ? (
-                                            <select
-                                                id={`person-${key}`}
-                                                value={String(form[key])}
-                                                disabled={!canEdit}
-                                                onChange={(event) =>
-                                                    update(
-                                                        key,
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            >
-                                                <option value="">
-                                                    Select gender
-                                                </option>
-                                                {[
-                                                    ...genderOptions,
-                                                    ...(![
-                                                        "",
-                                                        ...genderOptions,
-                                                    ].includes(
-                                                        String(form.gender),
-                                                    )
-                                                        ? [String(form.gender)]
-                                                        : []),
-                                                ].map((value) => (
-                                                    <option
-                                                        key={value}
-                                                        value={value}
-                                                    >
-                                                        {value}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : key === "city_id" ? (
-                                            !canEdit ? (
-                                                <div className="person-readonly-value">
-                                                    {String(
-                                                        snapshot?.city_id
-                                                            ? (snapshot.city_name ??
-                                                                  "Unavailable")
-                                                            : (snapshot?.place ??
-                                                                  "—"),
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <ReferenceSelect
-                                                    entity="cities"
-                                                    label="Place"
-                                                    id={`person-${key}`}
-                                                    value={form.city_id}
-                                                    onChange={(value) =>
-                                                        update(key, value)
-                                                    }
-                                                    showCode={false}
-                                                />
-                                            )
-                                        ) : (
-                                            <input
-                                                id={`person-${key}`}
-                                                aria-label={label}
-                                                ref={
-                                                    key === "name"
-                                                        ? nameRef
-                                                        : undefined
-                                                }
-                                                type={
-                                                    key === "date_of_birth"
-                                                        ? "date"
-                                                        : "text"
-                                                }
-                                                readOnly={!canEdit}
-                                                value={String(form[key])}
-                                                required={key === "name"}
-                                                maxLength={
-                                                    key === "cnic"
-                                                        ? 15
-                                                        : key === "ntn" ||
-                                                            key === "strn"
-                                                          ? 50
-                                                          : 255
-                                                }
-                                                max={
-                                                    key === "date_of_birth"
-                                                        ? new Date()
-                                                              .toISOString()
-                                                              .slice(0, 10)
-                                                        : undefined
-                                                }
-                                                inputMode={
-                                                    key === "cnic"
-                                                        ? "numeric"
-                                                        : undefined
-                                                }
-                                                aria-invalid={!!errors[key]}
-                                                aria-describedby={
-                                                    errors[key]
-                                                        ? `person-error-${key}`
-                                                        : undefined
-                                                }
-                                                onChange={(event) =>
-                                                    update(
-                                                        key,
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                        {errors[key] && (
-                                            <span
-                                                className="field-error"
-                                                role="alert"
-                                                id={`person-error-${key}`}
-                                            >
-                                                {errors[key].join(" ")}
-                                            </span>
-                                        )}
-                                    </div>
+                                        </div>
+                                    </FieldGate>
                                 ))}
                                 <div className="company-field person-linked-parties">
                                     <label htmlFor="person-linked-parties">
@@ -477,79 +494,93 @@ export function PersonBasic({
                                         </span>
                                     )}
                                 </div>
-                                <div className="company-field person-comments">
-                                    <label htmlFor="person-comments">
-                                        Comments / Notes
-                                    </label>
-                                    <textarea
-                                        id="person-comments"
-                                        rows={4}
-                                        maxLength={10000}
-                                        value={String(form.comments)}
-                                        readOnly={!canEdit}
-                                        onChange={(event) =>
-                                            update(
-                                                "comments",
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <div className="company-toggle-row">
-                                    <span className="company-toggle-label">
-                                        Status
-                                    </span>
-                                    <div className="company-toggle-switch">
-                                        <button
-                                            type="button"
-                                            role="switch"
-                                            aria-label="Person status"
-                                            aria-checked={!!form.status}
-                                            disabled={!canEdit}
-                                            className={`switch-track ${form.status ? "active" : ""}`}
-                                            onClick={() =>
-                                                update("status", !form.status)
+                                <FieldGate entity="people" field="comments">
+                                    <div className="company-field person-comments">
+                                        <label htmlFor="person-comments">
+                                            Comments / Notes
+                                        </label>
+                                        <textarea
+                                            id="person-comments"
+                                            rows={4}
+                                            maxLength={10000}
+                                            value={String(form.comments)}
+                                            readOnly={!canEdit}
+                                            onChange={(event) =>
+                                                update(
+                                                    "comments",
+                                                    event.target.value,
+                                                )
                                             }
-                                        >
-                                            <span className="switch-knob" />
-                                        </button>
-                                        <StatusIndicator
-                                            active={!!form.status}
                                         />
-                                        <span>
-                                            {form.status
-                                                ? "Active"
-                                                : "Inactive"}
-                                        </span>
                                     </div>
-                                </div>
+                                </FieldGate>
+                                <FieldGate entity="people" field="status">
+                                    <div className="company-toggle-row">
+                                        <span className="company-toggle-label">
+                                            Status
+                                        </span>
+                                        <div className="company-toggle-switch">
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-label="Person status"
+                                                aria-checked={!!form.status}
+                                                disabled={!canEdit}
+                                                className={`switch-track ${form.status ? "active" : ""}`}
+                                                onClick={() =>
+                                                    update(
+                                                        "status",
+                                                        !form.status,
+                                                    )
+                                                }
+                                            >
+                                                <span className="switch-knob" />
+                                            </button>
+                                            <StatusIndicator
+                                                active={!!form.status}
+                                            />
+                                            <span>
+                                                {form.status
+                                                    ? "Active"
+                                                    : "Inactive"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </FieldGate>
                                 {canViewEmployee && (
                                     <>
-                                        <div className="company-field person-employee-selection">
-                                            <label htmlFor="person-is-employee">
-                                                Employee
-                                            </label>
-                                            <label className="person-employee-checkbox">
-                                                <input
-                                                    id="person-is-employee"
-                                                    type="checkbox"
-                                                    aria-label="Employee"
-                                                    checked={!!form.is_employee}
-                                                    disabled={
-                                                        !canEdit ||
-                                                        !canManageEmployee
-                                                    }
-                                                    onChange={(event) =>
-                                                        update(
-                                                            "is_employee",
-                                                            event.target
-                                                                .checked,
-                                                        )
-                                                    }
-                                                />
-                                                This Person Is An Employee
-                                            </label>
-                                        </div>
+                                        <FieldGate
+                                            entity="people"
+                                            field="is_employee"
+                                        >
+                                            <div className="company-field person-employee-selection">
+                                                <label htmlFor="person-is-employee">
+                                                    Employee
+                                                </label>
+                                                <label className="person-employee-checkbox">
+                                                    <input
+                                                        id="person-is-employee"
+                                                        type="checkbox"
+                                                        aria-label="Employee"
+                                                        checked={
+                                                            !!form.is_employee
+                                                        }
+                                                        disabled={
+                                                            !canEdit ||
+                                                            !canManageEmployee
+                                                        }
+                                                        onChange={(event) =>
+                                                            update(
+                                                                "is_employee",
+                                                                event.target
+                                                                    .checked,
+                                                            )
+                                                        }
+                                                    />
+                                                    This Person Is An Employee
+                                                </label>
+                                            </div>
+                                        </FieldGate>
                                         {!!form.is_employee && (
                                             <div className="company-field person-employee-types">
                                                 <label htmlFor="person-employee-types">
@@ -695,7 +726,7 @@ export function PersonBasic({
                     </aside>
                 </div>
             </section>
-            {person && (
+            {person && session.permissions.includes("documents.view") && (
                 <details className="person-identification">
                     <summary>Identification documents</summary>
                     <Documents person={person.id} />

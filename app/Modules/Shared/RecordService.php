@@ -3,13 +3,17 @@
 namespace App\Modules\Shared;
 
 use App\Models\Bank;
+use App\Models\Company;
 use App\Models\EmployeeProfile;
 use App\Models\Godown;
 use App\Models\Person;
 use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\Record;
+use App\Models\SubCompany;
 use App\Modules\Access\Access;
+use App\Modules\Access\FieldAccess;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -123,7 +127,7 @@ class RecordService
             $data['marka_description'] = $record->marka?->status ? $record->marka->description : null;
         }
 
-        return $data;
+        return FieldAccess::strip(request()->user(), $entity, $data);
     }
 
     public function save(Request $request, string $entity, ?int $id, array $parent): Record
@@ -221,10 +225,11 @@ class RecordService
                 $rules['sub_company_ids'] = ['sometimes', 'array', 'max:200'];
                 $rules['sub_company_ids.*'] = ['integer', 'distinct', Rule::exists('sub_companies', 'id')->whereNull('deleted_at')];
             }
+            $kept = $this->applyFieldRules($request, $entity, $definition, $record, $input, $rules);
             if ($id) {
                 $rules['version'] = ['required', 'integer'];
             }
-            $data = Validator::make($input, $rules)->validate();
+            $data = Validator::make($input, $rules)->validate() + $kept;
             if ($record && $record->version !== (int) $data['version']) {
                 abort(409, 'This record changed after you opened it. Reload and review before saving.');
             }
@@ -324,6 +329,43 @@ class RecordService
     }
 
     /**
+     * Applies the user's field rules to a save. Fields the user can only read or cannot see keep their stored value
+     * (a new record gets the field's default), and their rules are left out of validation.
+     *
+     * - Sending a different value for a read-only field is refused with "You can't change {label}".
+     * - A value sent for a hidden field is ignored, because the form never had the stored value to send back.
+     * - A new record can't be added when a required field is read-only or hidden for the user.
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>  $rules
+     * @return array<string, mixed> the stored values of the fields that were kept, for the form's own checks
+     */
+    private function applyFieldRules(Request $request, string $entity, array $definition, ?Record $record, array &$input, array &$rules): array
+    {
+        $kept = [];
+        foreach (FieldAccess::for($request->user(), $entity) as $key => $access) {
+            $field = $definition['fields'][$key] ?? null;
+            if (! $field || ($field['virtual'] ?? false)) {
+                continue;
+            }
+            if (! $record && ($field['required'] ?? false)) {
+                DomainRules::fail($key, 'You can\'t add records here, because '.$field['label'].' is '.($access === FieldAccess::HIDDEN ? 'hidden' : 'read-only').' for you.');
+            }
+            $stored = $record ? $record->getAttribute($key) : ($field['default'] ?? null);
+            if ($access === FieldAccess::READ && array_key_exists($key, $input) && ! FieldAccess::same($input[$key], $stored, $field)) {
+                DomainRules::fail($key, 'You can\'t change '.$field['label'].'.');
+            }
+            unset($input[$key], $rules[$key], $rules[$key.'.*']);
+            if ($record) {
+                $kept[$key] = $stored;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
      * Replaces the parties a person is linked to. A newly added link must be an active person the user can see;
      * links kept from before stay even if that person was deactivated since.
      *
@@ -398,6 +440,9 @@ class RecordService
             abort_if($record->version !== (int) $request->input('version'), 409, 'Record changed. Reload before deleting.');
             DomainRules::assertDeletable($entity, $record);
             $before = $record->toArray();
+            if ($record instanceof Godown) {
+                $before += $this->godownLinkIds($record);
+            }
             $record->version++;
             $record->save();
             $record->delete();
@@ -406,6 +451,55 @@ class RecordService
                 $record->subCompanies()->detach();
             }
             Audit::record('delete', $entity, $id, $before, [], $this->companyId($entity, $record), $record->name ?? $record->code);
+        });
+    }
+
+    /**
+     * Brings back a deleted record, as a revert of its deletion. It needs the right to add records to the form. The
+     * parent must still exist and no other record may have taken its unique values meanwhile. A godown gets back the
+     * companies and sub-companies it was linked to, where they still exist.
+     *
+     * @param  array<string, mixed>  $snapshot  the record as it was when deleted
+     */
+    public function restore(Request $request, string $entity, int $id, array $snapshot = []): Record
+    {
+        $definition = EntityRegistry::get($entity);
+        Access::authorize($request->user(), $definition['module'], 'create');
+
+        return DB::transaction(function () use ($request, $entity, $id, $snapshot, $definition): Record {
+            DB::table('record_locks')->where('name', 'company_defaults')->lockForUpdate()->first();
+            $record = Access::query($entity, $request->user())->onlyTrashed()->lockForUpdate()->find($id)
+                ?? DomainRules::fail('record', 'This record is not deleted any more, so there is nothing to restore.');
+            if ($definition['parent']) {
+                $parentDefinition = EntityRegistry::get($definition['parent']['entity']);
+                if (! $parentDefinition['model']::whereKey($record->getAttribute($definition['parent']['key']))->exists()) {
+                    DomainRules::fail('record', 'The record this belonged to was deleted. Restore that first.');
+                }
+            }
+            foreach ($definition['fields'] as $key => $field) {
+                $value = $record->getAttribute($key);
+                if (($field['unique'] ?? false) && $value !== null && $definition['model']::where($key, $value)->whereKeyNot($id)->exists()) {
+                    DomainRules::fail($key, 'Another record now uses this '.mb_strtolower($field['label'] ?? $key).', so this one can\'t be restored.');
+                }
+            }
+            $record->restore();
+            $record->version++;
+            try {
+                $record->save();
+            } catch (UniqueConstraintViolationException) {
+                DomainRules::fail('record', 'Another record now uses the same values, so this one can\'t be restored.');
+            }
+            if ($record instanceof Godown) {
+                $record->companies()->sync(Company::whereKey($snapshot['company_ids'] ?? [])->pluck('id'));
+                $record->subCompanies()->sync(SubCompany::whereKey($snapshot['sub_company_ids'] ?? [])->pluck('id'));
+            }
+            $after = $record->toArray();
+            if ($record instanceof Godown) {
+                $after += $this->godownLinkIds($record);
+            }
+            Audit::record('restore', $entity, $id, [], $after, $this->companyId($entity, $record), $record->name ?? $record->code);
+
+            return $record->refresh();
         });
     }
 

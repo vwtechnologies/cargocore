@@ -43,7 +43,7 @@ class Vouchers
     public static function save(Request $request, ?LedgerVoucher $voucher): LedgerVoucher
     {
         $user = $request->user();
-        Access::authorize($user, 'ledgers', 'create');
+        Access::authorize($user, 'ledgers', $voucher === null ? 'create' : 'update');
         Access::authorize($user, 'people', 'view');
         $data = $request->validate([
             'entry_date' => ['required', 'date_format:Y-m-d'],
@@ -94,7 +94,7 @@ class Vouchers
             self::checkAllocations($lines, $voucher?->id);
             self::checkDates($data, $lines, $voucher, $previous);
 
-            $before = $voucher ? self::auditValues($voucher, $previous->values()->all()) : [];
+            $before = $voucher ? self::snapshot($voucher, $previous->values()->all()) : [];
             $voucher ??= new LedgerVoucher(['created_by' => $user->id]);
             $voucher->fill([
                 'entry_date' => $data['entry_date'],
@@ -127,11 +127,37 @@ class Vouchers
             $removed->each(fn (LedgerEntry $entry) => $entry->delete());
 
             $voucher->unsetRelation('entries');
-            $after = self::auditValues($voucher, $voucher->entries()->get()->all());
+            $after = self::snapshot($voucher, $voucher->entries()->get()->all());
             $first = $lines[0];
             Audit::record($before === [] ? 'create' : 'update', 'ledger-vouchers', $voucher->id, $before, $after, $first['values']['company_id'], $first['party']->name);
 
             return $voucher->refresh();
+        });
+    }
+
+    /**
+     * Deletes the whole entry with its lines. Statement rows it was matched to become unassigned again. An entry on
+     * a closed or backdated date stays, because its money is part of a closed period.
+     */
+    public static function delete(Request $request, LedgerVoucher $voucher): void
+    {
+        $user = $request->user();
+        Access::authorize($user, 'ledgers', 'delete');
+        $data = $request->validate(['version' => ['required', 'integer']]);
+        DB::transaction(function () use ($voucher, $data, $user): void {
+            $voucher = LedgerVoucher::lockForUpdate()->findOrFail($voucher->id);
+            abort_if($voucher->version !== (int) $data['version'], 409, 'This entry was changed by someone else. Reload it before deleting.');
+            $restriction = LedgerControls::restriction($voucher->entry_date->format('Y-m-d'));
+            if ($restriction !== null) {
+                DomainRules::fail('entry_date', "{$restriction}, so this entry can't be deleted.");
+            }
+            $entries = $voucher->entries()->get();
+            $before = self::snapshot($voucher, $entries->all());
+            $entries->each(fn (LedgerEntry $entry) => $entry->delete());
+            $voucher->fill(['updated_by' => $user->id])->save();
+            $voucher->delete();
+            $party = $entries->first()?->receiver_person_id ?? $entries->first()?->sender_person_id;
+            Audit::record('delete', 'ledger-vouchers', $voucher->id, $before, [], $entries->first()?->company_id, $party ? Person::find($party)?->name : null);
         });
     }
 
@@ -382,7 +408,7 @@ class Vouchers
      * @param  list<LedgerEntry>  $entries
      * @return array<string, mixed>
      */
-    private static function auditValues(LedgerVoucher $voucher, array $entries): array
+    public static function snapshot(LedgerVoucher $voucher, array $entries): array
     {
         return [
             'entry_date' => $voucher->entry_date?->format('Y-m-d'),
@@ -393,6 +419,39 @@ class Vouchers
                 'id', 'sender_person_id', 'receiver_person_id', 'company_id', 'person_classification_id', 'person_bank_account_id', 'party_bank_account_id',
                 'payment_mode', 'amount', 'bank_comment', 'notes', 'bank_statement_line_id', 'party_statement_line_id',
             ]), $entries),
+        ];
+    }
+
+    /**
+     * Turns an entry as the audit history recorded it back into what the entry form sends, so a revert goes through
+     * the same checks as a normal save. Lines keep their id only while that line is still part of the entry.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  list<int>  $currentLineIds
+     * @return array<string, mixed>
+     */
+    public static function inputFromSnapshot(array $snapshot, array $currentLineIds): array
+    {
+        $partySent = ($snapshot['direction'] ?? null) === 'received';
+
+        return [
+            'entry_date' => $snapshot['entry_date'] ?? null,
+            'direction' => $snapshot['direction'] ?? null,
+            'combine_bank' => (bool) ($snapshot['combine_bank'] ?? false),
+            'combine_party' => (bool) ($snapshot['combine_party'] ?? false),
+            'lines' => array_map(fn (array $line): array => [
+                'id' => in_array((int) ($line['id'] ?? 0), $currentLineIds, true) ? (int) $line['id'] : null,
+                'party_person_id' => $partySent ? $line['sender_person_id'] : $line['receiver_person_id'],
+                'person_classification_id' => $line['person_classification_id'],
+                'person_bank_account_id' => $line['person_bank_account_id'],
+                'party_bank_account_id' => $line['party_bank_account_id'],
+                'payment_mode' => $line['payment_mode'],
+                'amount' => $line['amount'],
+                'bank_comment' => $line['bank_comment'],
+                'party_comment' => $line['notes'],
+                'bank_statement_line_id' => $line['bank_statement_line_id'],
+                'party_statement_line_id' => $line['party_statement_line_id'],
+            ], array_values($snapshot['lines'] ?? [])),
         ];
     }
 

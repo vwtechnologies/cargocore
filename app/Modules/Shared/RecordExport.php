@@ -12,6 +12,8 @@ use App\Models\Item;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
 use App\Models\SubItem;
+use App\Models\User;
+use App\Modules\Access\FieldAccess;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,7 +31,7 @@ class RecordExport
     public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns'];
 
     /**
-     * @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
+     * @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
      */
     public static function definition(string $entity): array
     {
@@ -69,12 +71,44 @@ class RecordExport
         return $text;
     }
 
+    /**
+     * The export's columns the user may see: a column is left out when any field it shows is hidden for them.
+     *
+     * @param  array{headings: list<string>, columns: list<list<string>>}  $definition
+     * @return list<int> the positions of the visible columns
+     */
+    public static function visibleColumns(array $definition, ?User $user): array
+    {
+        $visible = [];
+        foreach ($definition['columns'] as $index => $fields) {
+            $hidden = array_filter($fields, function (string $field) use ($user): bool {
+                [$entity, $key] = explode('.', $field, 2);
+
+                return FieldAccess::access($user, $entity, $key) === FieldAccess::HIDDEN;
+            });
+            if ($hidden === []) {
+                $visible[] = $index;
+            }
+        }
+
+        return $visible;
+    }
+
+    /**
+     * @param  list<list<string>>  $columns
+     * @return list<list<string>>
+     */
+    private static function prefixed(string $entity, array $columns): array
+    {
+        return array_map(fn (array $fields): array => array_map(fn (string $field): string => "$entity.$field", $fields), $columns);
+    }
+
     private static function status(Model $record, string $key = 'status'): string
     {
         return $record->getAttribute($key) ? 'Active' : 'Inactive';
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function companies(): array
     {
         $primary = fn ($query) => $query->where('status', true)->orderByDesc('is_primary')->orderBy('id');
@@ -83,6 +117,7 @@ class RecordExport
             'modules' => ['companies'],
             'filename' => 'companies',
             'headings' => ['Code', 'Company Name', 'Short Name', 'Type', 'Parent Company', 'NTN', 'STRN', 'WeBOC ID', 'PSW ID', 'Primary Contact', 'Primary Email', 'Primary Address', 'Website', 'Default Company', 'Status'],
+            'columns' => [[], ['companies.name'], ['companies.short_name'], ['companies.type'], ['companies.parent_company_id'], ['companies.ntn'], ['companies.strn'], ['companies.weboc_id'], ['companies.psw_id'], ['company-contacts.number', 'companies.contact_number'], ['company-emails.email'], ['company-addresses.address_line_1', 'company-addresses.address_line_2', 'companies.address'], ['companies.website'], ['companies.is_default'], ['companies.status']],
             'query' => Company::query()->with(['parentCompany:id,name', 'contacts' => $primary, 'emails' => $primary, 'addresses' => $primary])->orderBy('name')->orderBy('id'),
             'rows' => fn (Company $company): array => [[
                 $company->code, $company->name, $company->short_name, $company->type, $company->parentCompany?->name, $company->ntn, $company->strn, $company->weboc_id, $company->psw_id,
@@ -94,13 +129,14 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function countries(): array
     {
         return [
             'modules' => ['geography'],
             'filename' => 'countries-and-cities',
             'headings' => ['Country Code', 'Country', 'Short Name', 'Currency', 'Dial Code', 'Display Order', 'Country Status', 'City Code', 'City', 'City Short Name 1', 'City Short Name 2', 'City Status'],
+            'columns' => [[], ['countries.name'], ['countries.short_name'], ['countries.currency'], ['countries.dial_code'], ['countries.display_sequence'], ['countries.status'], ['cities.code'], ['cities.name'], ['cities.short_name_1'], ['cities.short_name_2'], ['cities.status']],
             'query' => Country::query()->with(['cities' => fn ($query) => $query->orderBy('name')->orderBy('id')])->orderBy('display_sequence')->orderBy('name')->orderBy('id'),
             'rows' => function (Country $country): iterable {
                 $parent = [$country->code, $country->name, $country->short_name, $country->currency, $country->dial_code, $country->display_sequence, self::status($country)];
@@ -115,13 +151,14 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function banks(): array
     {
         return [
             'modules' => ['banks'],
             'filename' => 'banks-and-branches',
             'headings' => ['Bank Code', 'Bank Name', 'Short Name', 'Bank Number', 'SWIFT Code', 'Country', 'UAN', 'Helpline', 'Contact Number', 'Main Website', 'Bank Status', 'Branch Code', 'Branch Name', 'City', 'Branch Number', 'NIFT Code', 'Branch Email', 'Branch Portal URL', 'Branch Address', 'Branch Status'],
+            'columns' => [[], ['banks.name'], ['banks.short_name'], ['banks.bank_code'], ['banks.swift_code'], ['banks.country_id'], ['banks.uan'], ['banks.help_line'], ['banks.contact_number'], ['banks.website'], ['banks.status'], [], ['branches.name'], ['branches.city_id'], ['branches.branch_code'], ['branches.nift_code'], ['branches.email'], ['branches.portal_url'], ['branches.address'], ['branches.status']],
             'query' => Bank::query()->with(['country:id,name', 'branches' => fn ($query) => $query->with('city:id,name')->orderBy('name')->orderBy('id')])->orderBy('name')->orderBy('id'),
             'rows' => function (Bank $bank): iterable {
                 $parent = [$bank->code, $bank->name, $bank->short_name, $bank->bank_code, $bank->swift_code, $bank->country?->name, $bank->uan, $bank->help_line, $bank->contact_number, $bank->website, self::status($bank)];
@@ -136,7 +173,7 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function bankAccounts(): array
     {
         $categories = ['is_our_account' => 'Our Account', 'is_cheque' => 'Cheque', 'is_beneficiary' => 'Beneficiary', 'is_employee' => 'Employee', 'is_company' => 'Company', 'is_other' => 'Other'];
@@ -145,6 +182,7 @@ class RecordExport
             'modules' => ['person-accounts'],
             'filename' => 'bank-accounts',
             'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
+            'columns' => self::prefixed('bank-accounts', [['account_title'], ['short_title'], ['account_number'], ['iban'], ['account_type'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], array_keys($categories), ['person_id'], ['company_id'], ['account_holder_name'], ['account_holder_cnic'], ['authorized_signatory_name'], ['authorized_signatory_cnic'], ['address'], ['mobile_number'], ['opening_balance_date'], ['opening_balance'], ['status']]),
             'query' => PersonBankAccount::query()->with(['branch.bank:id,name', 'branch.city.country:id,name', 'person:id,name', 'company:id,name'])->orderBy('account_title')->orderBy('id'),
             'rows' => fn (PersonBankAccount $account): array => [[
                 $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type,
@@ -156,37 +194,40 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function named(string $entity, string $filename, string $label): array
     {
         return [
             'modules' => [EntityRegistry::get($entity)['module']],
             'filename' => $filename,
             'headings' => ['Code', $label, 'Status'],
+            'columns' => [[], ["$entity.name"], ["$entity.status"]],
             'query' => EntityRegistry::get($entity)['model']::query()->orderBy('name')->orderBy('id'),
             'rows' => fn (Model $record): array => [[$record->getAttribute('code'), $record->getAttribute('name'), self::status($record)]],
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function markas(): array
     {
         return [
             'modules' => ['markas'],
             'filename' => 'markas',
             'headings' => ['Marka Code', 'Marka Description', 'Status'],
+            'columns' => [['markas.code'], ['markas.description'], ['markas.status']],
             'query' => EntityRegistry::get('markas')['model']::query()->orderBy('code')->orderBy('id'),
             'rows' => fn (Model $marka): array => [[$marka->getAttribute('code'), $marka->getAttribute('description'), self::status($marka)]],
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function items(): array
     {
         return [
             'modules' => ['items'],
             'filename' => 'items',
             'headings' => ['Item Code', 'Item Name', 'Item Description', 'Status', 'Sub-item Code', 'Sub-item Name', 'Sub-item Description', 'Sub-item Status'],
+            'columns' => [[], ['items.name'], ['items.description'], ['items.status'], [], ['sub-items.name'], ['sub-items.description'], ['sub-items.status']],
             'query' => Item::query()->with(['subItems' => fn ($query) => $query->orderBy('name')->orderBy('id')])->orderBy('name')->orderBy('id'),
             'rows' => function (Item $item): iterable {
                 $parent = [$item->code, $item->name, $item->description, self::status($item)];
@@ -201,13 +242,14 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function godowns(): array
     {
         return [
             'modules' => ['godowns'],
             'filename' => 'godowns',
             'headings' => ['Godown Code', 'Godown Name', 'Country', 'City', 'Address', 'Companies', 'Sub-companies', 'Status'],
+            'columns' => [[], ['godowns.name'], ['godowns.city_id'], ['godowns.city_id'], ['godowns.address'], [], [], ['godowns.status']],
             'query' => Godown::query()->with(['city.country:id,name', 'companies:id,name', 'subCompanies:id,name'])->orderBy('name')->orderBy('id'),
             'rows' => fn (Godown $godown): array => [[
                 $godown->code, $godown->name, $godown->city?->country?->name, $godown->city?->name, $godown->address,
@@ -216,13 +258,14 @@ class RecordExport
         ];
     }
 
-    /** @return array{modules: list<string>, filename: string, headings: list<string>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function people(): array
     {
         return [
             'modules' => ['people'],
             'filename' => 'people',
             'headings' => ['Code', 'Full Name', 'Father / Husband Name', 'CNIC', 'Date of Birth', 'Gender', 'NTN', 'STRN', 'Place', 'Employee', 'Status'],
+            'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['cnic'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
             'query' => Person::query()->with('city:id,name')->orderBy('name')->orderBy('id'),
             'rows' => fn (Person $person): array => [[
                 $person->code, $person->name, $person->father_husband_name, $person->cnic, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,

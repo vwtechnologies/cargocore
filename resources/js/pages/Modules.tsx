@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import {
     useParams,
     useNavigate,
+    Navigate,
     Link,
     useSearchParams,
 } from "react-router-dom";
@@ -83,14 +84,7 @@ export function ModulePage() {
     }, [query.error, entity, navigate]);
     if (!definition)
         return <ErrorState error={new Error("This module does not exist.")} />;
-    if (!definition.capabilities.view)
-        return (
-            <ErrorState
-                error={
-                    new Error("You do not have permission to view this module.")
-                }
-            />
-        );
+    if (!definition.capabilities.view) return <Navigate replace to="/" />;
     const record = query.isError ? undefined : query.data?.data;
     const tabs =
         entity === "people"

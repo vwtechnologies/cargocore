@@ -1,3 +1,4 @@
+import { FieldGate } from "../components/FieldGate";
 import { titleCaseLabel } from "../lib/labels";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -11,7 +12,7 @@ import {
     X,
     Search,
 } from "../components/icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import {
@@ -578,104 +579,119 @@ export function CountriesPage() {
                 {/* Country Form Fields */}
                 <div className="company-card-body">
                     <div className="country-fields-grid country-primary-fields">
-                        <div className="company-field">
-                            <label htmlFor="country-name">
-                                Country Name{" "}
-                                <span className="req-star" aria-hidden="true">
-                                    *
-                                </span>
-                            </label>
-                            <input
-                                ref={firstInputRef}
-                                id="country-name"
-                                aria-label="Country Name"
-                                type="text"
-                                maxLength={255}
-                                readOnly={!isEditing && !isCreating}
-                                value={formData.name}
-                                required
-                                placeholder="Enter country name"
-                                onChange={(event) =>
-                                    setFormData((data) => ({
-                                        ...data,
-                                        name: event.target.value,
-                                    }))
-                                }
-                            />
-                        </div>
-                        <div className="company-field">
-                            <label htmlFor="country-short-name">
-                                Short Name
-                            </label>
-                            <input
-                                id="country-short-name"
-                                aria-label="Short Name"
-                                type="text"
-                                maxLength={20}
-                                readOnly={!isEditing && !isCreating}
-                                value={formData.short_name}
-                                placeholder="e.g. PK"
-                                onChange={(event) =>
-                                    setFormData((data) => ({
-                                        ...data,
-                                        short_name: event.target.value,
-                                    }))
-                                }
-                            />
-                        </div>
-                        <div className="company-field">
-                            <label htmlFor="country-display-order">
-                                Display Order
-                            </label>
-                            <select
-                                id="country-display-order"
-                                aria-label="Display Order"
-                                disabled={!isEditing && !isCreating}
-                                value={formData.display_sequence}
-                                onChange={(event) =>
-                                    setFormData((data) => ({
-                                        ...data,
-                                        display_sequence: Number(
-                                            event.target.value,
-                                        ),
-                                    }))
-                                }
-                            >
-                                {displayOrderOptions.map((order) => (
-                                    <option key={order} value={order}>
-                                        {order}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        {/* Active Status Switch */}
-                        <div className="company-field country-status-field">
-                            <span className="company-toggle-label">Status</span>
-                            <div className="company-toggle-switch">
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-label="Country status"
-                                    aria-checked={formData.status}
-                                    disabled={!isEditing && !isCreating}
-                                    className={`switch-track ${formData.status ? "active" : ""} ${isEditing || isCreating ? "interactive" : ""}`}
-                                    onClick={() => {
-                                        if (isEditing || isCreating) {
-                                            setFormData((d) => ({
-                                                ...d,
-                                                status: !d.status,
-                                            }));
-                                        }
-                                    }}
-                                    style={{ border: "none", padding: 0 }}
-                                >
-                                    <span className="switch-knob" />
-                                </button>
-                                <span className="switch-text">
-                                    {formData.status ? "Active" : "Inactive"}
-                                </span>
+                        <FieldGate entity="countries" field="name">
+                            <div className="company-field">
+                                <label htmlFor="country-name">
+                                    Country Name{" "}
+                                    <span
+                                        className="req-star"
+                                        aria-hidden="true"
+                                    >
+                                        *
+                                    </span>
+                                </label>
+                                <input
+                                    ref={firstInputRef}
+                                    id="country-name"
+                                    aria-label="Country Name"
+                                    type="text"
+                                    maxLength={255}
+                                    readOnly={!isEditing && !isCreating}
+                                    value={formData.name}
+                                    required
+                                    placeholder="Enter country name"
+                                    onChange={(event) =>
+                                        setFormData((data) => ({
+                                            ...data,
+                                            name: event.target.value,
+                                        }))
+                                    }
+                                />
                             </div>
-                        </div>
+                        </FieldGate>
+                        <FieldGate entity="countries" field="short_name">
+                            <div className="company-field">
+                                <label htmlFor="country-short-name">
+                                    Short Name
+                                </label>
+                                <input
+                                    id="country-short-name"
+                                    aria-label="Short Name"
+                                    type="text"
+                                    maxLength={20}
+                                    readOnly={!isEditing && !isCreating}
+                                    value={formData.short_name}
+                                    placeholder="e.g. PK"
+                                    onChange={(event) =>
+                                        setFormData((data) => ({
+                                            ...data,
+                                            short_name: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </div>
+                        </FieldGate>
+                        <FieldGate entity="countries" field="display_sequence">
+                            <div className="company-field">
+                                <label htmlFor="country-display-order">
+                                    Display Order
+                                </label>
+                                <select
+                                    id="country-display-order"
+                                    aria-label="Display Order"
+                                    disabled={!isEditing && !isCreating}
+                                    value={formData.display_sequence}
+                                    onChange={(event) =>
+                                        setFormData((data) => ({
+                                            ...data,
+                                            display_sequence: Number(
+                                                event.target.value,
+                                            ),
+                                        }))
+                                    }
+                                >
+                                    {displayOrderOptions.map((order) => (
+                                        <option key={order} value={order}>
+                                            {order}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </FieldGate>
+                        {/* Active Status Switch */}
+                        <FieldGate entity="countries" field="status">
+                            <div className="company-field country-status-field">
+                                <span className="company-toggle-label">
+                                    Status
+                                </span>
+                                <div className="company-toggle-switch">
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-label="Country status"
+                                        aria-checked={formData.status}
+                                        disabled={!isEditing && !isCreating}
+                                        className={`switch-track ${formData.status ? "active" : ""} ${isEditing || isCreating ? "interactive" : ""}`}
+                                        onClick={() => {
+                                            if (isEditing || isCreating) {
+                                                setFormData((d) => ({
+                                                    ...d,
+                                                    status: !d.status,
+                                                }));
+                                            }
+                                        }}
+                                        style={{ border: "none", padding: 0 }}
+                                    >
+                                        <span className="switch-knob" />
+                                    </button>
+                                    <span className="switch-text">
+                                        {formData.status
+                                            ? "Active"
+                                            : "Inactive"}
+                                    </span>
+                                </div>
+                            </div>
+                        </FieldGate>
                     </div>
                 </div>
             </div>
@@ -723,6 +739,7 @@ export function CountriesPage() {
                         key={selectedCountry.id}
                         controllerRef={cityTable}
                         title="Cities"
+                        fieldEntity="cities"
                         singular="City"
                         rows={cities}
                         columns={cityColumns}

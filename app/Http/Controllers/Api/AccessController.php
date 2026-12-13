@@ -19,16 +19,6 @@ use Illuminate\Validation\Rules\Password;
 
 class AccessController extends Controller
 {
-    private function manageable(User $actor, User $target): void
-    {
-        if ($actor->isSuperAdmin()) {
-            return;
-        }
-        abort_if($target->role?->name === 'Super Admin', 404, 'Account is unavailable.');
-        abort_if($target->role?->name === 'Admin' && $actor->role?->name !== 'Admin', 403, 'You may manage subordinate accounts only.');
-        abort_if(array_diff($target->role?->permissions->pluck('name')->all() ?? [], $actor->role?->permissions->pluck('name')->all() ?? []), 403, 'Account has permissions outside your role.');
-    }
-
     private function userData(User $user): array
     {
         return ['id' => $user->id, 'name' => $user->name, 'username' => $user->username, 'email' => $user->email, 'status' => $user->status, 'version' => $user->version, 'person_id' => $user->person_id, 'person_name' => request()->user()?->permits('people.view') ? $user->person?->name : null, 'role_id' => $user->role_id, 'role_name' => $user->role?->name, 'company_ids' => $user->companies->pluck('id')];
@@ -41,7 +31,7 @@ class AccessController extends Controller
         Access::authorize($actor, 'people', 'view');
         $data = $request->validate(['user_id' => 'nullable|integer|min:1', 'id' => 'nullable|integer|min:1', 'search' => 'nullable|string|max:200', 'per_page' => 'nullable|integer|min:1|max:100']);
         if (! empty($data['user_id'])) {
-            $this->manageable($actor, User::findOrFail($data['user_id']));
+            Access::manageable($actor, User::findOrFail($data['user_id']));
         }
         $query = Access::query('people', $actor)->where('status', true)
             ->whereDoesntHave('user', function (Builder $users) use ($data): void {
@@ -68,7 +58,7 @@ class AccessController extends Controller
         Access::query('people', $request->user())->findOrFail($person);
         $user = User::with('role.permissions', 'companies')->where('person_id', $person)->first();
         if ($user) {
-            $this->manageable($request->user(), $user);
+            Access::manageable($request->user(), $user);
         }
 
         return ['data' => $user ? $this->userData($user) : null];
@@ -79,7 +69,7 @@ class AccessController extends Controller
         $actor = $r->user();
         Access::authorize($actor, 'users', $r->isMethod('get') ? 'view' : ($id ? 'update' : 'create'));
         if ($id && ! $r->isMethod('get')) {
-            $this->manageable($actor, User::findOrFail($id));
+            Access::manageable($actor, User::findOrFail($id));
         }
         if ($r->isMethod('get')) {
             $query = User::with('role.permissions', 'companies', 'person');
@@ -87,9 +77,10 @@ class AccessController extends Controller
                 $query->where('status', true)->whereHas('role', fn (Builder $role) => $role->where('status', true));
             }
             if (! $actor->isSuperAdmin()) {
-                $permissions = $actor->role->permissions->pluck('id');
+                $permissions = Permission::whereIn('name', $actor->effectivePermissions())->pluck('id');
                 $excludedRoles = $actor->role?->name === 'Admin' ? ['Super Admin'] : ['Super Admin', 'Admin'];
-                $query->whereHas('role', fn (Builder $q) => $q->whereNotIn('name', $excludedRoles)->whereDoesntHave('permissions', fn (Builder $p) => $p->whereNotIn('permissions.id', $permissions)));
+                $query->whereHas('role', fn (Builder $q) => $q->whereNotIn('name', $excludedRoles)->whereDoesntHave('permissions', fn (Builder $p) => $p->whereNotIn('permissions.id', $permissions)))
+                    ->whereDoesntHave('permissionOverrides', fn (Builder $o) => $o->where('allowed', true)->whereNotIn('permission_id', $permissions));
             }
             if ($r->filled('person_id')) {
                 $query->where('person_id', $r->integer('person_id'));
@@ -115,7 +106,7 @@ class AccessController extends Controller
             DB::table('record_locks')->where('name', 'access')->lockForUpdate()->first();
             $user = $id ? User::lockForUpdate()->findOrFail($id) : new User;
             if ($id) {
-                $this->manageable($actor, $user);
+                Access::manageable($actor, $user);
                 abort_if($user->version !== (int) $data['version'], 409, 'Account changed. Reload before saving.');
             }
             if (array_key_exists('person_id', $data) && (int) $data['person_id'] !== (int) $user->person_id) {
@@ -142,12 +133,13 @@ class AccessController extends Controller
             }
             if (! $actor->isSuperAdmin()) {
                 abort_if($role->name === 'Super Admin' || ($role->name === 'Admin' && $actor->role?->name !== 'Admin'), 403, 'You may assign subordinate roles only.');
-                abort_if(array_diff($role->permissions->pluck('name')->all(), $actor->role->permissions->pluck('name')->all()), 403, 'Cannot grant permissions outside your role.');
+                abort_if(array_diff($role->permissions->pluck('name')->all(), $actor->effectivePermissions()), 403, 'Cannot grant permissions outside your role.');
             }
             if ($id && $user->isSuperAdmin() && (! $data['status'] || $role->name !== 'Super Admin') && User::where('role_id', $user->role_id)->where('status', true)->count() <= 1) {
                 DomainRules::fail('status', 'At least one active Super Admin must remain.');
             }
             $before = $id ? $this->userData($user) : [];
+            $wasActive = $id && $user->status;
             $companies = array_values(array_unique([...$data['company_ids'], ...$keptInactiveCompanyIds]));
             $password = $data['password'] ?? null;
             unset($data['company_ids'],$data['password'],$data['version']);
@@ -161,7 +153,7 @@ class AccessController extends Controller
             $user->save();
             $user->companies()->sync($companies);
             $user->unsetRelations();
-            if ($id) {
+            if ($id && (($wasActive && ! $user->status) || $password)) {
                 DB::table('sessions')->where('user_id', $id)->delete();
             }
             Audit::record($id ? 'update' : 'create', 'users', $user->id, $before, $this->userData($user));
@@ -185,7 +177,7 @@ class AccessController extends Controller
             }
             if (! $actor->isSuperAdmin()) {
                 $excludedRoles = $actor->role?->name === 'Admin' ? ['Super Admin'] : ['Super Admin', 'Admin'];
-                $query->whereNotIn('name', $excludedRoles)->whereDoesntHave('permissions', fn (Builder $q) => $q->whereNotIn('permissions.id', $actor->role->permissions->pluck('id')));
+                $query->whereNotIn('name', $excludedRoles)->whereDoesntHave('permissions', fn (Builder $q) => $q->whereNotIn('permissions.id', Permission::whereIn('name', $actor->effectivePermissions())->pluck('id')));
             }
 
             return ['data' => $query->orderBy('id')->get(), 'permissions' => $actor->isSuperAdmin() ? EntityRegistry::permissions() : []];
@@ -216,7 +208,6 @@ class AccessController extends Controller
             $role->fill(['name' => $data['name'], 'status' => $data['status'], 'version' => ($id ? $role->version : 0) + 1])->save();
             $role->permissions()->sync(Permission::whereIn('name', $data['permissions'])->pluck('id'));
             $role->load('permissions');
-            DB::table('sessions')->whereIn('user_id', User::where('role_id', $role->id)->select('id'))->delete();
             Audit::record($id ? 'update' : 'create', 'roles', $role->id, $before, $role->toArray());
 
             return response()->json(['data' => $role], $id ? 200 : 201);

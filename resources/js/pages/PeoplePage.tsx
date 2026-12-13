@@ -6,7 +6,7 @@ import {
     useIsMutating,
 } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { ChildSection, RecordDetails } from "../components/Records";
 import { CompanyTags, type TaggedCompany } from "../components/CompanyTags";
@@ -136,6 +136,19 @@ export function PeoplePage() {
         setEditing(false);
         setTab(next);
     }
+    /** Sections from other forms show only to users who can open those forms. */
+    const visibleTabs = tabs.filter(([key]) =>
+        key === "associations"
+            ? session.entities.associations.capabilities.view
+            : key === "markas"
+              ? session.entities["person-markas"].capabilities.view
+              : key === "accounts"
+                ? session.entities.accounts.capabilities.view
+                : key === "access"
+                  ? session.permissions.includes("users.view")
+                  : true,
+    );
+    if (!visibleTabs.some(([key]) => key === tab)) setTab("basic");
     const sectionCanEdit =
         tab === "basic"
             ? capabilities.update
@@ -391,7 +404,7 @@ export function PeoplePage() {
                             enabled[next]?.focus();
                         }}
                     >
-                        {tabs.map(([key, label, Icon]) => (
+                        {visibleTabs.map(([key, label, Icon]) => (
                             <button
                                 key={key}
                                 id={`person-tab-${key}`}

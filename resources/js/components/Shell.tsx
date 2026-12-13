@@ -37,12 +37,15 @@ import {
     FileText,
     Boxes,
     Warehouse,
+    UserCheck,
 } from "./icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { api, params } from "../lib/api";
 import type { PageResult } from "../lib/types";
 import { Modal, Loading, useDebounced, Empty } from "./ui";
+import { FormAccessButton } from "./FormAccessPanel";
+import { pageForms } from "../lib/forms";
 
 const navigationGroups = [
     {
@@ -119,7 +122,7 @@ const navigationGroups = [
                 label: "Ledgers",
                 path: "/ledgers",
                 icon: BookOpen,
-                module: "associations",
+                module: "ledgers",
             },
         ],
     },
@@ -383,6 +386,10 @@ export function Shell() {
                 </div>
 
                 <div className="topbar-right">
+                    {navigationPage && (
+                        <FormAccessButton forms={pageForms[pagePath] ?? []} />
+                    )}
+                    <AuthorizationsButton />
                     {/* Company Switcher Pill */}
                     <div className="topbar-dropdown-container">
                         <button
@@ -776,5 +783,36 @@ function WorkspaceSearch({
                     ))}
             </div>
         </Modal>
+    );
+}
+
+/** Topbar link to Pending Authorization, with how many changes wait for this user to decide (or, for an inputter, how many of theirs still wait). */
+function AuthorizationsButton() {
+    const { session } = useSession();
+    const waiting = session.pending_authorizations ?? 0;
+    const mine = session.my_pending_changes ?? 0;
+    if (!session.is_administrator || (!session.can_authorize && !mine))
+        return null;
+    const count = session.can_authorize ? waiting : mine;
+    const label = session.can_authorize
+        ? `${waiting} change${waiting === 1 ? "" : "s"} waiting for your authorization`
+        : `${mine} of your change${mine === 1 ? "" : "s"} waiting for authorization`;
+    return (
+        <NavLink
+            to="/authorizations"
+            className="btn secondary authorizations-button"
+            title={label}
+            aria-label={label}
+        >
+            <UserCheck size={15} aria-hidden="true" />
+            <span className="authorizations-button-text">Authorizations</span>
+            {count > 0 && (
+                <span
+                    className={`count-badge ${session.can_authorize ? "" : "muted"}`}
+                >
+                    {count > 99 ? "99+" : count}
+                </span>
+            )}
+        </NavLink>
     );
 }

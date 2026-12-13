@@ -53,13 +53,20 @@ class LedgerVoucherController extends Controller
         return response()->json(['data' => Vouchers::payload($saved, $request->user())]);
     }
 
+    public function destroy(Request $request, int $voucher): JsonResponse
+    {
+        Vouchers::delete($request, LedgerVoucher::findOrFail($voucher));
+
+        return response()->json(null, 204);
+    }
+
     /**
      * Every active bank account the money can go through, whoever it belongs to: the business's own accounts and
      * other people's, each named with its owner.
      */
     public function bankAccounts(Request $request): JsonResponse
     {
-        Access::authorize($request->user(), 'ledgers', 'create');
+        abort_unless($request->user()->permits('ledgers.create') || $request->user()->permits('ledgers.update'), 403, 'You do not have permission for this action.');
         $accounts = VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')
             ->with(['person:id,name', 'branch.bank:id,name,short_name'])
             ->whereHas('person', fn ($people) => $people->where('status', true))
@@ -117,6 +124,6 @@ class LedgerVoucherController extends Controller
     private function authorizeView(Request $request): void
     {
         $user = $request->user();
-        abort_unless($user->permits('ledgers.view') || $user->permits('ledgers.create') || $user->permits('bank-statements.view'), 403, 'You do not have permission for this action.');
+        abort_unless($user->permits('ledgers.view') || $user->permits('bank-statements.view'), 403, 'You do not have permission for this action.');
     }
 }

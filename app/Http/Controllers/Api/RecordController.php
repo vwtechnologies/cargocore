@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Access\Access;
+use App\Modules\Access\FieldAccess;
 use App\Modules\Shared\EntityRegistry;
 use App\Modules\Shared\RecordService;
 use App\Modules\Shared\VisibleRecords;
@@ -82,7 +83,8 @@ class RecordController extends Controller
             $query->where(fn (Builder $bank) => $bank->where('country_id', $country)->orWhere(fn (Builder $global) => $global->whereNull('country_id')->whereHas('branches', fn (Builder $branch) => VisibleRecords::apply($branch, 'branches')->whereHas('city', fn (Builder $city) => $city->where('country_id', $country)))));
         }
         $allowedFilters = ['company-contacts' => ['company_id'], 'company-emails' => ['company_id'], 'company-addresses' => ['company_id'], 'company-owners' => ['company_id', 'person_id'], 'companies' => ['id'], 'sub-companies' => ['company_id'], 'cities' => ['country_id'], 'branches' => ['bank_id', 'city_id'], 'officers' => ['bank_id', 'bank_branch_id'], 'branch-contacts' => ['bank_branch_id'], 'associations' => ['person_id', 'company_id'], 'classifications' => ['person_company_id'], 'contacts' => ['person_id'], 'accounts' => ['person_id', 'company_id'], 'bank-accounts' => ['person_id', 'company_id', 'bank_branch_id', 'is_cheque', 'is_beneficiary', 'is_employee', 'is_company', 'is_our_account', 'is_other'], 'person-markas' => ['person_id', 'marka_id'], 'sub-items' => ['item_id']];
-        foreach ($allowedFilters[$entity] ?? [] as $filter) {
+        $hidden = FieldAccess::hiddenKeys($request->user(), $entity);
+        foreach (array_diff($allowedFilters[$entity] ?? [], $hidden) as $filter) {
             if ($request->filled($filter)) {
                 $query->where($filter, $request->input($filter));
             }
@@ -107,7 +109,7 @@ class RecordController extends Controller
                 }
             });
         }
-        $fields = array_keys(array_filter($definition['fields'], fn ($f) => ! ($f['virtual'] ?? false) && ! in_array($f['type'] ?? 'text', ['list', 'reference'], true)));
+        $fields = array_diff(array_keys(array_filter($definition['fields'], fn ($f) => ! ($f['virtual'] ?? false) && ! in_array($f['type'] ?? 'text', ['list', 'reference'], true))), $hidden);
         if ($definition['prefix'] && ! in_array('code', $fields, true)) {
             $fields[] = 'code';
         }
@@ -122,16 +124,19 @@ class RecordController extends Controller
             'classifications' => ['business_type_name' => '(select name from business_types where business_types.id=person_classifications.business_type_id)'],
             'person-markas' => ['marka_code' => '(select code from markas where markas.id=person_markas.marka_id)', 'marka_description' => '(select description from markas where markas.id=person_markas.marka_id)'], default => []
         };
+        $relatedField = ['city' => 'city_id', 'person' => 'person_id', 'branch' => 'bank_branch_id', 'branch.bank' => 'bank_branch_id', 'company' => 'company_id', 'businessType' => 'business_type_id'];
+        $relatedSearch = array_values(array_filter($relatedSearch, fn (string $relation): bool => ! in_array($relatedField[$relation] ?? null, $hidden, true)));
+        $relatedSort = array_diff_key($relatedSort, array_flip($hidden));
         if ($request->filled('search')) {
             $search = mb_substr($request->string('search')->toString(), 0, 200);
-            $query->where(function (Builder $q) use ($fields, $search, $relatedSearch, $entity) {
+            $query->where(function (Builder $q) use ($fields, $search, $relatedSearch, $entity, $hidden) {
                 foreach (array_intersect($fields, ['name', 'code', 'description', 'cnic', 'email', 'phone', 'mobile', 'account_title', 'short_title', 'account_holder_name', 'iban', 'account_number', 'designation', 'label', 'title', 'number', 'address_line_1', 'address_line_2', 'postal_code']) as $field) {
                     $q->orWhere($field, 'like', '%'.addcslashes($search, '%_\\').'%');
                 }
                 foreach ($relatedSearch as $relation) {
                     $q->orWhereHas($relation, fn (Builder $related) => $related->where('name', 'like', '%'.addcslashes($search, '%_\\').'%'));
                 }
-                if ($entity === 'person-markas') {
+                if ($entity === 'person-markas' && ! in_array('marka_id', $hidden, true)) {
                     $q->orWhereHas('marka', fn (Builder $related) => $related->where(fn (Builder $marka) => $marka->where('code', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('description', 'like', '%'.addcslashes($search, '%_\\').'%')));
                 }
             });

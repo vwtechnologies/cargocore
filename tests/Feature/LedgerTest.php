@@ -101,14 +101,14 @@ class LedgerTest extends ErpTestCase
         $this->getJson("/api/v1/ledgers/people/{$person->id}/companies/".Company::factory()->create()->id)->assertNotFound();
     }
 
-    public function test_ledgers_need_people_and_association_access_but_not_bank_statements(): void
+    public function test_ledgers_need_people_and_ledger_access_but_not_bank_statements(): void
     {
         $this->seed();
         ['person' => $person, 'company' => $company] = $this->ledger();
 
-        $this->actingAs($this->operator(['people.view']))
+        $this->actingAs($this->operator(['people.view', 'associations.view']))
             ->getJson("/api/v1/ledgers/people/{$person->id}")->assertForbidden();
-        $this->actingAs($this->operator(['people.view', 'associations.view'], 'Ledger reader'))
+        $this->actingAs($this->operator(['people.view', 'ledgers.view'], 'Ledger reader'))
             ->getJson("/api/v1/ledgers/people/{$person->id}/companies/{$company->id}")->assertOk();
     }
 

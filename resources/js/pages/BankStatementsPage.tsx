@@ -470,6 +470,7 @@ function StatementAccountsOverview() {
 }
 
 function AccountStatements({ accountId }: { accountId: number }) {
+    const { session } = useSession();
     const accounts = useStatementAccounts();
     const account = accounts.data?.data.find((item) => item.id === accountId);
 
@@ -482,7 +483,8 @@ function AccountStatements({ accountId }: { accountId: number }) {
                 icon={<CreditCard size={22} />}
                 backTo="/bank-statements"
                 actions={
-                    account && (
+                    account &&
+                    session.permissions.includes("person-accounts.view") && (
                         <Link
                             className="btn secondary"
                             to={`/bank-accounts/${account.id}`}

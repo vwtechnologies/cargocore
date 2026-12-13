@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { Users, Pencil, Plus, History, X } from "../components/icons";
 import {
     MasterDetailShell,
@@ -90,6 +90,7 @@ export function UsersPage() {
         <div className="users-workspace">
             <MasterDetailShell
                 title="User Management"
+                recordEntity="users"
                 recordOpen={creating || !!selected}
                 onBackToList={backToList}
                 tableColumns={[

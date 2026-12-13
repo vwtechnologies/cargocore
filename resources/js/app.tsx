@@ -28,6 +28,7 @@ import { ItemsPage } from "./pages/ItemsPage";
 import { GodownsPage } from "./pages/GodownsPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ModulePage } from "./pages/Modules";
+import { PendingAuthorizationPage } from "./pages/PendingAuthorizationPage";
 import { UsersPage, RolesPage, AuditPage } from "./pages/Administration";
 import { AppearancePage } from "./pages/AppearancePage";
 function BusinessRoleRedirect() {
@@ -45,10 +46,13 @@ function PermissionPage({
     return session.permissions.includes(permission) ? (
         children
     ) : (
-        <ErrorState
-            error={new Error("You do not have permission to view this page.")}
-        />
+        <Navigate replace to="/" />
     );
+}
+/** Pages only Admins and Super Admins may open. */
+function AdministratorPage({ children }: { children: React.ReactNode }) {
+    const { session } = useSession();
+    return session.is_administrator ? children : <Navigate replace to="/" />;
 }
 /**
  * Every save triggers a global refresh and usually a page-level one as well.
@@ -98,6 +102,14 @@ const router = createBrowserRouter([
             { index: true, element: <Dashboard /> },
             { path: "login", element: <Dashboard /> },
             { path: "security", element: <Navigate replace to="/" /> },
+            {
+                path: "authorizations",
+                element: (
+                    <AdministratorPage>
+                        {<PendingAuthorizationPage />}
+                    </AdministratorPage>
+                ),
+            },
             {
                 path: "users",
                 element: (
@@ -173,7 +185,7 @@ const router = createBrowserRouter([
             {
                 path: "ledgers/:personId?/:companyId?",
                 element: (
-                    <PermissionPage permission="associations.view">
+                    <PermissionPage permission="ledgers.view">
                         <LedgersPage />
                     </PermissionPage>
                 ),

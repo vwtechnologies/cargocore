@@ -13,7 +13,7 @@ import {
     useSearchParams,
 } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import {
     ArrowDownUp,
     BookOpen,
@@ -715,7 +715,7 @@ function CompanyLedger({
     const [openEntry, setOpenEntry] = useState<LedgerEntry | null>(null);
     const [editEntryId, setEditEntryId] = useState<number | null>(null);
     const { session, company: workingCompany } = useSession();
-    const canEdit = session.permissions.includes("ledgers.create");
+    const canEdit = session.permissions.includes("ledgers.update");
     /** Narrows the ledger to one business role ("" for all), kept in the URL so it can be linked to. */
     function setRole(next: string) {
         setSearchParams(
@@ -927,17 +927,31 @@ function CompanyLedger({
                             <div>
                                 <dt>Person</dt>
                                 <dd>
-                                    <Link to={`/people/${data.person.id}`}>
-                                        {data.person.display_name}
-                                    </Link>
+                                    {session.permissions.includes(
+                                        "people.view",
+                                    ) ? (
+                                        <Link to={`/people/${data.person.id}`}>
+                                            {data.person.display_name}
+                                        </Link>
+                                    ) : (
+                                        data.person.display_name
+                                    )}
                                 </dd>
                             </div>
                             <div>
                                 <dt>Company</dt>
                                 <dd>
-                                    <Link to={`/companies/${data.company.id}`}>
-                                        {display(data.company.name)}
-                                    </Link>
+                                    {session.permissions.includes(
+                                        "companies.view",
+                                    ) ? (
+                                        <Link
+                                            to={`/companies/${data.company.id}`}
+                                        >
+                                            {display(data.company.name)}
+                                        </Link>
+                                    ) : (
+                                        display(data.company.name)
+                                    )}
                                 </dd>
                             </div>
                             <div>

@@ -19,7 +19,7 @@ import {
     Maximize2,
     AlertCircle,
 } from "../components/icons";
-import { toast } from "sonner";
+import { toast } from "../lib/toast";
 import { api, managementApi, params } from "../lib/api";
 import { RecordStatusAction } from "../components/Records";
 import { useSession } from "../lib/session";

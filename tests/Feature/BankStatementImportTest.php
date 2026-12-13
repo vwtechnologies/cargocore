@@ -175,7 +175,7 @@ class BankStatementImportTest extends ErpTestCase
         $this->administrator();
         $account = PersonBankAccount::factory()->create(['is_our_account' => true]);
         $statement = BankStatement::factory()->create(['person_bank_account_id' => $account->id]);
-        $this->assertEqualsCanonicalizing(['bank-statements.view', 'bank-statements.create', 'bank-statements.delete'], Role::where('name', 'Admin')->firstOrFail()->permissions()->where('name', 'like', 'bank-statements.%')->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['bank-statements.view', 'bank-statements.create', 'bank-statements.delete', 'bank-statements.authorize_self', 'bank-statements.input_authorized', 'bank-statements.authorize_others'], Role::where('name', 'Admin')->firstOrFail()->permissions()->where('name', 'like', 'bank-statements.%')->pluck('name')->all());
 
         $this->actingAs(User::factory()->create(['role_id' => Role::where('name', 'Admin')->firstOrFail()->id]));
         $this->assertContains('bank-statements.create', $this->getJson('/api/v1/session')->assertOk()->json('permissions'));

@@ -1,4 +1,5 @@
-import { ApiError } from "./types";
+import { rememberHeldMessage, toast } from "./toast";
+import { ApiError, PendingAuthorizationError } from "./types";
 import { notifyRecordsChanged } from "./live-data";
 import { trackWrite } from "./saving";
 let csrfToken: string | undefined;
@@ -82,6 +83,21 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
             !path.includes("/session")
         )
             window.dispatchEvent(new Event("session-expired"));
+        if (response.status === 403 && path.startsWith("/api/v1/"))
+            window.dispatchEvent(
+                new CustomEvent("permissions-changed", {
+                    detail: {
+                        write: writeMethods.includes(
+                            (options.method ?? "GET").toUpperCase(),
+                        ),
+                    },
+                }),
+            );
+        if (
+            response.status === 409 &&
+            path.startsWith("/api/v1/pending-changes")
+        )
+            window.dispatchEvent(new Event("authorizations-changed"));
         throw new ApiError(
             body?.message || `Request failed (${response.status})`,
             response.status,
@@ -89,11 +105,23 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
             body?.code,
         );
     }
+    if (response.status === 202 && body?.pending_change) {
+        const message: string =
+            body.message ||
+            "Sent for authorization. It takes effect once an authorizer approves it.";
+        rememberHeldMessage(message);
+        toast.info(message, { id: `pending-change-${body.pending_change.id}` });
+        window.dispatchEvent(new Event("authorizations-changed"));
+        window.dispatchEvent(new Event("change-held"));
+        throw new PendingAuthorizationError(message, body.pending_change);
+    }
     if (
         path.startsWith("/api/v1/") &&
         writeMethods.includes((options.method ?? "GET").toUpperCase())
     ) {
         notifyRecordsChanged();
+        if (path.startsWith("/api/v1/pending-changes"))
+            window.dispatchEvent(new Event("authorizations-changed"));
     }
     return body as T;
 }

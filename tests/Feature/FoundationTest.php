@@ -124,7 +124,9 @@ class FoundationTest extends ErpTestCase
         $this->getJson('/api/v1/people?company_id='.$b->id.'&business_type_id='.$customer->id)->assertOk()->assertJsonPath('data.0.id', $person['id']);
         $this->putJson('/api/v1/associations/'.$aa['id'].'/classifications/'.$c['id'], ['business_type_id' => $employee->id, 'opening_balance' => '100.50', 'status' => false, 'version' => 1])->assertOk();
         $this->getJson('/api/v1/people/'.$person['id'].'/employee')->assertOk()->assertJsonPath('eligible', false)->assertJsonPath('data.salary', '125000.25');
-        $this->assertStringNotContainsString('1234512345671', AuditEvent::where('entity', 'people')->firstOrFail()->getRawOriginal('changes'));
+        $event = AuditEvent::where('entity', 'people')->firstOrFail();
+        $this->assertSame('1234512345671', $event->changes['cnic']['after']);
+        $this->actingAs($this->operator(['audit.view']))->getJson('/api/v1/audit/'.$event->id)->assertOk()->assertJsonPath('data.changes.cnic.after', '[hidden]');
     }
 
     public function test_officers_reuse_people_and_reject_branches_of_other_banks(): void

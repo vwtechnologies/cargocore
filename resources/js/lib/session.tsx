@@ -10,6 +10,8 @@ import { api } from "./api";
 import { subscribeToRecordChanges } from "./live-data";
 import { applySavedAppearance } from "./appearance";
 import { ApiError, type Session } from "./types";
+import { withFieldRules } from "./fieldAccess";
+import { toast } from "./toast";
 const Context = createContext<{
     session: Session;
     company: string;
@@ -45,6 +47,7 @@ export function SessionProvider({
                 throw error;
             }
         },
+        select: (data: Session | null) => (data ? withFieldRules(data) : data),
         retry: false,
         staleTime: 60000,
         refetchInterval: (query) => (query.state.data ? 15000 : false),
@@ -75,6 +78,41 @@ export function SessionProvider({
         };
         window.addEventListener("session-expired", reset);
         return () => window.removeEventListener("session-expired", reset);
+    }, [client]);
+    useEffect(() => {
+        /** The server refused an action: reload the user's rights so hidden forms and buttons update at once. */
+        const recheck = async (event: Event) => {
+            const wasWrite = !!(event as CustomEvent<{ write?: boolean }>)
+                .detail?.write;
+            const rights = () => {
+                const session = client.getQueryData<Session>(["session"]);
+                return JSON.stringify([
+                    session?.permissions ?? [],
+                    session?.fields ?? {},
+                ]);
+            };
+            const before = rights();
+            await client.invalidateQueries({
+                queryKey: ["session"],
+                exact: true,
+            });
+            const after = rights();
+            if (wasWrite && after !== before)
+                toast.warning(
+                    "Your permissions changed. The page now shows what you can do.",
+                    { id: "permissions-changed" },
+                );
+        };
+        const refreshCounts = () => {
+            void client.invalidateQueries({ queryKey: ["session"] });
+            void client.invalidateQueries({ queryKey: ["pending-changes"] });
+        };
+        window.addEventListener("permissions-changed", recheck);
+        window.addEventListener("authorizations-changed", refreshCounts);
+        return () => {
+            window.removeEventListener("permissions-changed", recheck);
+            window.removeEventListener("authorizations-changed", refreshCounts);
+        };
     }, [client]);
     useEffect(() => {
         if (company !== selectedCompany) setSelectedCompany(company);
