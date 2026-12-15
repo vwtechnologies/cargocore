@@ -9,6 +9,7 @@ use App\Models\Godown;
 use App\Models\Person;
 use App\Models\PersonClassification;
 use App\Models\PersonCompany;
+use App\Models\PersonContact;
 use App\Models\Record;
 use App\Models\SubCompany;
 use App\Modules\Access\Access;
@@ -75,6 +76,23 @@ class RecordService
             $data['linked_person_ids'] = $record->linkedPeople->pluck('id')->all();
             $data['display_name'] = $record->displayName();
             $data['city_name'] = $record->city?->name;
+            $record->loadMissing('bankOfficers.bank', 'bankOfficers.branch');
+            $data['is_bank_officer'] = $record->bankOfficers->isNotEmpty();
+            $data['bank_roles'] = request()->user()?->permits('banks.view') ? $record->bankOfficers->sortBy(fn ($officer): string => mb_strtolower((string) $officer->bank?->name))->map(fn ($officer): array => FieldAccess::strip(request()->user(), 'officers', [
+                'id' => $officer->id,
+                'bank_id' => $officer->bank_id,
+                'bank_name' => $officer->bank?->name,
+                'bank_branch_id' => $officer->bank_branch_id,
+                'branch_name' => $officer->branch?->name ?? 'Bank-wide',
+                'designation' => $officer->designation,
+                'person_contact_id' => $officer->person_contact_id,
+                'contact_number' => $officer->contact_number,
+                'contact_number_2' => $officer->contact_number_2,
+                'contact_number_3' => $officer->contact_number_3,
+                'email' => $officer->email,
+                'status' => (bool) $officer->status,
+                'version' => $officer->version,
+            ]))->values()->all() : [];
         }
         if ($entity === 'godowns') {
             $record->loadMissing('city.country', 'companies', 'subCompanies.company');
@@ -140,6 +158,14 @@ class RecordService
             DB::table('record_locks')->where('name', 'company_defaults')->lockForUpdate()->first();
             $record = $id ? Access::query($entity, $request->user())->where($parent)->lockForUpdate()->findOrFail($id) : null;
             $input = CanonicalOptions::record($entity, $request->all());
+            $officerOptions = null;
+            if ($entity === 'officers') {
+                $officerOptions = BankOfficerPeople::takeOptions($input);
+                if ($officerOptions['new_person_name'] !== null && empty($input['person_id'])) {
+                    $input['person_id'] = BankOfficerPeople::createPerson($request->user(), $officerOptions['new_person_name'], $officerOptions['allow_duplicate_person'], $input);
+                    $officerOptions['contact_chosen'] = false;
+                }
+            }
             if ($entity === 'people' && ! empty($input['cnic'])) {
                 $input['cnic'] = preg_replace('/[\s-]+/', '', $input['cnic']);
             }
@@ -209,6 +235,14 @@ class RecordService
                     $rules[$password] = ['prohibited'];
                 }
             }
+            if ($entity === 'sub-items') {
+                foreach (['carry_rate', 'mall_rate'] as $rate) {
+                    if (array_key_exists($rate, $input) && ($input[$rate] === null || $input[$rate] === '')) {
+                        $input[$rate] = '0';
+                    }
+                    $rules[$rate][] = 'not_regex:/^-/';
+                }
+            }
             if ($entity === 'people') {
                 $rules['cnic'][] = 'regex:/^[0-9]{13}$/';
                 $rules['date_of_birth'][] = 'before_or_equal:today';
@@ -229,7 +263,7 @@ class RecordService
             if ($id) {
                 $rules['version'] = ['required', 'integer'];
             }
-            $data = Validator::make($input, $rules)->validate() + $kept;
+            $data = Validator::make($input, $rules, ['carry_rate.not_regex' => 'Carry rate can\'t be negative.', 'mall_rate.not_regex' => 'Mall rate can\'t be negative.'])->validate() + $kept;
             if ($record && $record->version !== (int) $data['version']) {
                 abort(409, 'This record changed after you opened it. Reload and review before saving.');
             }
@@ -266,6 +300,9 @@ class RecordService
             }
             $data = array_merge($data, $parent);
             DomainRules::check($entity, $data, $record, $request->user());
+            if ($officerOptions !== null) {
+                $data['person_contact_id'] = BankOfficerPeople::syncContact($record, $data, $officerOptions);
+            }
             if ($entity === 'countries') {
                 $data['display_sequence'] = CountryOrder::prepare($record, isset($data['display_sequence']) ? (int) $data['display_sequence'] : null);
             }
@@ -323,6 +360,9 @@ class RecordService
                 $after += $this->godownLinkIds($record);
             }
             Audit::record($id ? 'update' : 'create', $entity, $record->id, $before, $after, $this->companyId($entity, $record), $record->name ?? $record->code);
+            if ($record instanceof PersonContact) {
+                BankOfficerPeople::syncOfficers($record);
+            }
 
             return $record->refresh();
         }, 3);
@@ -451,6 +491,9 @@ class RecordService
                 $record->subCompanies()->detach();
             }
             Audit::record('delete', $entity, $id, $before, [], $this->companyId($entity, $record), $record->name ?? $record->code);
+            if ($record instanceof PersonContact) {
+                BankOfficerPeople::unlinkContact($record->id);
+            }
         });
     }
 

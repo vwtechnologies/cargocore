@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccessController;
 use App\Http\Controllers\Api\AppearanceController;
 use App\Http\Controllers\Api\AuditController;
+use App\Http\Controllers\Api\BankOfficerPersonController;
 use App\Http\Controllers\Api\BankStatementController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
@@ -35,6 +36,8 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class, HoldForAuthorizati
     Route::post('pending-changes/{change}/reject', [PendingChangeController::class, 'reject'])->whereNumber('change');
     Route::post('pending-changes/{change}/withdraw', [PendingChangeController::class, 'withdraw'])->whereNumber('change');
     Route::post('associations/{association}/classifications/batch', [RecordController::class, 'batchClassifications'])->whereNumber('association');
+    Route::get('bank-officer-people/matches', [BankOfficerPersonController::class, 'matches']);
+    Route::get('bank-officer-people/{person}/contacts', [BankOfficerPersonController::class, 'contacts'])->whereNumber('person');
     Route::match(['get', 'put'], 'people/{person}/company-roles/{company}', [PersonCompanyRoleController::class, 'handle'])->whereNumber(['person', 'company']);
     Route::get('people/{person}/user-account', [AccessController::class, 'personUser'])->whereNumber('person');
     Route::get('dashboard', [DashboardController::class, 'show']);

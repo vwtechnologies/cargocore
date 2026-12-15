@@ -121,6 +121,24 @@ class ItemAndGodownTest extends ErpTestCase
         $this->actingAs($this->operator(['godowns.view'], 'Godown viewer'))->getJson('/api/v1/items/'.$item['id'].'/sub-items')->assertForbidden();
     }
 
+    public function test_sub_items_keep_a_default_carry_rate_and_mall_rate_that_start_at_zero(): void
+    {
+        $this->administrator();
+        $item = $this->createRecord('items', ['name' => 'Fabric']);
+
+        $crinkle = $this->createRecord('items/'.$item['id'].'/sub-items', ['name' => 'Crinkle']);
+        $this->assertSame(['0.00', '0.00'], [$crinkle['carry_rate'], $crinkle['mall_rate']]);
+        $chiffon = $this->createRecord('items/'.$item['id'].'/sub-items', ['name' => 'Chiffon', 'carry_rate' => '1250.5', 'mall_rate' => '980']);
+        $this->assertSame(['1250.50', '980.00'], [$chiffon['carry_rate'], $chiffon['mall_rate']]);
+
+        $this->putJson('/api/v1/items/'.$item['id'].'/sub-items/'.$chiffon['id'], ['name' => 'Chiffon', 'carry_rate' => null, 'mall_rate' => '', 'version' => 1])
+            ->assertOk()->assertJsonPath('data.carry_rate', '0.00')->assertJsonPath('data.mall_rate', '0.00');
+        $this->postJson('/api/v1/items/'.$item['id'].'/sub-items', ['name' => 'Boski', 'carry_rate' => '-5', 'mall_rate' => '1.234'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.carry_rate.0', 'Carry rate can\'t be negative.')
+            ->assertJsonValidationErrors('mall_rate');
+    }
+
     public function test_items_and_godowns_can_be_exported_as_csv(): void
     {
         $this->administrator();

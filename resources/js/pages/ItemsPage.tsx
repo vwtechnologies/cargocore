@@ -16,6 +16,7 @@ import {
     ErrorState,
     Loading,
     Modal,
+    Pagination,
     useDebounced,
 } from "../components/ui";
 import {
@@ -27,7 +28,7 @@ import {
     Search,
     Trash2,
 } from "../components/icons";
-import { api, managementApi, params } from "../lib/api";
+import { api, managementApi, money, params } from "../lib/api";
 import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { ApiError, type PageResult, type RecordData } from "../lib/types";
@@ -38,11 +39,42 @@ const values = (record?: RecordData): Values => ({
     description: String(record?.description ?? ""),
     status: record?.status !== false,
 });
-type SubItemValues = { name: string; description: string; status: boolean };
+type SubItemValues = {
+    name: string;
+    description: string;
+    carry_rate: string;
+    mall_rate: string;
+    status: boolean;
+};
 const subItemValues = (record?: RecordData): SubItemValues => ({
     name: String(record?.name ?? ""),
     description: String(record?.description ?? ""),
+    carry_rate: String(record?.carry_rate ?? "0.00"),
+    mall_rate: String(record?.mall_rate ?? "0.00"),
     status: record?.status !== false,
+});
+/** A default rate column: blank saves as 0, and the rate can be changed wherever the sub-item is used. */
+const rateColumn = (
+    key: "carry_rate" | "mall_rate",
+    label: string,
+): DetailColumn<SubItemValues> => ({
+    key,
+    label,
+    width: "125px",
+    render: (_record, value) => money(value[key] || "0"),
+    editor: (value, change) => (
+        <input
+            aria-label={label}
+            type="text"
+            inputMode="decimal"
+            pattern="[0-9]{1,17}(\.[0-9]{1,2})?"
+            title="A rate of 0 or more, with up to 2 decimal places"
+            placeholder="0.00"
+            value={value[key]}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => change(key, event.target.value.trim())}
+        />
+    ),
 });
 const columns = [
     { key: "code", label: "Item Code" },
@@ -51,6 +83,9 @@ const columns = [
 ];
 
 /** Items: a code the system gives each item, its name, description, status and sub-items. */
+/** Sub-items shown per page in an item's popup. */
+const SUB_ITEMS_PER_PAGE = 10;
+
 export function ItemsPage() {
     const { id } = useParams();
     const { pathname } = useLocation();
@@ -79,6 +114,7 @@ export function ItemsPage() {
     const subItemCapabilities = session.entities["sub-items"].capabilities;
     const [subItemSearch, setSubItemSearch] = useState("");
     const subItemTerm = useDebounced(subItemSearch);
+    const [subItemPage, setSubItemPage] = useState(1);
     const [deletingSubItem, setDeletingSubItem] = useState<RecordData | null>(
         null,
     );
@@ -100,13 +136,23 @@ export function ItemsPage() {
         enabled: !!id && mode !== "create",
     });
     const subItems = useQuery({
-        queryKey: ["sub-items", snapshot?.id, subItemTerm],
+        queryKey: ["sub-items", snapshot?.id, subItemTerm, subItemPage],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/items/${snapshot!.id}/sub-items?${params({ search: subItemTerm, per_page: 100 })}`,
+                `/api/v1/items/${snapshot!.id}/sub-items?${params({ search: subItemTerm, page: subItemPage, per_page: SUB_ITEMS_PER_PAGE })}`,
             ),
         enabled: !!snapshot?.id && mode !== "create",
+        placeholderData: (previous, previousQuery) =>
+            previousQuery?.queryKey[1] === snapshot?.id ? previous : undefined,
     });
+    const subItemLastPage = subItems.data?.meta.last_page ?? 1;
+    useEffect(() => {
+        setSubItemPage(1);
+    }, [snapshot?.id, subItemTerm]);
+    useEffect(() => {
+        if (!subItems.isPlaceholderData && subItemPage > subItemLastPage)
+            setSubItemPage(subItemLastPage);
+    }, [subItemPage, subItemLastPage, subItems.isPlaceholderData]);
     const removeSubItem = useMutation({
         mutationFn: (subItem: RecordData) =>
             api(`/api/v1/items/${snapshot!.id}/sub-items/${subItem.id}`, {
@@ -124,7 +170,7 @@ export function ItemsPage() {
         {
             key: "name",
             label: "Sub-item Name",
-            width: "240px",
+            width: "190px",
             render: (_record, value) => value.name || "—",
             editor: (value, change) => (
                 <input
@@ -151,6 +197,8 @@ export function ItemsPage() {
                 />
             ),
         },
+        rateColumn("carry_rate", "Carry Rate"),
+        rateColumn("mall_rate", "Mall Rate"),
         {
             key: "status",
             label: "Status",
@@ -430,7 +478,7 @@ export function ItemsPage() {
                                 className="inline-cell-fields"
                                 disabled={busy}
                             >
-                                <div className="marka-fields-grid">
+                                <div className="marka-fields-grid item-header-fields">
                                     <FieldGate entity="items" field="name">
                                         <div className="company-field">
                                             <label htmlFor="item-name">
@@ -471,13 +519,12 @@ export function ItemsPage() {
                                         entity="items"
                                         field="description"
                                     >
-                                        <div className="company-field col-span-2">
+                                        <div className="company-field">
                                             <label htmlFor="item-description">
                                                 Item Description
                                             </label>
-                                            <textarea
+                                            <input
                                                 id="item-description"
-                                                rows={3}
                                                 maxLength={
                                                     definition.fields
                                                         .description?.max
@@ -567,8 +614,16 @@ export function ItemsPage() {
                     data-detail-record-region
                 >
                     <div className="company-card-header">
-                        <div className="company-card-header-left">
-                            <h3 className="company-card-title">Sub-items</h3>
+                        <div className="search-input">
+                            <Search size={16} />
+                            <input
+                                aria-label="Search Sub-items"
+                                placeholder="Search sub-items…"
+                                value={subItemSearch}
+                                onChange={(event) =>
+                                    setSubItemSearch(event.target.value)
+                                }
+                            />
                         </div>
                         <button
                             type="button"
@@ -584,19 +639,6 @@ export function ItemsPage() {
                             <Plus size={15} />
                             <span>Add Sub-item</span>
                         </button>
-                    </div>
-                    <div className="table-toolbar">
-                        <div className="search-input">
-                            <Search size={16} />
-                            <input
-                                aria-label="Search Sub-items"
-                                placeholder="Search sub-items…"
-                                value={subItemSearch}
-                                onChange={(event) =>
-                                    setSubItemSearch(event.target.value)
-                                }
-                            />
-                        </div>
                     </div>
                     {subItems.error ? (
                         <ErrorState error={subItems.error} />
@@ -638,6 +680,8 @@ export function ItemsPage() {
                                             description:
                                                 value.description.trim() ||
                                                 null,
+                                            carry_rate: value.carry_rate || "0",
+                                            mall_rate: value.mall_rate || "0",
                                             status: value.status,
                                             ...(subItem
                                                 ? { version: subItem.version }
@@ -647,6 +691,14 @@ export function ItemsPage() {
                                 );
                                 return response.data;
                             }}
+                        />
+                    )}
+                    {subItemLastPage > 1 && (
+                        <Pagination
+                            page={subItemPage}
+                            last={subItemLastPage}
+                            total={subItems.data?.meta.total ?? 0}
+                            onChange={setSubItemPage}
                         />
                     )}
                 </section>

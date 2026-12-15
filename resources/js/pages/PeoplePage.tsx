@@ -14,6 +14,7 @@ import { Badge, ErrorState, Loading, useDebounced } from "../components/ui";
 import {
     Building2,
     CreditCard,
+    Landmark,
     LockKeyhole,
     Phone,
     Tags,
@@ -26,6 +27,7 @@ import type { PageResult, RecordData } from "../lib/types";
 import { PersonBasic } from "./PersonBasic";
 import { PersonCompanyAssociations } from "./PersonCompanyAssociations";
 import { PersonAccount } from "./PersonAccount";
+import { PersonBankRoles } from "./PersonBankRoles";
 
 export type PersonActions = { save: () => void; cancel: () => void };
 export type PersonSectionProps = {
@@ -40,6 +42,7 @@ const tabs = [
     ["contacts", "Contacts", Phone],
     ["markas", "Marka", Tags],
     ["accounts", "Bank Accounts", CreditCard],
+    ["bank-roles", "Bank Roles", Landmark],
     ["access", "User Account", LockKeyhole],
 ] as const;
 export const initials = (name: unknown) =>
@@ -63,6 +66,7 @@ export function PeoplePage() {
     const [search, setSearch] = useState("");
     const term = useDebounced(search);
     const [page, setPage] = useState(1);
+    const [bankOfficersOnly, setBankOfficersOnly] = useState(false);
     const [tab, setTab] = useState("basic");
     const [editing, setEditing] = useState(false);
     const [creating, setCreating] = useState(false);
@@ -72,10 +76,10 @@ export function PeoplePage() {
     const content = useRef<HTMLDivElement>(null);
     const root = useRef<HTMLDivElement>(null);
     const list = useQuery({
-        queryKey: ["person-master", term, page],
+        queryKey: ["person-master", term, page, bankOfficersOnly],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/people?${params({ search: term, page, per_page: 25 })}`,
+                `/api/v1/people?${params({ search: term, page, per_page: 25, bank_officer: bankOfficersOnly ? 1 : undefined })}`,
             ),
     });
     const directory = useQuery({
@@ -144,9 +148,11 @@ export function PeoplePage() {
               ? session.entities["person-markas"].capabilities.view
               : key === "accounts"
                 ? session.entities.accounts.capabilities.view
-                : key === "access"
-                  ? session.permissions.includes("users.view")
-                  : true,
+                : key === "bank-roles"
+                  ? session.entities.officers?.capabilities.view === true
+                  : key === "access"
+                    ? session.permissions.includes("users.view")
+                    : true,
     );
     if (!visibleTabs.some(([key]) => key === tab)) setTab("basic");
     const sectionCanEdit =
@@ -183,6 +189,9 @@ export function PeoplePage() {
                                     <strong>
                                         {String(item.display_name ?? item.name)}
                                     </strong>
+                                    {item.is_bank_officer ? (
+                                        <BankOfficerTag />
+                                    ) : null}
                                 </span>
                             </span>
                         ),
@@ -215,6 +224,37 @@ export function PeoplePage() {
                 ]}
                 title="Person Information"
                 icon={<User size={22} />}
+                listFilters={
+                    <div
+                        className="bank-account-view-chips"
+                        role="group"
+                        aria-label="Person categories"
+                    >
+                        {(
+                            [
+                                [false, "All people"],
+                                [true, "Bank officers"],
+                            ] as const
+                        ).map(([only, label]) => (
+                            <button
+                                key={label}
+                                type="button"
+                                aria-pressed={bankOfficersOnly === only}
+                                className={
+                                    bankOfficersOnly === only ? "current" : ""
+                                }
+                                onClick={() => {
+                                    if (guard.discard()) {
+                                        setBankOfficersOnly(only);
+                                        setPage(1);
+                                    }
+                                }}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                }
                 isEditing={editing}
                 isSaving={isSaving}
                 isCreating={creating}
@@ -283,6 +323,9 @@ export function PeoplePage() {
                                     <strong>
                                         {String(item.display_name ?? item.name)}
                                     </strong>
+                                    {item.is_bank_officer ? (
+                                        <BankOfficerTag />
+                                    ) : null}
                                     {item.cnic ? (
                                         <small>{String(item.cnic)}</small>
                                     ) : null}
@@ -353,6 +396,12 @@ export function PeoplePage() {
                                                     : "Inactive"
                                             }
                                         />
+                                        {person.is_bank_officer ? (
+                                            <>
+                                                <span> · </span>
+                                                <BankOfficerTag />
+                                            </>
+                                        ) : null}
                                     </>
                                 ) : (
                                     ""
@@ -439,24 +488,29 @@ export function PeoplePage() {
                                 </div>
                             )
                         ) : tab === "basic" ? (
-                            <PersonBasic
-                                key={creating ? "new" : person!.id}
-                                person={person}
-                                editing={editing || creating}
-                                creating={creating}
-                                actions={actions}
-                                onEditingChange={setEditing}
-                                onSaved={(record) => {
-                                    guard.clear();
-                                    cache.setQueryData(
-                                        ["person-workspace", String(record.id)],
-                                        { data: record },
-                                    );
-                                    setCreating(false);
-                                    setEditing(false);
-                                    setDestination(`/people/${record.id}`);
-                                }}
-                            />
+                            <>
+                                <PersonBasic
+                                    key={creating ? "new" : person!.id}
+                                    person={person}
+                                    editing={editing || creating}
+                                    creating={creating}
+                                    actions={actions}
+                                    onEditingChange={setEditing}
+                                    onSaved={(record) => {
+                                        guard.clear();
+                                        cache.setQueryData(
+                                            [
+                                                "person-workspace",
+                                                String(record.id),
+                                            ],
+                                            { data: record },
+                                        );
+                                        setCreating(false);
+                                        setEditing(false);
+                                        setDestination(`/people/${record.id}`);
+                                    }}
+                                />
+                            </>
                         ) : person && tab === "associations" ? (
                             <PersonCompanyAssociations
                                 key={person.id}
@@ -497,6 +551,8 @@ export function PeoplePage() {
                                     />
                                 )}
                             </ChildSection>
+                        ) : person && tab === "bank-roles" ? (
+                            <PersonBankRoles key={person.id} person={person} />
                         ) : person && tab === "access" ? (
                             <PersonAccount
                                 key={person.id}
@@ -511,4 +567,9 @@ export function PeoplePage() {
             </MasterDetailShell>
         </div>
     );
+}
+
+/** Marks a person who is listed as an officer at a bank. */
+function BankOfficerTag() {
+    return <span className="person-category-tag">Bank Officer</span>;
 }

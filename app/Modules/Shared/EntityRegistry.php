@@ -87,7 +87,8 @@ class EntityRegistry
                 'name' => ['label' => 'Item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Item description', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
             ]),
             'sub-items' => $def('Sub-items', Models\SubItem::class, 'items', 'SIT', [
-                'name' => ['label' => 'Sub-item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Sub-item description', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
+                'name' => ['label' => 'Sub-item name', 'required' => true, 'max' => 255], 'description' => ['label' => 'Sub-item description', 'type' => 'textarea', 'max' => 5000],
+                'carry_rate' => ['label' => 'Carry rate', 'type' => 'money', 'default' => '0.00'], 'mall_rate' => ['label' => 'Mall rate', 'type' => 'money', 'default' => '0.00'], 'status' => $status,
             ], ['entity' => 'items', 'key' => 'item_id']),
             'godowns' => $def('Godowns', Models\Godown::class, 'godowns', 'GDN', [
                 'name' => ['label' => 'Godown name', 'required' => true, 'max' => 255], 'country_id' => $ref('Country', 'countries') + ['virtual' => true],
@@ -99,7 +100,7 @@ class EntityRegistry
                 'ntn' => ['label' => 'NTN', 'max' => 50], 'strn' => ['label' => 'STRN', 'max' => 50], 'city_id' => $ref('Place (city)', 'cities', false), 'joining_date' => ['label' => 'Joining date', 'type' => 'date'], 'place' => ['label' => 'Place', 'max' => 255], 'comments' => ['label' => 'Comments', 'type' => 'textarea', 'max' => 10000], 'status' => $status, 'is_employee' => ['label' => 'Employee', 'type' => 'boolean', 'default' => false],
             ]),
             'contacts' => $def('Contacts', Models\PersonContact::class, 'people', null, [
-                'label' => ['label' => 'Label', 'max' => 80], 'address' => $address, 'phone' => ['label' => 'Phone number', 'max' => 50], 'mobile' => ['label' => 'Mobile number', 'max' => 50], 'email' => ['label' => 'Email address', 'type' => 'email'], 'status' => $status,
+                'label' => ['label' => 'Label', 'max' => 80], 'address' => $address, 'phone' => ['label' => 'Phone number', 'max' => 50], 'mobile' => ['label' => 'Mobile number', 'max' => 50], 'other_number' => ['label' => 'Other number', 'max' => 50], 'email' => ['label' => 'Email address', 'type' => 'email'], 'status' => $status,
             ], ['entity' => 'people', 'key' => 'person_id']),
             'person-markas' => $def('Markas', Models\PersonMarka::class, 'markas', null, [
                 'marka_id' => $ref('Marka code', 'markas'), 'status' => $status,

@@ -23120,6 +23120,22 @@
                         ],
                         "maxLength": 5000
                     },
+                    "carry_rate": {
+                        "title": "Carry rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "mall_rate": {
+                        "title": "Mall rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
                     "status": {
                         "title": "Status",
                         "type": "boolean"
@@ -23152,6 +23168,22 @@
                         ],
                         "maxLength": 5000
                     },
+                    "carry_rate": {
+                        "title": "Carry rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "mall_rate": {
+                        "title": "Mall rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
                     "status": {
                         "title": "Status",
                         "type": "boolean"
@@ -23176,6 +23208,22 @@
                             "null"
                         ],
                         "maxLength": 5000
+                    },
+                    "carry_rate": {
+                        "title": "Carry rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "mall_rate": {
+                        "title": "Mall rate",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
                     },
                     "status": {
                         "title": "Status",
@@ -23714,6 +23762,14 @@
                         ],
                         "maxLength": 50
                     },
+                    "other_number": {
+                        "title": "Other number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "email": {
                         "title": "Email address",
                         "type": [
@@ -23771,6 +23827,14 @@
                         ],
                         "maxLength": 50
                     },
+                    "other_number": {
+                        "title": "Other number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "email": {
                         "title": "Email address",
                         "type": [
@@ -23814,6 +23878,14 @@
                     },
                     "mobile": {
                         "title": "Mobile number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
+                    "other_number": {
+                        "title": "Other number",
                         "type": [
                             "string",
                             "null"

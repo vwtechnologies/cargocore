@@ -414,6 +414,9 @@ export function SearchableSelect({
                                         }}
                                         role="option"
                                         aria-selected={Boolean(isSelected)}
+                                        onMouseDown={(event) =>
+                                            event.preventDefault()
+                                        }
                                         onClick={() => handleSelect(opt)}
                                         onMouseEnter={() =>
                                             setHighlightedIndex(idx)

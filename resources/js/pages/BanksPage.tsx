@@ -28,6 +28,10 @@ import {
     type ViewAllColumn,
 } from "../components/MasterDetailShell";
 import { ReferenceSelect } from "../components/ReferenceSelect";
+import {
+    OfficerPersonCell,
+    type OfficerPersonValues,
+} from "../components/OfficerPersonCell";
 import { RelatedDetailTable } from "../components/RelatedDetailTable";
 import {
     Badge,
@@ -70,16 +74,9 @@ type BranchValues = {
     address: string;
     status: boolean;
 };
-type OfficerValues = {
-    person_id: number | null;
-    new_person: boolean;
-    name: string;
+type OfficerValues = OfficerPersonValues & {
     bank_branch_id: number | null;
     designation: string;
-    contact_number: string;
-    contact_number_2: string;
-    contact_number_3: string;
-    email: string;
     status: boolean;
 };
 type Editor<T> = { record?: RecordData; values: T; original: T };
@@ -116,8 +113,12 @@ const branchValues = (record?: RecordData): BranchValues => ({
 });
 const officerValues = (record?: RecordData): OfficerValues => ({
     person_id: record?.person_id ? Number(record.person_id) : null,
+    person_contact_id: record?.person_contact_id
+        ? Number(record.person_contact_id)
+        : null,
     new_person: false,
     name: "",
+    allow_duplicate_person: false,
     bank_branch_id: record?.bank_branch_id
         ? Number(record.bank_branch_id)
         : null,
@@ -632,50 +633,11 @@ export function BanksPage() {
                     />
                 ),
             editor: (value, change) => (
-                <div className="inline-person-cell">
-                    {value.new_person ? (
-                        <input
-                            aria-label="Officer Name"
-                            required
-                            value={value.name}
-                            maxLength={255}
-                            onChange={(event) =>
-                                change("name", event.target.value)
-                            }
-                        />
-                    ) : (
-                        <ReferenceSelect
-                            label="Officer Name"
-                            entity="people"
-                            showCode={false}
-                            value={value.person_id}
-                            onChange={(person) => change("person_id", person)}
-                        />
-                    )}
-                    {can("people", "create") && (
-                        <button
-                            type="button"
-                            className="icon-action-btn"
-                            aria-label={
-                                value.new_person
-                                    ? "Select an existing person"
-                                    : "Enter a new person’s name"
-                            }
-                            title={
-                                value.new_person
-                                    ? "Select existing person"
-                                    : "Create person"
-                            }
-                            onClick={() => {
-                                change("new_person", !value.new_person);
-                                change("person_id", null);
-                                change("name", "");
-                            }}
-                        >
-                            <Plus size={13} />
-                        </button>
-                    )}
-                </div>
+                <OfficerPersonCell
+                    value={value}
+                    change={change}
+                    canCreatePeople={can("people", "create")}
+                />
             ),
         },
         textColumn("designation", "Designation", "160px", "text", true),
@@ -1315,37 +1277,16 @@ export function BanksPage() {
                                                 activeTable.current =
                                                     officerTable;
                                             }}
-
-                                            onSave={async (
-                                                value,
-                                                record,
-                                                patch,
-                                            ) => {
-                                                let personId = value.person_id;
-                                                if (value.new_person) {
-                                                    if (!value.name.trim())
-                                                        throw new Error(
-                                                            "Officer name is required.",
-                                                        );
-                                                    const person = await api<{
-                                                        data: RecordData;
-                                                    }>("/api/v1/people", {
-                                                        method: "POST",
-                                                        body: JSON.stringify({
-                                                            name: value.name.trim(),
-                                                            status: true,
-                                                        }),
-                                                    });
-                                                    personId = person.data.id;
-                                                    patch({
-                                                        person_id: personId,
-                                                        new_person: false,
-                                                        name: "",
-                                                    });
-                                                }
-                                                if (!personId)
+                                            onSave={async (value, record) => {
+                                                if (
+                                                    value.new_person
+                                                        ? !value.name.trim()
+                                                        : !value.person_id
+                                                )
                                                     throw new Error(
-                                                        "Select a person or enter a new officer name.",
+                                                        value.new_person
+                                                            ? "Officer name is required."
+                                                            : "Select a person or add a new one.",
                                                     );
                                                 const response = await api<{
                                                     data: RecordData;
@@ -1356,7 +1297,19 @@ export function BanksPage() {
                                                             ? "PUT"
                                                             : "POST",
                                                         body: JSON.stringify({
-                                                            person_id: personId,
+                                                            ...(value.new_person
+                                                                ? {
+                                                                      new_person_name:
+                                                                          value.name.trim(),
+                                                                      allow_duplicate_person:
+                                                                          value.allow_duplicate_person,
+                                                                  }
+                                                                : {
+                                                                      person_id:
+                                                                          value.person_id,
+                                                                      person_contact_id:
+                                                                          value.person_contact_id,
+                                                                  }),
                                                             bank_branch_id:
                                                                 value.bank_branch_id,
                                                             designation:

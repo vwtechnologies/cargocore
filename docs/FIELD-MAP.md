@@ -120,6 +120,8 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Items | Generated business code | `items.code` | Read-only header |
 | Sub-items | Sub-item name | `sub_items.name` | text |
 | Sub-items | Sub-item description | `sub_items.description` | textarea |
+| Sub-items | Carry rate | `sub_items.carry_rate` | money |
+| Sub-items | Mall rate | `sub_items.mall_rate` | money |
 | Sub-items | Status | `sub_items.status` | boolean |
 | Sub-items | Generated business code | `sub_items.code` | Read-only header |
 | Godowns | Godown name | `godowns.name` | text |
@@ -146,6 +148,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Contacts | Address | `person_contacts.address` | textarea |
 | Contacts | Phone number | `person_contacts.phone` | text |
 | Contacts | Mobile number | `person_contacts.mobile` | text |
+| Contacts | Other number | `person_contacts.other_number` | text |
 | Contacts | Email address | `person_contacts.email` | email |
 | Contacts | Status | `person_contacts.status` | boolean |
 | Markas | Marka code | `person_markas.marka_id` | reference |

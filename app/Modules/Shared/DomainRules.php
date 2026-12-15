@@ -208,8 +208,8 @@ class DomainRules
                 self::fail('person_id', 'This officer is already assigned here.');
             }
         }
-        if ($entity === 'contacts' && ! array_filter(array_intersect_key($data, array_flip(['address', 'phone', 'mobile', 'email'])))) {
-            self::fail('address', 'Enter at least one address, phone, mobile or email.');
+        if ($entity === 'contacts' && ! array_filter(array_intersect_key($data, array_flip(['address', 'phone', 'mobile', 'other_number', 'email'])))) {
+            self::fail('address', 'Enter at least one address, phone, mobile, other number or email.');
         }
         if ($entity === 'person-markas' && PersonMarka::where('person_id', $data['person_id'])->where('marka_id', $data['marka_id'])->where('id', '!=', $record?->id ?? 0)->exists()) {
             self::fail('marka_id', 'This Marka is already linked to this person.');

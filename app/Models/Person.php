@@ -51,6 +51,12 @@ class Person extends Record
         return $this->hasOne(EmployeeProfile::class);
     }
 
+    /** The banks and branches where this person is listed as an officer. */
+    public function bankOfficers(): HasMany
+    {
+        return $this->hasMany(BankOfficer::class);
+    }
+
     public function user(): HasOne
     {
         return $this->hasOne(User::class);
