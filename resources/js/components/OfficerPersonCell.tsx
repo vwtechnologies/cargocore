@@ -6,10 +6,12 @@ import { useDebounced } from "./ui";
 import { Plus } from "./icons";
 import {
     NEW_CONTACT,
+    fillFromContact,
     contactOptions,
     type PersonContact,
 } from "../lib/personContacts";
 import { SearchableSelect } from "./SearchableSelect";
+import { useSession } from "../lib/session";
 
 /** The officer row values this cell reads and fills. */
 export type OfficerPersonValues = {
@@ -33,16 +35,6 @@ type PersonMatch = {
 };
 type Change = (key: keyof OfficerPersonValues, value: unknown) => void;
 
-/** Puts one of the person's contacts into the officer row, or clears the link for a new contact. */
-function fillFromContact(contact: PersonContact | null, change: Change) {
-    change("person_contact_id", contact?.id ?? null);
-    if (!contact) return;
-    change("contact_number", contact.mobile ?? "");
-    change("contact_number_2", contact.phone ?? "");
-    change("contact_number_3", contact.other_number ?? "");
-    change("email", contact.email ?? "");
-}
-
 /**
  * The officer name in a bank's officer row. Every officer is a person in Personal Info:
  *
@@ -59,6 +51,9 @@ export function OfficerPersonCell({
     change: Change;
     canCreatePeople: boolean;
 }) {
+    const { session } = useSession();
+    /** The Personal Info lookups need the right to view people. */
+    const canViewPeople = session.entities.people?.capabilities.view === true;
     const [contacts, setContacts] = useState<PersonContact[]>([]);
     const typed = useDebounced(
         JSON.stringify([
@@ -78,7 +73,8 @@ export function OfficerPersonCell({
             managementApi<{ data: PersonMatch[] }>(
                 `/api/v1/bank-officer-people/matches?${params({ name, email, "numbers[0]": numbers[0], "numbers[1]": numbers[1], "numbers[2]": numbers[2] })}`,
             ),
-        enabled: value.new_person && (name.length >= 3 || !!email),
+        enabled:
+            canViewPeople && value.new_person && (name.length >= 3 || !!email),
     });
     const found = value.new_person ? (matches.data?.data ?? []) : [];
 
@@ -86,7 +82,7 @@ export function OfficerPersonCell({
         change("person_id", personId);
         change("person_contact_id", null);
         setContacts([]);
-        if (!personId) return;
+        if (!personId || !canViewPeople) return;
         const response = await managementApi<{ data: PersonContact[] }>(
             `/api/v1/bank-officer-people/${personId}/contacts`,
         ).catch(() => null);

@@ -37,16 +37,28 @@ class LedgerController extends Controller
         'partyBankAccount:id,account_title,account_number,bank_branch_id', 'partyBankAccount.branch:id,bank_id', 'partyBankAccount.branch.bank:id,name',
     ];
 
-    /** The signed amount of an entry: credits add to the balance, debits take from it. */
-    private const NET = "CASE WHEN entry_type = 'debit' THEN -amount ELSE amount END";
+    /**
+     * Ledgers are shown from the company's point of view: money received from the party (stored as the party's
+     * debit) is a credit and adds to the balance; money paid to the party (stored as the party's credit) is a debit
+     * and takes from it.
+     */
+    private const RECEIVED = "entry_type = 'debit'";
+
+    private const PAID = "entry_type = 'credit'";
+
+    /** The signed amount of an entry: money received adds to the balance, money paid takes from it. */
+    private const NET = 'CASE WHEN '.self::PAID.' THEN -amount ELSE amount END';
+
+    /** The SQL totals of the rows: their count, the money paid (debit) and the money received (credit). */
+    private const TOTALS = 'COUNT(*) AS `rows`, SUM(CASE WHEN '.self::PAID.' THEN amount ELSE 0 END) AS debit, SUM(CASE WHEN '.self::RECEIVED.' THEN amount ELSE 0 END) AS credit';
 
     /** Columns the ledger can be sorted by, as SQL over the ledger rows. */
     private const SORTS = [
         'date' => 'entry_date',
-        'type' => 'entry_type',
+        'type' => 'CASE WHEN '.self::PAID." THEN 'debit' ELSE 'credit' END",
         'mode' => 'payment_mode',
-        'debit' => "CASE WHEN entry_type = 'debit' THEN amount ELSE 0 END",
-        'credit' => "CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END",
+        'debit' => 'CASE WHEN '.self::PAID.' THEN amount ELSE 0 END',
+        'credit' => 'CASE WHEN '.self::RECEIVED.' THEN amount ELSE 0 END',
         'balance' => 'running',
         'party' => "(SELECT people.name FROM people WHERE people.id = CASE WHEN ledger_entries.entry_type = 'debit' THEN ledger_entries.receiver_person_id ELSE ledger_entries.sender_person_id END)",
         'account' => '(SELECT person_bank_accounts.account_title FROM person_bank_accounts WHERE person_bank_accounts.id = ledger_entries.person_bank_account_id)',
@@ -85,7 +97,7 @@ class LedgerController extends Controller
         $data = $request->validate([
             'role' => ['nullable', 'integer', Rule::in($roles->modelKeys())],
             'page' => ['nullable', 'integer', 'min:1'],
-            'type' => ['nullable', 'string', Rule::in(array_keys(LedgerEntry::ENTRY_TYPES))],
+            'type' => ['nullable', 'string', Rule::in(array_keys(LedgerEntry::LEDGER_TYPES))],
             'mode' => ['nullable', 'string', Rule::in(array_keys(LedgerEntry::PAYMENT_MODES))],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -107,7 +119,7 @@ class LedgerController extends Controller
         $openingCents = $rolesOpeningCents + (isset($data['from']) ? $net($data['from']) : 0);
         $closingCents = $rolesOpeningCents + $net(null, $data['to'] ?? null);
         $totals = $this->filtered(LedgerEntry::query()->whereIn('person_classification_id', $roleIds), $data)->toBase()
-            ->selectRaw("COUNT(*) AS `rows`, SUM(CASE WHEN entry_type = 'debit' THEN amount ELSE 0 END) AS debit, SUM(CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END) AS credit")
+            ->selectRaw(self::TOTALS)
             ->first();
         $order = $data['order'] ?? 'asc';
         $page = $this->filtered($this->entries($roleIds), $data)
@@ -147,7 +159,7 @@ class LedgerController extends Controller
     private function filtered(Builder $query, array $filters): Builder
     {
         return $query
-            ->when($filters['type'] ?? null, fn (Builder $rows, string $type) => $rows->where('entry_type', $type))
+            ->when($filters['type'] ?? null, fn (Builder $rows, string $type) => $rows->where('entry_type', LedgerEntry::storedType($type)))
             ->when($filters['mode'] ?? null, fn (Builder $rows, string $mode) => $rows->where('payment_mode', $mode))
             ->when($filters['from'] ?? null, fn (Builder $rows, string $from) => $rows->where('entry_date', '>=', $from))
             ->when($filters['to'] ?? null, fn (Builder $rows, string $to) => $rows->where('entry_date', '<=', $to));
@@ -204,7 +216,7 @@ class LedgerController extends Controller
     }
 
     /**
-     * The entries posted to the given business roles, each with the running total of credits less debits up to and
+     * The entries posted to the given business roles, each with the running total of money received less money paid up to and
      * including it, worked out over the whole ledger in date order so narrowing the rows keeps each balance.
      *
      * @param  list<int>  $roleIds
@@ -221,12 +233,12 @@ class LedgerController extends Controller
     }
 
     /**
-     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
+     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, particulars: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
      */
     private function entrySummary(LedgerEntry $entry): array
     {
-        $received = $entry->entry_type !== 'debit';
-        $party = $received ? $entry->sender : $entry->receiver;
+        $received = $entry->entry_type === 'debit';
+        $party = $received ? $entry->receiver : $entry->sender;
         $mode = LedgerEntry::PAYMENT_MODES[$entry->payment_mode] ?? $entry->payment_mode;
         $amount = AccountBalance::amount(AccountBalance::cents($entry->amount));
         $label = fn (?PersonBankAccount $account): ?string => $account
@@ -234,15 +246,21 @@ class LedgerController extends Controller
             : null;
         $account = $label($entry->bankAccount);
         $partyAccount = $label($entry->partyBankAccount);
-        $counterpart = $party?->name ?? ($account === null ? 'cash' : 'unavailable person');
+        $counterpart = $party?->name ?? ($account === null ? null : 'unavailable person');
+        $particulars = ($received ? 'Received' : 'Paid').match (true) {
+            $counterpart !== null => ' by '.$counterpart,
+            $entry->payment_mode === 'cash' => ' in cash',
+            default => '',
+        };
 
         return [
             'id' => $entry->id,
             'transaction_date' => $entry->entry_date->format('Y-m-d'),
             'value_date' => null,
             'entry_type' => $received ? 'credit' : 'debit',
-            'entry_type_label' => LedgerEntry::ENTRY_TYPES[$received ? 'credit' : 'debit'],
-            'description' => implode(' · ', array_filter([($received ? 'Received from ' : 'Sent to ').$counterpart, $mode, $account, $entry->notes])),
+            'entry_type_label' => LedgerEntry::LEDGER_TYPES[$received ? 'credit' : 'debit'],
+            'description' => implode(' · ', array_filter([$particulars, $mode, $account, $entry->notes])),
+            'particulars' => $particulars,
             'reference' => null,
             'debit' => $received ? null : $amount,
             'credit' => $received ? $amount : null,
@@ -290,7 +308,7 @@ class LedgerController extends Controller
 
     /**
      * The business roles with their opening balances and entry totals, and the ledger totals across them. Each
-     * closing balance is the role's opening balance plus the amounts received less the amounts sent.
+     * closing balance is the role's opening balance plus the money received from the party less the money paid.
      *
      * @param  Collection<int, PersonClassification>  $roles
      * @return array{roles: list<array<string, mixed>>, entry_count: int, opening_balance: string, total_debit: string, total_credit: string, closing_balance: string}
@@ -299,7 +317,7 @@ class LedgerController extends Controller
     {
         $totals = LedgerEntry::query()->whereIn('person_classification_id', $roles->modelKeys() ?: [0])
             ->groupBy('person_classification_id')
-            ->selectRaw("person_classification_id, COUNT(*) AS `rows`, SUM(CASE WHEN entry_type = 'debit' THEN amount ELSE 0 END) AS debit, SUM(CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END) AS credit")
+            ->selectRaw('person_classification_id, '.self::TOTALS)
             ->get()->keyBy('person_classification_id');
         $opening = $debit = $credit = $count = 0;
         $listed = [];

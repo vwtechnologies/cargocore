@@ -29,6 +29,7 @@ export type LedgerPdfData = {
         transaction_date: string;
         entry_type?: "credit" | "debit";
         party_name?: string | null;
+        particulars?: string;
         payment_mode_label?: string;
         notes?: string | null;
         description: string;
@@ -147,7 +148,7 @@ export function ledgerDocument(
             label: "Type",
             width: 40,
             cell: (row) => ({
-                text: row.entry_type === "debit" ? "Sent" : "Received",
+                text: row.entry_type === "debit" ? "Paid" : "Received",
                 color: row.entry_type === "debit" ? debitColour : colours.brand,
                 bold: true,
             }),
@@ -156,12 +157,12 @@ export function ledgerDocument(
             label: "Particulars",
             width: "*",
             cell: (row) =>
-                row.party_name === undefined
+                row.particulars === undefined
                     ? { text: row.description }
                     : {
                           stack: [
                               {
-                                  text: `${row.entry_type === "debit" ? "Sent to" : "Received from"} ${row.party_name ?? "—"}`,
+                                  text: row.particulars,
                               },
                               ...(row.notes
                                   ? [
@@ -463,7 +464,7 @@ export function ledgerDocument(
                 columns: [
                     { text: "Ledger", fontSize: 11, bold: true, color: ink },
                     {
-                        text: "Amounts in PKR · Balance is the opening balance plus credits less debits",
+                        text: "Amounts in PKR · Balance is the opening balance plus money received (credits) less money paid (debits)",
                         alignment: "right",
                         fontSize: 7,
                         color: muted,

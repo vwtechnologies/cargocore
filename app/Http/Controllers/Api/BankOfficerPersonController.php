@@ -12,7 +12,8 @@ use Illuminate\Http\Request;
 
 /**
  * Personal Info lookups for the officer rows in the bank section: who is already listed, and a person's contacts to
- * fill the row from. Both need the right to add or edit bank officers.
+ * fill the row from. Both need the right to add or edit bank officers and to view people, and leave out contact
+ * fields hidden for the user.
  */
 class BankOfficerPersonController extends Controller
 {
@@ -27,7 +28,7 @@ class BankOfficerPersonController extends Controller
             'email' => ['nullable', 'string', 'max:255'],
         ]);
 
-        return response()->json(['data' => BankOfficerPeople::matches($input['name'] ?? null, $input['numbers'] ?? [], $input['email'] ?? null)]);
+        return response()->json(['data' => BankOfficerPeople::matches($request->user(), $input['name'] ?? null, $input['numbers'] ?? [], $input['email'] ?? null)]);
     }
 
     /** A person's active contacts, to fill an officer row with their numbers and email. */
@@ -36,18 +37,11 @@ class BankOfficerPersonController extends Controller
         $this->authorizeOfficers($request->user());
 
         return response()->json(['data' => $person->contacts()->where('status', true)->orderBy('id')->get()
-            ->map(fn (PersonContact $contact): array => [
-                'id' => $contact->id,
-                'label' => $contact->label,
-                'mobile' => $contact->mobile,
-                'phone' => $contact->phone,
-                'other_number' => $contact->other_number,
-                'email' => $contact->email,
-            ])->values()->all()]);
+            ->map(fn (PersonContact $contact): array => BankOfficerPeople::visibleContact($request->user(), $contact))->values()->all()]);
     }
 
     private function authorizeOfficers(User $user): void
     {
-        abort_unless($user->permits('banks.create') || $user->permits('banks.update'), 403, 'You do not have permission for this action.');
+        abort_unless(($user->permits('banks.create') || $user->permits('banks.update')) && $user->permits('people.view'), 403, 'You do not have permission for this action.');
     }
 }

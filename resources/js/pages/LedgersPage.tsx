@@ -102,6 +102,8 @@ export type LedgerEntry = {
     entry_type: "credit" | "debit";
     entry_type_label: string;
     description: string;
+    /** "Received by …" or "Paid by …", from the company's point of view. */
+    particulars: string;
     reference: string | null;
     debit: string | null;
     credit: string | null;
@@ -808,9 +810,9 @@ function CompanyLedger({
     /** The filters in force, in words, for the totals cards and the PDF. */
     const filterWords = [
         filters.type === "credit"
-            ? "Incoming (credit) only"
+            ? "Received (credit) only"
             : filters.type === "debit"
-              ? "Outgoing (debit) only"
+              ? "Paid (debit) only"
               : "",
         modeOption ? `${modeOption.label} only` : "",
         filters.from && filters.to
@@ -1106,8 +1108,8 @@ function CompanyLedger({
                                 {(
                                     [
                                         ["", "All"],
-                                        ["credit", "Incoming (Credit)"],
-                                        ["debit", "Outgoing (Debit)"],
+                                        ["credit", "Received (Credit)"],
+                                        ["debit", "Paid (Debit)"],
                                     ] as const
                                 ).map(([value, label]) => (
                                     <button
@@ -1236,12 +1238,7 @@ function CompanyLedger({
                                     sortKey: "party",
                                     render: (entry) => (
                                         <span className="ledger-particulars">
-                                            <strong>
-                                                {entry.entry_type === "debit"
-                                                    ? "Sent to "
-                                                    : "Received from "}
-                                                {display(entry.party_name)}
-                                            </strong>
+                                            <strong>{entry.particulars}</strong>
                                             {entry.notes && (
                                                 <small>{entry.notes}</small>
                                             )}
@@ -1341,14 +1338,14 @@ function CompanyLedger({
     );
 }
 
-/** A small coloured badge saying whether an entry was received (credit) or sent (debit). */
+/** A small coloured badge saying whether the company received the money (credit) or paid it (debit). */
 function EntryTypeBadge({ entry }: { entry: LedgerEntry }) {
     return (
         <span
             className={`category-badge ledger-type-badge ${entry.entry_type}`}
         >
             {entry.entry_type === "debit"
-                ? "Sent · Debit"
+                ? "Paid · Debit"
                 : "Received · Credit"}
         </span>
     );
@@ -1409,11 +1406,7 @@ function EntryDetails({
             open={entry !== null}
             onClose={onClose}
             title="Ledger Entry"
-            description={
-                entry
-                    ? `${entry.entry_type === "debit" ? "Sent to" : "Received from"} ${display(entry.party_name)}`
-                    : undefined
-            }
+            description={entry?.particulars}
         >
             {entry && (
                 <div className="ledger-entry-details">

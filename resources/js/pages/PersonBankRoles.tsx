@@ -12,6 +12,7 @@ import { api, managementApi } from "../lib/api";
 import { titleCaseLabel } from "../lib/labels";
 import {
     NEW_CONTACT,
+    fillFromContact,
     contactDetail,
     contactOptions,
     contactTitle,
@@ -36,16 +37,6 @@ type RoleValues = {
     status: boolean;
 };
 type Change = (key: keyof RoleValues, value: unknown) => void;
-
-/** Puts one of the person's contacts into the role, or clears the link so the numbers are saved as a new contact. */
-function fillFromContact(contact: PersonContact | null, change: Change) {
-    change("person_contact_id", contact?.id ?? null);
-    if (!contact) return;
-    change("contact_number", contact.mobile ?? "");
-    change("contact_number_2", contact.phone ?? "");
-    change("contact_number_3", contact.other_number ?? "");
-    change("email", contact.email ?? "");
-}
 
 const roleValues = (
     record: RecordData | undefined,
@@ -105,7 +96,9 @@ export function PersonBankRoles({ person }: { person: RecordData }) {
             managementApi<{ data: PersonContact[] }>(
                 `/api/v1/bank-officer-people/${person.id}/contacts`,
             ),
-        enabled: canCreate || canUpdate,
+        enabled:
+            (canCreate || canUpdate) &&
+            session.entities.people?.capabilities.view === true,
     });
     const personContacts = contacts.data?.data ?? [];
 

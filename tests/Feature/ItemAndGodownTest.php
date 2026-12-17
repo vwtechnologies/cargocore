@@ -8,6 +8,7 @@ use App\Models\Godown;
 use App\Models\Item;
 use App\Models\SubCompany;
 use App\Models\SubItem;
+use App\Models\UserFieldPermission;
 use Tests\ErpTestCase;
 
 class ItemAndGodownTest extends ErpTestCase
@@ -137,6 +138,26 @@ class ItemAndGodownTest extends ErpTestCase
             ->assertUnprocessable()
             ->assertJsonPath('errors.carry_rate.0', 'Carry rate can\'t be negative.')
             ->assertJsonValidationErrors('mall_rate');
+    }
+
+    public function test_carry_and_mall_rates_follow_the_users_field_rules(): void
+    {
+        $this->seed();
+        $item = Item::factory()->create();
+        $subItem = SubItem::create(['item_id' => $item->id, 'name' => 'Chiffon', 'carry_rate' => '1250.00', 'mall_rate' => '980.00', 'status' => true])->fresh();
+        $clerk = $this->operator(['items.view', 'items.update'], 'Store clerk');
+        UserFieldPermission::create(['user_id' => $clerk->id, 'entity' => 'sub-items', 'field' => 'carry_rate', 'access' => 'read']);
+        UserFieldPermission::create(['user_id' => $clerk->id, 'entity' => 'sub-items', 'field' => 'mall_rate', 'access' => 'hidden']);
+        $this->actingAs($clerk->fresh());
+        $url = '/api/v1/items/'.$item->id.'/sub-items/'.$subItem->id;
+
+        $row = $this->getJson($url)->assertOk()->json('data');
+        $this->assertSame('1250.00', $row['carry_rate']);
+        $this->assertArrayNotHasKey('mall_rate', $row);
+        $this->putJson($url, ['name' => 'Chiffon', 'carry_rate' => '1500', 'version' => $subItem->version])
+            ->assertUnprocessable()->assertJsonValidationErrors('carry_rate');
+        $this->putJson($url, ['name' => 'Silk Chiffon', 'carry_rate' => '1250.00', 'mall_rate' => '0', 'version' => $subItem->version])->assertOk();
+        $this->assertSame(['Silk Chiffon', '1250.00', '980.00'], [$subItem->fresh()->name, $subItem->fresh()->carry_rate, $subItem->fresh()->mall_rate]);
     }
 
     public function test_items_and_godowns_can_be_exported_as_csv(): void

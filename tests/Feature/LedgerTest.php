@@ -134,10 +134,10 @@ class LedgerTest extends ErpTestCase
     {
         $this->administrator();
         ['carry' => $carry, 'person' => $person, 'company' => $company] = $this->ledger();
-        LedgerEntry::factory()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-01', 'amount' => '100.00']);
-        LedgerEntry::factory()->sent()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-10', 'amount' => '40.00', 'payment_mode' => 'cheque']);
-        LedgerEntry::factory()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-20', 'amount' => '60.00', 'payment_mode' => 'card']);
-        LedgerEntry::factory()->sent()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-12-01', 'amount' => '10.00']);
+        LedgerEntry::factory()->sent()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-01', 'amount' => '100.00']);
+        LedgerEntry::factory()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-10', 'amount' => '40.00', 'payment_mode' => 'cheque']);
+        LedgerEntry::factory()->sent()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-11-20', 'amount' => '60.00', 'payment_mode' => 'card']);
+        LedgerEntry::factory()->create(['person_classification_id' => $carry->id, 'entry_date' => '2026-12-01', 'amount' => '10.00']);
         $url = "/api/v1/ledgers/people/{$person->id}/companies/{$company->id}?role={$carry->id}&";
 
         $this->getJson($url.'type=debit')->assertOk()

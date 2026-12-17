@@ -103,10 +103,12 @@ class LedgerVoucherTest extends ErpTestCase
             ->json('data');
         $this->assertDatabaseHas('ledger_entries', ['sender_person_id' => $this->party->id, 'receiver_person_id' => $this->owner->id, 'entry_type' => 'debit', 'person_bank_account_id' => $this->bank->id]);
         $this->getJson($this->ledgerUrl())->assertOk()
-            ->assertJsonPath('data.summary.total_debit', '200000.00')
+            ->assertJsonPath('data.summary.total_credit', '200000.00')
+            ->assertJsonPath('data.summary.closing_balance', '200000.00')
+            ->assertJsonPath('data.entries.0.entry_type_label', 'Received')
             ->assertJsonPath('data.entries.0.voucher_id', $saved['id'])
             ->assertJsonPath('data.entries.0.bank_comment', 'IBFT NASIR')
-            ->assertJsonPath('data.entries.0.description', 'Sent to Our Business · Bank transfer · Our Current · '.$this->bank->account_number.' · Advance');
+            ->assertJsonPath('data.entries.0.description', 'Received by Our Business · Bank transfer · Our Current · '.$this->bank->account_number.' · Advance');
 
         $entryId = $saved['lines'][0]['id'];
         $this->getJson("/api/v1/ledgers/entries/{$entryId}/voucher")->assertOk()->assertJsonPath('data.id', $saved['id']);
@@ -121,8 +123,8 @@ class LedgerVoucherTest extends ErpTestCase
             ->assertJsonPath('data.combine_bank', true);
 
         $this->assertSame(2, LedgerEntry::where('ledger_voucher_id', $saved['id'])->count());
-        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_debit', '200000.00');
-        $this->getJson($this->ledgerUrl()."?role={$this->carry->id}")->assertOk()->assertJsonPath('data.summary.total_debit', '50000.00');
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '200000.00');
+        $this->getJson($this->ledgerUrl()."?role={$this->carry->id}")->assertOk()->assertJsonPath('data.summary.total_credit', '50000.00');
         $this->putJson("/api/v1/ledgers/vouchers/{$saved['id']}", $this->voucher([$this->line()], ['version' => $saved['version']]))->assertStatus(409);
         $this->assertSame(['create', 'update'], AuditEvent::where('entity', 'ledger-vouchers')->orderBy('id')->pluck('action')->all());
 

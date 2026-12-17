@@ -301,7 +301,7 @@ class RecordService
             $data = array_merge($data, $parent);
             DomainRules::check($entity, $data, $record, $request->user());
             if ($officerOptions !== null) {
-                $data['person_contact_id'] = BankOfficerPeople::syncContact($record, $data, $officerOptions);
+                $data['person_contact_id'] = BankOfficerPeople::syncContact($request->user(), $record, $data, $officerOptions);
             }
             if ($entity === 'countries') {
                 $data['display_sequence'] = CountryOrder::prepare($record, isset($data['display_sequence']) ? (int) $data['display_sequence'] : null);
@@ -361,7 +361,7 @@ class RecordService
             }
             Audit::record($id ? 'update' : 'create', $entity, $record->id, $before, $after, $this->companyId($entity, $record), $record->name ?? $record->code);
             if ($record instanceof PersonContact) {
-                BankOfficerPeople::syncOfficers($record);
+                BankOfficerPeople::syncOfficers($request->user(), $record);
             }
 
             return $record->refresh();

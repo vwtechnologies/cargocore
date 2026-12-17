@@ -18,6 +18,19 @@ class LedgerEntry extends Record
     /** Whether the person whose ledger it is received the money or sent it. */
     public const ENTRY_TYPES = ['credit' => 'Received', 'debit' => 'Sent'];
 
+    /**
+     * How a ledger shows each entry, from the company's point of view: money the company received from the party
+     * (the party's stored debit) is a credit, and money the company paid the party (the party's stored credit) is a
+     * debit.
+     */
+    public const LEDGER_TYPES = ['credit' => 'Received', 'debit' => 'Paid'];
+
+    /** The stored entry type behind a ledger type. The two views are opposite sides of the same money. */
+    public static function storedType(string $ledgerType): string
+    {
+        return $ledgerType === 'credit' ? 'debit' : 'credit';
+    }
+
     /** The person whose ledger the entry is on. */
     public function ledgerPersonId(): int
     {
