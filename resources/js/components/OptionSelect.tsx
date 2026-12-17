@@ -150,20 +150,32 @@ export function OptionSelect({
                     maxWidth={columns ? 760 : undefined}
                     onKeyDown={moveOptionFocus}
                 >
-                    <input
-                        placeholder={searchPlaceholder}
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        aria-label={`Search ${label}`}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                                event.preventDefault();
-                                if (matches[0]) {
-                                    choose(matches[0].value);
+                    <div className="reference-search">
+                        <input
+                            placeholder={searchPlaceholder}
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            aria-label={`Search ${label}`}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    if (matches[0]) {
+                                        choose(matches[0].value);
+                                    }
                                 }
-                            }
-                        }}
-                    />
+                            }}
+                        />
+                        {clearable && selected && (
+                            <button
+                                type="button"
+                                className="reference-clear"
+                                title="Clear selection"
+                                onClick={() => choose(null)}
+                            >
+                                <X size={13} aria-hidden="true" /> Clear
+                            </button>
+                        )}
+                    </div>
                     <div
                         className="reference-options"
                         style={
@@ -183,18 +195,6 @@ export function OptionSelect({
                                     <span key={column}>{column}</span>
                                 ))}
                             </div>
-                        )}
-                        {clearable && selected && (
-                            <button
-                                type="button"
-                                data-reference-option
-                                onClick={() => choose(null)}
-                            >
-                                <span>
-                                    <X size={12} aria-hidden="true" /> Clear
-                                    selection
-                                </span>
-                            </button>
                         )}
                         {matches.map((option) => (
                             <button

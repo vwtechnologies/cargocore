@@ -5172,8 +5172,39 @@ body {
 }
 
 .reference-popover > input,
+.reference-popover > .reference-search,
 .reference-popover > .reference-done {
     flex-shrink: 0;
+}
+/* The search box, with a Clear button beside it once something is picked, so clearing never sits inside the list. */
+.reference-search {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+.reference-search > input {
+    flex: 1;
+    min-width: 0;
+}
+.reference-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.reference-clear:hover,
+.reference-clear:focus-visible {
+    border-color: #e3b5b5;
+    background: #fdf2f2;
+    color: #b42318;
 }
 .reference-popover > .reference-options {
     min-height: 0;
