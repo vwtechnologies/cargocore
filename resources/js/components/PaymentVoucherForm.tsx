@@ -14,7 +14,7 @@ import { ReferenceSelect } from "./ReferenceSelect";
 import { OptionSelect, type SelectOption } from "./OptionSelect";
 import { AlertCircle, Check, Plus, Trash2 } from "./icons";
 
-export type VoucherDirection = "received" | "paid";
+export type VoucherDirection = "received" | "paid" | "transfer";
 export type PaymentMode = "cash" | "bank" | "cheque" | "card";
 
 /** Which side the form was opened from: splitting a line combines that side. */
@@ -38,7 +38,7 @@ type VoucherLine = {
     company_id: number | null;
     company_code: string | null;
     company_name: string | null;
-    person_classification_id: number;
+    person_classification_id: number | null;
     role_name: string | null;
     person_bank_account_id: number | null;
     bank_label: string | null;
@@ -194,6 +194,17 @@ function shortDate(value: string): string {
         month: "short",
         year: "numeric",
     }).format(new Date(`${value}T00:00:00`));
+}
+
+/** Whether a line accounts for a statement row, on either of its accounts. */
+function onStatementRow(
+    line: Pick<FormLine, "bank_statement_line_id" | "party_statement_line_id">,
+    rowId: number,
+): boolean {
+    return (
+        line.bank_statement_line_id === rowId ||
+        line.party_statement_line_id === rowId
+    );
 }
 
 function emptyLine(mode: PaymentMode): FormLine {
@@ -366,15 +377,17 @@ function VoucherForm({
         const banks: Record<number, string> = {};
         voucher?.lines.forEach((line) => {
             if (line.party_name) names[line.party_person_id] = line.party_name;
-            khatas[line.person_classification_id] = khataOption(
-                line.person_classification_id,
-                line.role_name,
-                {
-                    id: line.company_id,
-                    code: line.company_code,
-                    name: line.company_name,
-                },
-            );
+            if (line.person_classification_id !== null) {
+                khatas[line.person_classification_id] = khataOption(
+                    line.person_classification_id,
+                    line.role_name,
+                    {
+                        id: line.company_id,
+                        code: line.company_code,
+                        name: line.company_name,
+                    },
+                );
+            }
             if (line.party_bank_account_id && line.party_bank_label) {
                 partyBanks[line.party_bank_account_id] = line.party_bank_label;
             }
@@ -385,6 +398,7 @@ function VoucherForm({
         return { names, khatas, partyBanks, banks };
     }, [voucher]);
 
+    const transfer = direction === "transfer";
     const partyIds = [
         ...new Set(
             lines
@@ -441,11 +455,14 @@ function VoucherForm({
         if (row) {
             return { row, available: cents(row.unassigned) ?? 0 };
         }
-        const saved = voucher?.lines.find((line) => line.bank_statement_line);
-        if (!saved?.bank_statement_line) return null;
-        const savedRow = saved.bank_statement_line;
+        const saved = voucher?.lines.find(
+            (line) => line.bank_statement_line ?? line.party_statement_line,
+        );
+        const savedRow =
+            saved?.bank_statement_line ?? saved?.party_statement_line;
+        if (!savedRow) return null;
         const mine = voucher!.lines
-            .filter((line) => line.bank_statement_line_id === savedRow.id)
+            .filter((line) => onStatementRow(line, savedRow.id))
             .reduce((sum, line) => sum + (cents(line.amount) ?? 0), 0);
         return {
             row: savedRow,
@@ -455,14 +472,79 @@ function VoucherForm({
     /** Combined bank lines share the first linked line's statement row. */
     const rowLinked =
         statement !== null &&
-        lines.some((line) => line.bank_statement_line_id === statement.row.id);
+        lines.some((line) => onStatementRow(line, statement.row.id));
     const onRow = !statement
         ? []
         : combineBank && rowLinked
           ? lines
-          : lines.filter(
-                (line) => line.bank_statement_line_id === statement.row.id,
-            );
+          : lines.filter((line) => onStatementRow(line, statement.row.id));
+    /** On a transfer opened from a deposit, the statement's account is the one the money reached. */
+    const rowSide: "bank" | "party" | null = !locked
+        ? null
+        : transfer && row?.flow === "in"
+          ? "party"
+          : "bank";
+
+    /**
+     * Switches between received, paid and transfer. A statement row being assigned stays on its account: as the
+     * bank for a payment, and on a transfer as the account the money left (withdrawal) or reached (deposit).
+     */
+    function changeDirection(next: VoucherDirection) {
+        const leaving = transfer && next !== "transfer";
+        setDirection(next);
+        if (next === "transfer") {
+            setCombineParty(false);
+        }
+        setLines((current) =>
+            current.map((line, index) => {
+                let changed: FormLine = {
+                    ...line,
+                    payment_mode:
+                        next === "transfer" ? "bank" : line.payment_mode,
+                };
+                /* A transfer is posted to the holder's khata; a payment needs the party picked again. */
+                if (next === "transfer") {
+                    const holder =
+                        holderOf(setup, line.person_bank_account_id) ??
+                        holderOf(setup, line.party_bank_account_id);
+                    if (holder !== null && holder !== line.party_person_id) {
+                        changed = {
+                            ...changed,
+                            party_person_id: holder,
+                            person_classification_id: null,
+                        };
+                    }
+                } else if (leaving) {
+                    changed = {
+                        ...changed,
+                        party_person_id: prefill?.partyPersonId ?? null,
+                        person_classification_id: prefill?.khataId ?? null,
+                        party_bank_account_id: null,
+                        party_statement_line_id: null,
+                    };
+                }
+                if (!locked || index !== 0 || row?.flow !== "in") {
+                    return changed;
+                }
+                if (next === "transfer") {
+                    return {
+                        ...changed,
+                        person_bank_account_id: null,
+                        bank_statement_line_id: null,
+                        party_bank_account_id: prefill?.bankAccountId ?? null,
+                        party_statement_line_id: row.id,
+                    };
+                }
+                return {
+                    ...changed,
+                    person_bank_account_id: prefill?.bankAccountId ?? null,
+                    bank_statement_line_id: row.id,
+                    party_bank_account_id: null,
+                    party_statement_line_id: null,
+                };
+            }),
+        );
+    }
     const allocated = onRow.reduce(
         (sum, line) => sum + (cents(line.amount) ?? 0),
         0,
@@ -473,6 +555,11 @@ function VoucherForm({
         0,
     );
 
+    /** On a transfer the "bank side" is both accounts and their holder. */
+    const bankFields: readonly (keyof FormLine)[] = transfer
+        ? [...BANK_FIELDS, "party_bank_account_id", "party_person_id"]
+        : BANK_FIELDS;
+
     function update(index: number, changes: Partial<FormLine>) {
         setLines((current) =>
             current.map((line, at) => {
@@ -481,7 +568,7 @@ function VoucherForm({
                     return applyChanges(line, changes);
                 }
                 if (combineBank && index === 0) {
-                    BANK_FIELDS.forEach((field) => {
+                    bankFields.forEach((field) => {
                         if (field in changes) {
                             Object.assign(shared, { [field]: changes[field] });
                         }
@@ -541,7 +628,7 @@ function VoucherForm({
         if (!on) return;
         setLines((current) => {
             const first = current[0];
-            const fields = side === "bank" ? BANK_FIELDS : PARTY_FIELDS;
+            const fields = side === "bank" ? bankFields : PARTY_FIELDS;
             return current.map((line, index) => {
                 if (index === 0) return line;
                 const shared: Partial<FormLine> = {};
@@ -557,8 +644,11 @@ function VoucherForm({
     function addLine() {
         const bank = combineBank || openedFrom === "bank";
         const party = combineParty || openedFrom === "party";
-        if (openedFrom === "bank") setCombineBank(true);
-        else setCombineParty(true);
+        /* A split transfer starts with the same two accounts; each line is matched on the statements by itself. */
+        if (!transfer) {
+            if (openedFrom === "bank") setCombineBank(true);
+            else setCombineParty(true);
+        }
         setLines((current) => {
             const first = current[0];
             const line = emptyLine(first?.payment_mode ?? defaultMode);
@@ -567,7 +657,14 @@ function VoucherForm({
                 line.payment_mode = first.payment_mode;
                 line.bank_comment = first.bank_comment;
             }
-            if (first && party) {
+            if (first && transfer) {
+                line.person_bank_account_id = first.person_bank_account_id;
+                line.party_bank_account_id = first.party_bank_account_id;
+                line.party_person_id = first.party_person_id;
+                line.person_classification_id = first.person_classification_id;
+                line.payment_mode = "bank";
+            }
+            if (first && party && !transfer) {
                 line.party_person_id = first.party_person_id;
                 line.party_bank_account_id = first.party_bank_account_id;
                 line.party_comment = first.party_comment;
@@ -609,6 +706,19 @@ function VoucherForm({
         if (!entryDate) return "Enter the date.";
         for (const [index, line] of lines.entries()) {
             const label = lines.length > 1 ? `line ${index + 1}` : "the line";
+            if (transfer) {
+                if (line.person_bank_account_id === null)
+                    return `Select the account the money left on ${label}.`;
+                if (line.party_bank_account_id === null)
+                    return `Select the account the money reached on ${label}.`;
+                if (line.person_bank_account_id === line.party_bank_account_id)
+                    return `Choose two different accounts on ${label}.`;
+                if (line.person_classification_id === null)
+                    return `Select the holder's khata on ${label}.`;
+                if (!((cents(line.amount) ?? 0) > 0))
+                    return `Enter the amount on ${label}.`;
+                continue;
+            }
             if (line.party_person_id === null)
                 return `Select the party on ${label}.`;
             if (line.person_classification_id === null)
@@ -636,7 +746,8 @@ function VoucherForm({
                         entry_date: entryDate,
                         direction,
                         combine_bank: combineBank && lines.length > 1,
-                        combine_party: combineParty && lines.length > 1,
+                        combine_party:
+                            !transfer && combineParty && lines.length > 1,
                         ...(voucher ? { version: voucher.version } : {}),
                         lines: lines.map((line) => ({
                             id: line.id,
@@ -657,7 +768,15 @@ function VoucherForm({
                 },
             ),
         onSuccess: (response) => {
-            toast.success(voucher ? "Payment updated" : "Payment saved");
+            toast.success(
+                transfer
+                    ? voucher
+                        ? "Transfer updated"
+                        : "Transfer saved"
+                    : voucher
+                      ? "Payment updated"
+                      : "Payment saved",
+            );
             [
                 "ledger-company",
                 "ledger-person",
@@ -746,11 +865,13 @@ function VoucherForm({
             open
             wide
             onClose={() => !save.isPending && onClose()}
-            title={title}
+            title={transfer ? `${voucher ? "Edit" : "New"} Transfer` : title}
             description={
                 direction === "received"
                     ? "Money received into the bank (or as cash) from each party, posted to the party's khata."
-                    : "Money paid out of the bank (or as cash) to each party, posted to the party's khata."
+                    : direction === "paid"
+                      ? "Money paid out of the bank (or as cash) to each party, posted to the party's khata."
+                      : "Money moved between two bank accounts of the same holder. It shows in the holder's khata as paid out of one account and received into the other, so the balance stays the same."
             }
         >
             <form
@@ -774,21 +895,29 @@ function VoucherForm({
                         >
                             {(
                                 [
-                                    ["received", "Received"],
-                                    ["paid", "Paid"],
+                                    ["received", "Received", "company"],
+                                    ["paid", "Paid", "cheque"],
+                                    ["transfer", "Transfer", "bank"],
                                 ] as const
-                            ).map(([key, label]) => (
+                            ).map(([key, label, tone]) => (
                                 <label
                                     key={key}
-                                    className={`category-badge ${key === "received" ? "company" : "cheque"}`}
+                                    className={`category-badge ${tone}`}
                                 >
                                     <input
                                         type="radio"
                                         name="voucher-direction"
                                         value={key}
                                         checked={direction === key}
-                                        disabled={locked}
-                                        onChange={() => setDirection(key)}
+                                        disabled={
+                                            locked &&
+                                            key !== "transfer" &&
+                                            key !==
+                                                (row?.flow === "in"
+                                                    ? "received"
+                                                    : "paid")
+                                        }
+                                        onChange={() => changeDirection(key)}
                                     />
                                     {label}
                                 </label>
@@ -823,9 +952,11 @@ function VoucherForm({
                                     combine("bank", event.target.checked)
                                 }
                             />
-                            Same bank on every line
+                            {transfer
+                                ? "Same accounts on every line"
+                                : "Same bank on every line"}
                         </label>
-                        <label>
+                        <label hidden={transfer}>
                             <input
                                 type="checkbox"
                                 checked={combineParty}
@@ -900,11 +1031,16 @@ function VoucherForm({
                                     undefined
                             }
                             known={known}
+                            transfer={transfer}
                             bankLocked={
                                 (combineBank && index > 0) ||
-                                (locked && index === 0)
+                                (rowSide === "bank" && index === 0)
                             }
-                            partyLocked={combineParty && index > 0}
+                            partyLocked={
+                                (transfer ? combineBank : combineParty) &&
+                                index > 0
+                            }
+                            toLocked={rowSide === "party" && index === 0}
                             errors={errors}
                             onChange={(changes) => update(index, changes)}
                             onRemove={() => removeLine(index)}
@@ -974,7 +1110,11 @@ function VoucherForm({
                         ) : (
                             <Check size={14} aria-hidden="true" />
                         )}
-                        {voucher ? "Save Changes" : "Save Payment"}
+                        {voucher
+                            ? "Save Changes"
+                            : transfer
+                              ? "Save Transfer"
+                              : "Save Payment"}
                     </button>
                 </div>
             </form>
@@ -998,8 +1138,10 @@ function VoucherLineFields({
     options,
     loadingOptions,
     known,
+    transfer,
     bankLocked,
     partyLocked,
+    toLocked,
     errors,
     onChange,
     onRemove,
@@ -1016,8 +1158,10 @@ function VoucherLineFields({
         partyBanks: Record<number, string>;
         banks: Record<number, string>;
     };
+    transfer: boolean;
     bankLocked: boolean;
     partyLocked: boolean;
+    toLocked: boolean;
     errors: Record<string, string[]>;
     onChange: (changes: Partial<FormLine>) => void;
     onRemove: () => void;
@@ -1097,7 +1241,29 @@ function VoucherLineFields({
     const modeIndex = setup.payment_modes.findIndex(
         (mode) => mode.key === line.payment_mode,
     );
-    const linked = line.bank_statement_line_id !== null;
+    const linked =
+        line.bank_statement_line_id !== null ||
+        line.party_statement_line_id !== null;
+
+    if (transfer) {
+        return (
+            <TransferLineFields
+                index={index}
+                count={count}
+                line={line}
+                setup={setup}
+                known={known}
+                khatas={khatas}
+                loadingOptions={loadingOptions}
+                linked={linked}
+                fromLocked={bankLocked}
+                toLocked={toLocked || partyLocked}
+                error={error}
+                onChange={onChange}
+                onRemove={onRemove}
+            />
+        );
+    }
 
     return (
         <fieldset className="ledger-entry-side payment-voucher-line">
@@ -1301,6 +1467,258 @@ function VoucherLineFields({
                         }
                     />
                     {error("party_comment")}
+                </div>
+            </div>
+        </fieldset>
+    );
+}
+
+/** The person who holds a bank account, when the account is one the form lists. */
+function holderOf(
+    setup: BankAccountsResponse,
+    accountId: number | null,
+): number | null {
+    if (accountId === null) return null;
+    return (
+        setup.bank_accounts.find((account) => account.id === accountId)
+            ?.person_id ?? null
+    );
+}
+
+/** The bank accounts a transfer can use, named with their holder; each side lists only the other side's holder's accounts. */
+function transferAccounts(
+    setup: BankAccountsResponse,
+    known: Record<number, string>,
+    selected: number | null,
+    other: number | null,
+): SelectOption[] {
+    const holder = setup.bank_accounts.find(
+        (account) => account.id === other,
+    )?.person_id;
+    const options: SelectOption[] = setup.bank_accounts
+        .filter(
+            (account) =>
+                account.id !== other &&
+                (holder === undefined || account.person_id === holder),
+        )
+        .map((account) => ({
+            value: account.id,
+            label: account.account_title ?? "Untitled account",
+            cells: [
+                account.person_name,
+                account.account_number,
+                account.bank_short_name || account.bank_name,
+                account.branch_name,
+            ],
+            keywords: account.bank_name ?? undefined,
+        }));
+    if (
+        selected !== null &&
+        !options.some((item) => item.value === selected) &&
+        known[selected]
+    ) {
+        options.push({ value: selected, label: known[selected] });
+    }
+    return options;
+}
+
+function TransferLineFields({
+    index,
+    count,
+    line,
+    setup,
+    known,
+    khatas,
+    loadingOptions,
+    linked,
+    fromLocked,
+    toLocked,
+    error,
+    onChange,
+    onRemove,
+}: {
+    index: number;
+    count: number;
+    line: FormLine;
+    setup: BankAccountsResponse;
+    known: {
+        banks: Record<number, string>;
+        partyBanks: Record<number, string>;
+    };
+    /** The holder's khatas; both sides of the transfer are posted to the one picked. */
+    khatas: SelectOption[];
+    loadingOptions: boolean;
+    linked: boolean;
+    fromLocked: boolean;
+    toLocked: boolean;
+    error: (field: string) => React.ReactNode;
+    onChange: (changes: Partial<FormLine>) => void;
+    onRemove: () => void;
+}) {
+    const id = (field: string) => `voucher-line-${line.key}-${field}`;
+    const columns = ["Account", "Holder", "Account No.", "Bank", "Branch"];
+    const from = transferAccounts(
+        setup,
+        { ...known.partyBanks, ...known.banks },
+        line.person_bank_account_id,
+        line.party_bank_account_id,
+    );
+    const to = transferAccounts(
+        setup,
+        { ...known.banks, ...known.partyBanks },
+        line.party_bank_account_id,
+        line.person_bank_account_id,
+    );
+
+    /** Picking an account sets the holder whose khata the transfer goes to; an account of another holder clears the other side. */
+    function pickAccount(
+        side: "person_bank_account_id" | "party_bank_account_id",
+        next: number | null,
+    ) {
+        const other =
+            side === "person_bank_account_id"
+                ? "party_bank_account_id"
+                : "person_bank_account_id";
+        const holder =
+            holderOf(setup, next) ??
+            holderOf(setup, line[other]) ??
+            line.party_person_id;
+        const otherHolder = holderOf(setup, line[other]);
+        onChange({
+            [side]: next,
+            [other]:
+                otherHolder !== null && otherHolder !== holder
+                    ? null
+                    : line[other],
+            party_person_id: holder,
+        });
+    }
+
+    return (
+        <fieldset className="ledger-entry-side payment-voucher-line">
+            <legend>
+                {count > 1 ? `Line ${index + 1}` : "Transfer"}
+                {linked && (
+                    <span className="payment-voucher-linked">On statement</span>
+                )}
+            </legend>
+            {count > 1 && (
+                <button
+                    type="button"
+                    className="icon-button payment-voucher-remove"
+                    aria-label={`Remove line ${index + 1}`}
+                    title="Remove line"
+                    onClick={onRemove}
+                >
+                    <Trash2 size={15} />
+                </button>
+            )}
+            <div className="form-grid payment-voucher-grid">
+                <div className="field">
+                    <label htmlFor={id("bank")}>
+                        From Account <span className="required">*</span>
+                    </label>
+                    <OptionSelect
+                        id={id("bank")}
+                        label="From account"
+                        placeholder="The account the money left"
+                        searchPlaceholder="Search bank accounts…"
+                        columns={columns}
+                        disabled={fromLocked}
+                        clearable={!fromLocked}
+                        value={line.person_bank_account_id}
+                        options={from}
+                        onChange={(next) =>
+                            pickAccount("person_bank_account_id", next)
+                        }
+                    />
+                    {error("person_bank_account_id")}
+                    {error("bank_statement_line_id")}
+                </div>
+                <div className="field">
+                    <label htmlFor={id("party-bank")}>
+                        To Account <span className="required">*</span>
+                    </label>
+                    <OptionSelect
+                        id={id("party-bank")}
+                        label="To account"
+                        placeholder="The account the money reached"
+                        searchPlaceholder="Search bank accounts…"
+                        columns={columns}
+                        disabled={toLocked}
+                        clearable={!toLocked}
+                        value={line.party_bank_account_id}
+                        options={to}
+                        onChange={(next) =>
+                            pickAccount("party_bank_account_id", next)
+                        }
+                    />
+                    {error("party_bank_account_id")}
+                    {error("party_statement_line_id")}
+                </div>
+                <div className="field">
+                    <label htmlFor={id("khata")}>
+                        Holder's Khata <span className="required">*</span>
+                    </label>
+                    <OptionSelect
+                        id={id("khata")}
+                        label="Holder's khata"
+                        placeholder={
+                            line.party_person_id === null
+                                ? "Select an account first"
+                                : loadingOptions
+                                  ? "Loading…"
+                                  : khatas.length
+                                    ? "Select company and business role"
+                                    : "The holder has no active khata"
+                        }
+                        searchPlaceholder="Search khatas…"
+                        disabled={
+                            line.party_person_id === null || !khatas.length
+                        }
+                        value={line.person_classification_id}
+                        options={khatas}
+                        onChange={(next) =>
+                            onChange({ person_classification_id: next })
+                        }
+                    />
+                    {error("party_person_id")}
+                    {error("person_classification_id")}
+                </div>
+                <div className="field">
+                    <label htmlFor={id("amount")}>
+                        Amount (PKR) <span className="required">*</span>
+                    </label>
+                    <input
+                        id={id("amount")}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        value={line.amount}
+                        onChange={(event) =>
+                            onChange({
+                                amount: event.target.value.replace(
+                                    /[^\d.]/g,
+                                    "",
+                                ),
+                            })
+                        }
+                    />
+                    {error("amount")}
+                </div>
+                <div className="field">
+                    <label htmlFor={id("bank-comment")}>Comment</label>
+                    <input
+                        id={id("bank-comment")}
+                        type="text"
+                        maxLength={1000}
+                        placeholder="Optional"
+                        value={line.bank_comment}
+                        onChange={(event) =>
+                            onChange({ bank_comment: event.target.value })
+                        }
+                    />
+                    {error("bank_comment")}
                 </div>
             </div>
         </fieldset>

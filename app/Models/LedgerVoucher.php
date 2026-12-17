@@ -13,8 +13,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class LedgerVoucher extends Record
 {
-    /** Which way the money moved, from the bank's (or cash's) side. */
-    public const DIRECTIONS = ['received' => 'Received', 'paid' => 'Paid'];
+    /**
+     * Which way the money moved, from the bank's (or cash's) side. A transfer moves money between two bank accounts
+     * of the same holder: it leaves the first (`person_bank_account_id`) and reaches the second
+     * (`party_bank_account_id`), with no khata.
+     */
+    public const DIRECTIONS = ['received' => 'Received', 'paid' => 'Paid', 'transfer' => 'Transfer'];
 
     protected function casts(): array
     {
@@ -26,10 +30,18 @@ class LedgerVoucher extends Record
         ];
     }
 
-    /** The ledger entry type of each line: the party sent the money the bank received, and received what it paid. */
+    /**
+     * The ledger entry type of each line: the party sent the money the bank received, and received what it paid.
+     * A transfer is a credit, so the money flows out of the first account and into the second.
+     */
     public function entryType(): string
     {
-        return $this->direction === 'received' ? 'debit' : 'credit';
+        return self::entryTypeFor($this->direction);
+    }
+
+    public static function entryTypeFor(string $direction): string
+    {
+        return $direction === 'received' ? 'debit' : 'credit';
     }
 
     public function entries(): HasMany

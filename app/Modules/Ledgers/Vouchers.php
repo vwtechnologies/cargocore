@@ -7,6 +7,7 @@ use App\Models\LedgerEntry;
 use App\Models\LedgerVoucher;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
+use App\Models\PersonClassification;
 use App\Models\User;
 use App\Modules\Access\Access;
 use App\Modules\BankStatements\AccountBalance;
@@ -29,6 +30,10 @@ use Illuminate\Validation\Rule;
  *   With the bank side combined, lines added to an entry already linked to a row share that row.
  * - On a closed or backdated date, new money must match an unassigned bank statement row. Moving the same money
  *   between parties or accounts on that date is still allowed.
+ * - A transfer moves money between two bank accounts of the same holder. Each line posts two entries to the
+ *   holder's khata, paid out of the first account and received into the second, so the transfer shows in the
+ *   holder's ledger while the khata balance stays the same. Each entry is matched on its own account's statement.
+ *   The form still shows the pair as one line, with the paid-out entry's id.
  */
 class Vouchers
 {
@@ -74,27 +79,35 @@ class Vouchers
         ]);
 
         return DB::transaction(function () use ($user, $voucher, $data): LedgerVoucher {
-            $previous = collect();
+            $stored = collect();
             if ($voucher !== null) {
                 $voucher = LedgerVoucher::lockForUpdate()->findOrFail($voucher->id);
                 abort_if($voucher->version !== (int) $data['version'], 409, 'This entry was changed by someone else. Reload it before saving.');
-                $previous = $voucher->entries()->get()->keyBy('id');
+                $stored = $voucher->entries()->get()->keyBy('id');
             }
-            $entryType = $data['direction'] === 'received' ? 'debit' : 'credit';
+            $previous = collect(self::formEntries($stored->all()))->keyBy('id');
+            $received = $stored->filter(fn (LedgerEntry $entry): bool => $entry->transfer_entry_id !== null)->keyBy('transfer_entry_id');
+            $entryType = LedgerVoucher::entryTypeFor($data['direction']);
+            $transfer = $data['direction'] === 'transfer';
+            if ($transfer) {
+                $data['combine_party'] = false;
+            }
             $lines = [];
             foreach (array_values($data['lines']) as $index => $line) {
                 $before = null;
                 if (! empty($line['id'])) {
                     $before = $previous->get((int) $line['id']) ?? DomainRules::fail("lines.{$index}.id", 'This line is not part of the entry. Reload it before saving.');
                 }
-                $lines[] = self::resolve($user, $index, $line, $before, $entryType, $data['entry_date']);
+                $lines[] = $transfer
+                    ? self::resolveTransfer($user, $index, $line, $before)
+                    : self::resolve($user, $index, $line, $before, $entryType, $data['entry_date']);
             }
             self::checkCombined($data, $lines);
             self::linkStatementLines($user, $data, $lines, $entryType, $voucher?->id);
             self::checkAllocations($lines, $voucher?->id);
             self::checkDates($data, $lines, $voucher, $previous);
 
-            $before = $voucher ? self::snapshot($voucher, $previous->values()->all()) : [];
+            $before = $voucher ? self::snapshot($voucher, $stored->values()->all()) : [];
             $voucher ??= new LedgerVoucher(['created_by' => $user->id]);
             $voucher->fill([
                 'entry_date' => $data['entry_date'],
@@ -109,21 +122,42 @@ class Vouchers
             $voucher->save();
 
             $kept = [];
-            foreach ($lines as $line) {
-                $entry = $line['before'] ?? new LedgerEntry(['created_by' => $user->id]);
+            $store = function (?LedgerEntry $entry, string $type, array $values) use ($user, $voucher, $data, &$kept): LedgerEntry {
+                $entry ??= new LedgerEntry(['created_by' => $user->id]);
                 $entry->fill([
                     'ledger_voucher_id' => $voucher->id,
+                    'transfer_entry_id' => null,
                     'entry_date' => $data['entry_date'],
-                    'entry_type' => $entryType,
-                    ...$line['values'],
+                    'entry_type' => $type,
+                    ...$values,
                 ]);
                 if ($entry->exists && $entry->isDirty()) {
                     $entry->version++;
                 }
                 $entry->save();
                 $kept[] = $entry->id;
+
+                return $entry;
+            };
+            foreach ($lines as $line) {
+                $entry = $line['before'] === null ? null : $stored->get($line['before']->id);
+                if (! $transfer) {
+                    $store($entry, $entryType, $line['values']);
+
+                    continue;
+                }
+                $values = $line['values'];
+                $paid = $store($entry, $entryType, [...$values, 'party_bank_account_id' => null, 'party_statement_line_id' => null]);
+                $store($entry === null ? null : $received->get($entry->id), LedgerVoucher::entryTypeFor('received'), [
+                    ...$values,
+                    'transfer_entry_id' => $paid->id,
+                    'person_bank_account_id' => $values['party_bank_account_id'],
+                    'bank_statement_line_id' => $values['party_statement_line_id'],
+                    'party_bank_account_id' => null,
+                    'party_statement_line_id' => null,
+                ]);
             }
-            $removed = $previous->except($kept);
+            $removed = $stored->except($kept);
             $removed->each(fn (LedgerEntry $entry) => $entry->delete());
 
             $voucher->unsetRelation('entries');
@@ -171,19 +205,8 @@ class Vouchers
     private static function resolve(User $user, int $index, array $line, ?LedgerEntry $before, string $entryType, string $date): array
     {
         $field = fn (string $key): string => "lines.{$index}.{$key}";
-        $partyId = (int) $line['party_person_id'];
         $kept = fn (string $key, mixed $value): bool => $before !== null && (int) $before->getAttribute($key) === (int) $value;
-        $samePartyAsBefore = $before !== null && $before->ledgerPersonId() === $partyId;
-        $party = ($samePartyAsBefore ? Access::query('people', $user) : VisibleRecords::apply(Access::query('people', $user), 'people'))->find($partyId)
-            ?? DomainRules::fail($field('party_person_id'), 'Select an active party.');
-
-        $roleQuery = $kept('person_classification_id', $line['person_classification_id'])
-            ? Access::query('classifications', $user)
-            : VisibleRecords::apply(Access::query('classifications', $user), 'classifications')->whereHas('association', fn ($associations) => $associations->where('status', true));
-        $role = $roleQuery->with('association')->find((int) $line['person_classification_id']);
-        if ($role === null || $role->association === null || (int) $role->association->person_id !== $party->id) {
-            DomainRules::fail($field('person_classification_id'), "Select one of {$party->name}'s active accounts (khatas).");
-        }
+        [$party, $role] = self::partyAndKhata($user, $index, $line, $before);
 
         $bank = null;
         if (! empty($line['person_bank_account_id'])) {
@@ -234,6 +257,86 @@ class Vouchers
         ];
     }
 
+    /**
+     * The line's party and the khata it is posted to: the party must be active and the khata one of the party's active
+     * accounts, unless the line already had them.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array{0: Person, 1: PersonClassification}
+     */
+    private static function partyAndKhata(User $user, int $index, array $line, ?LedgerEntry $before): array
+    {
+        $partyId = (int) $line['party_person_id'];
+        $samePartyAsBefore = $before !== null && $before->ledgerPersonId() === $partyId;
+        $party = ($samePartyAsBefore ? Access::query('people', $user) : VisibleRecords::apply(Access::query('people', $user), 'people'))->find($partyId)
+            ?? DomainRules::fail("lines.{$index}.party_person_id", 'Select an active party.');
+
+        $roleQuery = $before !== null && (int) $before->person_classification_id === (int) $line['person_classification_id']
+            ? Access::query('classifications', $user)
+            : VisibleRecords::apply(Access::query('classifications', $user), 'classifications')->whereHas('association', fn ($associations) => $associations->where('status', true));
+        $role = $roleQuery->with('association')->find((int) $line['person_classification_id']);
+        if ($role === null || $role->association === null || (int) $role->association->person_id !== $party->id) {
+            DomainRules::fail("lines.{$index}.person_classification_id", "Select one of {$party->name}'s active accounts (khatas).");
+        }
+
+        return [$party, $role];
+    }
+
+    /**
+     * Checks one transfer line: the money leaves one bank account of the holder and reaches another of theirs, and
+     * both sides are posted to one of the holder's khatas.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array{index: int, before: ?LedgerEntry, party: Person, bank: PersonBankAccount, party_bank: PersonBankAccount, values: array<string, mixed>}
+     */
+    private static function resolveTransfer(User $user, int $index, array $line, ?LedgerEntry $before): array
+    {
+        $field = fn (string $key): string => "lines.{$index}.{$key}";
+        $kept = fn (string $key, mixed $value): bool => $before !== null && (int) $before->getAttribute($key) === (int) $value;
+        [$holder, $role] = self::partyAndKhata($user, $index, $line, $before);
+        $from = empty($line['person_bank_account_id']) ? null
+            : self::account($user, (int) $line['person_bank_account_id'], $kept('person_bank_account_id', $line['person_bank_account_id']));
+        if ($from === null) {
+            DomainRules::fail($field('person_bank_account_id'), 'Select the active bank account the money left.');
+        }
+        $to = empty($line['party_bank_account_id']) ? null
+            : self::account($user, (int) $line['party_bank_account_id'], $kept('party_bank_account_id', $line['party_bank_account_id']));
+        if ($to === null) {
+            DomainRules::fail($field('party_bank_account_id'), 'Select the active bank account the money reached.');
+        }
+        if ((int) $from->person_id !== $holder->id) {
+            DomainRules::fail($field('person_bank_account_id'), "Select one of {$holder->name}'s bank accounts.");
+        }
+        if ($to->id === $from->id) {
+            DomainRules::fail($field('party_bank_account_id'), 'Choose a different account to transfer to.');
+        }
+        if ((int) $to->person_id !== $holder->id) {
+            DomainRules::fail($field('party_bank_account_id'), "A transfer is between two accounts of the same holder. Choose another of {$holder->name}'s accounts.");
+        }
+
+        return [
+            'index' => $index,
+            'before' => $before,
+            'party' => $holder,
+            'bank' => $from,
+            'party_bank' => $to,
+            'values' => [
+                'sender_person_id' => $holder->id,
+                'receiver_person_id' => $holder->id,
+                'company_id' => $role->association->company_id,
+                'person_classification_id' => $role->id,
+                'person_bank_account_id' => $from->id,
+                'party_bank_account_id' => $to->id,
+                'payment_mode' => 'bank',
+                'amount' => AccountBalance::amount(AccountBalance::cents($line['amount'])),
+                'bank_comment' => self::text($line['bank_comment'] ?? null),
+                'notes' => self::text($line['party_comment'] ?? null),
+                'bank_statement_line_id' => empty($line['bank_statement_line_id']) ? null : (int) $line['bank_statement_line_id'],
+                'party_statement_line_id' => empty($line['party_statement_line_id']) ? null : (int) $line['party_statement_line_id'],
+            ],
+        ];
+    }
+
     private static function account(User $user, int $id, bool $kept): ?PersonBankAccount
     {
         return ($kept ? Access::query('bank-accounts', $user) : VisibleRecords::apply(Access::query('bank-accounts', $user), 'bank-accounts'))->find($id);
@@ -258,6 +361,9 @@ class Vouchers
                 DomainRules::fail("lines.{$line['index']}.person_bank_account_id", $first['bank'] === null
                     ? 'Select the bank on the first line to combine the bank side.'
                     : 'With the bank side combined, every line goes through the first line\'s bank.');
+            }
+            if ($data['direction'] === 'transfer' && ! empty($data['combine_bank']) && $line['values']['party_bank_account_id'] !== $first['values']['party_bank_account_id']) {
+                DomainRules::fail("lines.{$line['index']}.party_bank_account_id", 'With the same accounts on every line, every line goes to the first line\'s account.');
             }
             if (! empty($data['combine_party']) && $line['party']->id !== $first['party']->id) {
                 DomainRules::fail("lines.{$line['index']}.party_person_id", 'With the party side combined, every line is for the first line\'s party.');
@@ -400,7 +506,11 @@ class Vouchers
             $amount = 'PKR '.number_format(AccountBalance::cents($values['amount']) / 100, 2);
             DomainRules::fail("lines.{$line['index']}.amount", $bank === null
                 ? "{$restriction}. Cash can't be entered on this date; only money that matches the bank statement can."
-                : "{$restriction}. There is no unassigned {$amount} ".($data['direction'] === 'received' ? 'deposit' : 'payment')." in {$bank->account_title} on ".CarbonImmutable::parse($data['entry_date'])->format('d M Y').' in the bank statement, so this entry can\'t be saved.');
+                : "{$restriction}. There is no unassigned {$amount} ".match ($data['direction']) {
+                    'received' => 'deposit',
+                    'transfer' => 'transfer',
+                    default => 'payment',
+                }." in {$bank->account_title} on ".CarbonImmutable::parse($data['entry_date'])->format('d M Y').' in the bank statement, so this entry can\'t be saved.');
         }
     }
 
@@ -410,6 +520,8 @@ class Vouchers
      */
     public static function snapshot(LedgerVoucher $voucher, array $entries): array
     {
+        $entries = self::formEntries($entries);
+
         return [
             'entry_date' => $voucher->entry_date?->format('Y-m-d'),
             'direction' => $voucher->direction,
@@ -469,7 +581,8 @@ class Vouchers
             'entries.bankStatementLine', 'entries.partyStatementLine',
         ]);
         $canSeeStatements = $user->permits('bank-statements.view');
-        $lineIds = $voucher->entries->flatMap(fn (LedgerEntry $entry): array => array_filter([$entry->bank_statement_line_id, $entry->party_statement_line_id]))->unique()->values()->all();
+        $entries = collect(self::formEntries($voucher->entries->all()));
+        $lineIds = $entries->flatMap(fn (LedgerEntry $entry): array => array_filter([$entry->bank_statement_line_id, $entry->party_statement_line_id]))->unique()->values()->all();
         $allocated = StatementMatching::allocated($lineIds);
         $row = fn (?BankStatementLine $line): ?array => $line === null || ! $canSeeStatements ? null : [
             'id' => $line->id,
@@ -494,8 +607,8 @@ class Vouchers
             'created_at' => $voucher->created_at?->toIso8601String(),
             'updated_by' => $voucher->editor?->name,
             'updated_at' => $voucher->updated_at?->toIso8601String(),
-            'total' => AccountBalance::amount($voucher->entries->sum(fn (LedgerEntry $entry): int => AccountBalance::cents($entry->amount))),
-            'lines' => $voucher->entries->map(fn (LedgerEntry $entry): array => [
+            'total' => AccountBalance::amount($entries->sum(fn (LedgerEntry $entry): int => AccountBalance::cents($entry->amount))),
+            'lines' => $entries->map(fn (LedgerEntry $entry): array => [
                 'id' => $entry->id,
                 'party_person_id' => $entry->ledgerPersonId(),
                 'party_name' => ($entry->entry_type === 'debit' ? $entry->sender : $entry->receiver)?->name,
@@ -518,6 +631,43 @@ class Vouchers
                 'party_statement_line' => $row($entry->partyStatementLine),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * The voucher's entries as the form shows them: each transfer's received entry is folded into its paid-out entry,
+     * which then carries the receiving account and its statement row on the party side. The folded copies are for
+     * reading only.
+     *
+     * @param  list<LedgerEntry>  $entries
+     * @return list<LedgerEntry>
+     */
+    public static function formEntries(array $entries): array
+    {
+        $received = collect($entries)->filter(fn (LedgerEntry $entry): bool => $entry->transfer_entry_id !== null)->keyBy('transfer_entry_id');
+        $lines = [];
+        foreach ($entries as $entry) {
+            if ($entry->transfer_entry_id !== null) {
+                continue;
+            }
+            $in = $received->get($entry->id);
+            if ($in === null) {
+                $lines[] = $entry;
+
+                continue;
+            }
+            $line = clone $entry;
+            $line->forceFill(['party_bank_account_id' => $in->person_bank_account_id, 'party_statement_line_id' => $in->bank_statement_line_id]);
+            foreach (['bankAccount' => 'partyBankAccount', 'bankStatementLine' => 'partyStatementLine'] as $from => $to) {
+                if ($in->relationLoaded($from)) {
+                    $line->setRelation($to, $in->getRelation($from));
+                } else {
+                    $line->unsetRelation($to);
+                }
+            }
+            $lines[] = $line;
+        }
+
+        return $lines;
     }
 
     public static function accountLabel(?PersonBankAccount $account): ?string

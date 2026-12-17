@@ -247,7 +247,9 @@ class LedgerController extends Controller
         $account = $label($entry->bankAccount);
         $partyAccount = $label($entry->partyBankAccount);
         $counterpart = $party?->name ?? ($account === null ? null : 'unavailable person');
+        $transfer = $entry->isTransfer();
         $particulars = ($received ? 'Received' : 'Paid').match (true) {
+            $transfer => ($received ? ' into ' : ' out of ').($entry->bankAccount?->account_title ?: 'Untitled account'),
             $counterpart !== null => ' by '.$counterpart,
             $entry->payment_mode === 'cash' => ' in cash',
             default => '',
@@ -259,7 +261,7 @@ class LedgerController extends Controller
             'value_date' => null,
             'entry_type' => $received ? 'credit' : 'debit',
             'entry_type_label' => LedgerEntry::LEDGER_TYPES[$received ? 'credit' : 'debit'],
-            'description' => implode(' · ', array_filter([$particulars, $mode, $account, $entry->notes])),
+            'description' => implode(' · ', array_filter([$particulars, $transfer ? 'Own account transfer' : $mode, $account, $entry->notes])),
             'particulars' => $particulars,
             'reference' => null,
             'debit' => $received ? null : $amount,

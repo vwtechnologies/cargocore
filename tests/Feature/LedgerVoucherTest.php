@@ -196,6 +196,101 @@ class LedgerVoucherTest extends ErpTestCase
             ->assertJsonPath('data.entries_not_on_statement', 0);
     }
 
+    public function test_a_transfer_between_the_holders_own_accounts_posts_both_sides_to_their_khata_and_matches_both_statements(): void
+    {
+        $this->administrator();
+        $this->books();
+        $savings = PersonBankAccount::factory()->create(['person_id' => $this->owner->id, 'account_title' => 'Our Savings', 'opening_balance' => '0.00', 'opening_balance_date' => '2026-10-01', 'is_our_account' => true]);
+        $ownKhata = PersonClassification::factory()->create([
+            'person_company_id' => PersonCompany::factory()->create(['person_id' => $this->owner->id, 'company_id' => $this->company->id])->id,
+            'business_type_id' => BusinessType::firstOrCreate(['name' => 'Maal'])->id, 'opening_balance' => '0.00',
+        ]);
+        $withdrawal = $this->statementRow('2026-12-07', null, '75000.00', 'TRF TO SAVINGS');
+        $deposit = $this->statementRow('2026-12-07', '75000.00', description: 'TRF FROM CURRENT', account: $savings);
+        $transfer = fn (array $overrides = []): array => [
+            'party_person_id' => $this->owner->id, 'person_classification_id' => $ownKhata->id,
+            'person_bank_account_id' => $this->bank->id, 'party_bank_account_id' => $savings->id,
+            'payment_mode' => 'bank', 'amount' => '75000', 'bank_comment' => 'Sweep', ...$overrides,
+        ];
+        $url = '/api/v1/ledgers/vouchers';
+        $ownLedger = "/api/v1/ledgers/people/{$this->owner->id}/companies/{$this->company->id}";
+
+        $this->postJson($url, $this->voucher([$transfer(['party_bank_account_id' => $this->bank->id])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.party_bank_account_id');
+        $this->postJson($url, $this->voucher([$transfer(['party_bank_account_id' => PersonBankAccount::factory()->create(['person_id' => $this->party->id])->id])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.party_bank_account_id');
+        $this->postJson($url, $this->voucher([$transfer(['person_bank_account_id' => null])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.person_bank_account_id');
+        $this->postJson($url, $this->voucher([$transfer(['person_classification_id' => $this->maal->id])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.person_classification_id');
+        $this->postJson($url, $this->voucher([$transfer(['person_classification_id' => null])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.person_classification_id');
+        $this->postJson($url, $this->voucher([$transfer(['party_person_id' => $this->party->id, 'person_classification_id' => $this->maal->id])], ['direction' => 'transfer']))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.person_bank_account_id');
+        $this->assertSame(0, LedgerEntry::count());
+
+        $saved = $this->postJson($url, $this->voucher([$transfer()], ['direction' => 'transfer', 'combine_party' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.direction', 'transfer')
+            ->assertJsonPath('data.combine_party', false)
+            ->assertJsonPath('data.total', '75000.00')
+            ->assertJsonCount(1, 'data.lines')
+            ->assertJsonPath('data.lines.0.party_name', 'Our Business')
+            ->assertJsonPath('data.lines.0.person_classification_id', $ownKhata->id)
+            ->assertJsonPath('data.lines.0.person_bank_account_id', $this->bank->id)
+            ->assertJsonPath('data.lines.0.party_bank_account_id', $savings->id)
+            ->assertJsonPath('data.lines.0.bank_statement_line_id', $withdrawal->id)
+            ->assertJsonPath('data.lines.0.party_statement_line_id', $deposit->id)
+            ->json('data');
+        $paidOut = LedgerEntry::findOrFail($saved['lines'][0]['id']);
+        $this->assertSame(['credit', $this->bank->id, $withdrawal->id, null], [$paidOut->entry_type, $paidOut->person_bank_account_id, $paidOut->bank_statement_line_id, $paidOut->transfer_entry_id]);
+        $this->assertDatabaseHas('ledger_entries', [
+            'ledger_voucher_id' => $saved['id'], 'transfer_entry_id' => $paidOut->id, 'entry_type' => 'debit', 'sender_person_id' => $this->owner->id, 'receiver_person_id' => $this->owner->id,
+            'company_id' => $this->company->id, 'person_classification_id' => $ownKhata->id, 'person_bank_account_id' => $savings->id, 'bank_statement_line_id' => $deposit->id,
+            'party_bank_account_id' => null, 'party_statement_line_id' => null,
+        ]);
+
+        $this->getJson($ownLedger)->assertOk()
+            ->assertJsonPath('data.summary.entry_count', 2)
+            ->assertJsonPath('data.summary.total_debit', '75000.00')
+            ->assertJsonPath('data.summary.total_credit', '75000.00')
+            ->assertJsonPath('data.summary.closing_balance', '0.00')
+            ->assertJsonPath('data.entries.0.particulars', 'Paid out of Our Current')
+            ->assertJsonPath('data.entries.1.particulars', 'Received into Our Savings');
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.entry_count', 0);
+
+        foreach ([[$this->bank, $withdrawal, '-75000.00'], [$savings, $deposit, '75000.00']] as [$account, $row, $balance]) {
+            $listed = collect($this->getJson("/api/v1/bank-accounts/{$account->id}/transactions")->assertOk()->json('data'))->firstWhere('id', $row->id);
+            $this->assertSame('assigned', $listed['status']);
+            $this->assertSame('Transfer · Our Business', $listed['entries'][0]['party_name']);
+            $this->getJson("/api/v1/bank-accounts/{$account->id}/reconciliation?through=2026-12-07")->assertOk()
+                ->assertJsonPath('data.ledger_balance', $balance)
+                ->assertJsonPath('data.difference', '0.00');
+        }
+
+        $this->putJson("{$url}/{$saved['id']}", $this->voucher([$transfer(['id' => $saved['lines'][0]['id'] + 1])], ['direction' => 'transfer', 'version' => $saved['version']]))
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.id');
+        $updated = $this->putJson("{$url}/{$saved['id']}", $this->voucher([$transfer(['id' => $saved['lines'][0]['id'], 'bank_comment' => 'Monthly sweep'])], ['direction' => 'transfer', 'version' => $saved['version']]))
+            ->assertOk()->assertJsonPath('data.lines.0.bank_comment', 'Monthly sweep')->assertJsonPath('data.lines.0.party_statement_line_id', $deposit->id)
+            ->json('data');
+        $this->assertSame(2, LedgerEntry::where('ledger_voucher_id', $saved['id'])->count());
+        $this->assertSame(2, LedgerEntry::where('bank_comment', 'Monthly sweep')->count());
+        $audit = AuditEvent::where('entity', 'ledger-vouchers')->latest('id')->firstOrFail();
+        $this->assertCount(1, $audit->changes['lines']['after']);
+        $this->assertSame([$savings->id, $deposit->id, 'Monthly sweep'], [
+            $audit->changes['lines']['after'][0]['party_bank_account_id'], $audit->changes['lines']['after'][0]['party_statement_line_id'], $audit->changes['lines']['after'][0]['bank_comment'],
+        ]);
+
+        $this->postJson("/api/v1/audit/{$audit->id}/revert")->assertCreated();
+        $this->assertSame(2, LedgerEntry::where('ledger_voucher_id', $saved['id'])->where('bank_comment', 'Sweep')->count());
+        $this->assertSame(1, LedgerEntry::where('transfer_entry_id', $paidOut->id)->count());
+
+        $this->deleteJson("{$url}/{$saved['id']}", ['version' => $updated['version'] + 1])->assertNoContent();
+        $this->assertSame(0, LedgerEntry::count());
+        $listed = collect($this->getJson("/api/v1/bank-accounts/{$savings->id}/transactions")->assertOk()->json('data'))->firstWhere('id', $deposit->id);
+        $this->assertSame('unassigned', $listed['status']);
+    }
+
     public function test_backdated_and_closed_dates_take_only_money_that_matches_the_bank_statement(): void
     {
         $this->administrator();

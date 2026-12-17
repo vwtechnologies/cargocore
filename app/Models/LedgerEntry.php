@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A debit is money the party sent, a credit money the party received. `person_bank_account_id` is the bank the money
  * went through (its owner is the other person on the entry); `party_bank_account_id` is the party's own account,
  * for transfers between two bank accounts. Entries link to the statement rows they account for.
+ *
+ * A transfer between two accounts of the same holder is two entries on the holder's khata, with the holder on both
+ * sides: one paid out of the first account and one received into the second. The received one points at the paid-out
+ * one through `transfer_entry_id`.
  */
 class LedgerEntry extends Record
 {
@@ -29,6 +33,12 @@ class LedgerEntry extends Record
     public static function storedType(string $ledgerType): string
     {
         return $ledgerType === 'credit' ? 'debit' : 'credit';
+    }
+
+    /** Whether the entry is one side of a transfer between two accounts of the same holder. */
+    public function isTransfer(): bool
+    {
+        return $this->sender_person_id !== null && $this->sender_person_id === $this->receiver_person_id;
     }
 
     /** The person whose ledger the entry is on. */

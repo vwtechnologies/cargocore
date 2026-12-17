@@ -402,7 +402,7 @@ class BankStatementController extends Controller
         return [
             'id' => $entry->id,
             'voucher_id' => $entry->ledger_voucher_id,
-            'party_name' => ($entry->entry_type === 'debit' ? $entry->sender : $entry->receiver)?->name,
+            'party_name' => ($entry->isTransfer() ? 'Transfer · ' : '').($entry->entry_type === 'debit' ? $entry->sender : $entry->receiver)?->name,
             'company_name' => $entry->company?->name,
             'role_name' => $entry->businessRole?->businessType?->name,
             'amount' => AccountBalance::amount(AccountBalance::cents($entry->amount)),
