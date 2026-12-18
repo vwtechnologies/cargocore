@@ -94,6 +94,11 @@ class EntityRegistry
                 'name' => ['label' => 'Godown name', 'required' => true, 'max' => 255], 'country_id' => $ref('Country', 'countries') + ['virtual' => true],
                 'city_id' => $ref('City', 'cities') + ['depends' => 'country_id'], 'address' => ['label' => 'Godown address', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
             ]),
+            'ports' => $def('Ports', Models\Port::class, 'ports', 'PRT', [
+                'name' => ['label' => 'Port name', 'required' => true, 'max' => 255], 'country_id' => $ref('Port between', 'countries'), 'other_country_id' => $ref('And country', 'countries'),
+                'city_id' => $ref('Port city', 'cities') + ['depends' => 'country_id'], 'godown_id' => $ref('Closest godown', 'godowns', false),
+                'transport_modes' => ['label' => 'Goods come by', 'type' => 'list', 'required' => true, 'options' => Models\Port::TRANSPORT_MODES], 'status' => $status,
+            ]),
             'people' => $def('People', Models\Person::class, 'people', 'PER', [
                 'name' => ['label' => 'Full name', 'required' => true, 'max' => 255], 'father_husband_name' => ['label' => 'Father / husband name', 'max' => 255],
                 'cnic' => ['label' => 'CNIC', 'max' => 13, 'unique' => true], 'date_of_birth' => ['label' => 'Date of birth', 'type' => 'date'], 'gender' => ['label' => 'Gender', 'type' => 'combobox', 'options' => ['Male', 'Female', 'Other', 'Prefer Not to Say'], 'max' => 50],

@@ -130,6 +130,14 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Godowns | Godown address | `godowns.address` | textarea |
 | Godowns | Status | `godowns.status` | boolean |
 | Godowns | Generated business code | `godowns.code` | Read-only header |
+| Ports | Port name | `ports.name` | text |
+| Ports | Port between | `ports.country_id` | reference |
+| Ports | And country | `ports.other_country_id` | reference |
+| Ports | Port city | `ports.city_id` | reference |
+| Ports | Closest godown | `ports.godown_id` | reference |
+| Ports | Goods come by | `ports.transport_modes` | list |
+| Ports | Status | `ports.status` | boolean |
+| Ports | Generated business code | `ports.code` | Read-only header |
 | People | Full name | `people.name` | text |
 | People | Father / husband name | `people.father_husband_name` | text |
 | People | CNIC | `people.cnic` | text |

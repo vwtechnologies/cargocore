@@ -36,6 +36,14 @@ class DomainRules
         if ($entity === 'godowns' && (int) City::findOrFail($data['city_id'])->country_id !== (int) $data['country_id']) {
             self::fail('city_id', 'Select a city in the selected country.');
         }
+        if ($entity === 'ports') {
+            if ((int) $data['other_country_id'] === (int) $data['country_id']) {
+                self::fail('other_country_id', 'Select a different country for the other side of the port.');
+            }
+            if ((int) City::findOrFail($data['city_id'])->country_id !== (int) $data['country_id']) {
+                self::fail('city_id', 'Select a city in the port\'s country.');
+            }
+        }
         if ($entity === 'companies' && ! empty($data['parent_company_id'])) {
             $ancestor = (int) $data['parent_company_id'];
             $visited = $record ? [$record->id] : [];
@@ -245,11 +253,11 @@ class DomainRules
         $references = [
             'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id']],
             'sub-companies' => [['godown_sub_company', 'sub_company_id'], ['stock_movements', 'sub_company_id']],
-            'godowns' => [['stock_movements', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
+            'godowns' => [['stock_movements', 'godown_id'], ['ports', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
             'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],
             'bank-accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],
             'company-addresses' => [['person_bank_accounts', 'company_address_id']],
-            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id'], ['cheques', 'country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id']],
+            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id'], ['cheques', 'country_id'], ['ports', 'country_id'], ['ports', 'other_country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id'], ['ports', 'city_id']],
             'banks' => [['bank_branches', 'bank_id'], ['bank_officers', 'bank_id'], ['cheques', 'bank_id']],
             'branches' => [['cheques', 'bank_branch_id'], ['bank_officers', 'bank_branch_id'], ['person_bank_accounts', 'bank_branch_id'], ['bank_branch_contacts', 'bank_branch_id']],
             'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id'], ['cheques', 'party_person_id']],

@@ -592,6 +592,39 @@ export type GodownsUpdate = {
     status?: boolean;
     version: number;
 };
+export type Ports = {
+    id: number;
+    version: number;
+    created_at?: string;
+    updated_at?: string;
+    code?: string;
+    name: string;
+    country_id: number;
+    other_country_id: number;
+    city_id: number;
+    godown_id?: number | null;
+    transport_modes: Array<string>;
+    status: boolean;
+};
+export type PortsInput = {
+    name: string;
+    country_id: number;
+    other_country_id: number;
+    city_id: number;
+    godown_id?: number | null;
+    transport_modes: Array<string>;
+    status?: boolean;
+};
+export type PortsUpdate = {
+    name: string;
+    country_id: number;
+    other_country_id: number;
+    city_id: number;
+    godown_id?: number | null;
+    transport_modes: Array<string>;
+    status?: boolean;
+    version: number;
+};
 export type People = {
     id: number;
     version: number;
@@ -1075,6 +1108,13 @@ export type RoleInput = {
         | "godowns.authorize_self"
         | "godowns.input_authorized"
         | "godowns.authorize_others"
+        | "ports.view"
+        | "ports.create"
+        | "ports.update"
+        | "ports.delete"
+        | "ports.authorize_self"
+        | "ports.input_authorized"
+        | "ports.authorize_others"
         | "people.view"
         | "people.create"
         | "people.update"
@@ -1261,6 +1301,13 @@ export type RoleUpdate = {
         | "godowns.authorize_self"
         | "godowns.input_authorized"
         | "godowns.authorize_others"
+        | "ports.view"
+        | "ports.create"
+        | "ports.update"
+        | "ports.delete"
+        | "ports.authorize_self"
+        | "ports.input_authorized"
+        | "ports.authorize_others"
         | "people.view"
         | "people.create"
         | "people.update"
@@ -1462,6 +1509,7 @@ export type MarkasRecord = Markas;
 export type ItemsRecord = Items;
 export type SubItemsRecord = SubItems;
 export type GodownsRecord = Godowns;
+export type PortsRecord = Ports;
 export type PeopleRecord = People;
 export type ContactsRecord = Contacts;
 export type PersonMarkasRecord = PersonMarkas;

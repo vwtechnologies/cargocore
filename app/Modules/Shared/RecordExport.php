@@ -11,6 +11,7 @@ use App\Models\Godown;
 use App\Models\Item;
 use App\Models\Person;
 use App\Models\PersonBankAccount;
+use App\Models\Port;
 use App\Models\SubItem;
 use App\Models\User;
 use App\Modules\Access\FieldAccess;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Model;
 class RecordExport
 {
     /** Lists that can be exported, in the order they appear in the menu. */
-    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns'];
+    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns', 'ports'];
 
     /**
      * @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
@@ -46,6 +47,7 @@ class RecordExport
             'people' => self::people(),
             'items' => self::items(),
             'godowns' => self::godowns(),
+            'ports' => self::ports(),
             default => abort(404, 'This list cannot be exported.'),
         };
     }
@@ -254,6 +256,22 @@ class RecordExport
             'rows' => fn (Godown $godown): array => [[
                 $godown->code, $godown->name, $godown->city?->country?->name, $godown->city?->name, $godown->address,
                 $godown->companies->pluck('name')->implode(', '), $godown->subCompanies->pluck('name')->implode(', '), self::status($godown),
+            ]],
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function ports(): array
+    {
+        return [
+            'modules' => ['ports'],
+            'filename' => 'ports',
+            'headings' => ['Port Code', 'Port Name', 'Port Between', 'And Country', 'Port City', 'Closest Godown', 'Goods Come By', 'Status'],
+            'columns' => [[], ['ports.name'], ['ports.country_id'], ['ports.other_country_id'], ['ports.city_id'], ['ports.godown_id'], ['ports.transport_modes'], ['ports.status']],
+            'query' => Port::query()->with(['country:id,name', 'otherCountry:id,name', 'city:id,name', 'godown:id,name'])->orderBy('name')->orderBy('id'),
+            'rows' => fn (Port $port): array => [[
+                $port->code, $port->name, $port->country?->name, $port->otherCountry?->name, $port->city?->name, $port->godown?->name,
+                implode(', ', $port->transport_modes ?? []), self::status($port),
             ]],
         ];
     }

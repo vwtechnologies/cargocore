@@ -5987,6 +5987,12 @@ body {
     accent-color: #087a4d;
     flex-shrink: 0;
 }
+.port-transport-modes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.port-transport-modes label {
+    cursor: pointer;
+}
 .coming-soon {
     padding: 70px 25px;
     text-align: center;

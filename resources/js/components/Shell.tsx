@@ -23,6 +23,7 @@ import {
     User,
     Tag,
     Tags,
+    Anchor,
     BookOpen,
     Users,
     History,
@@ -106,6 +107,7 @@ const navigationGroups = [
                 module: "business-types",
             },
             { label: "Marka", path: "/markas", icon: Tags, module: "markas" },
+            { label: "Ports", path: "/ports", icon: Anchor, module: "ports" },
         ],
     },
     {

@@ -107,6 +107,13 @@ class RecordService
                 'id' => $subCompany->id, 'name' => $subCompany->name, 'company_id' => $subCompany->company_id, 'company_name' => $subCompany->company?->name, 'status' => (bool) $subCompany->status,
             ])->values()->all();
         }
+        if ($entity === 'ports') {
+            $record->loadMissing('country', 'otherCountry', 'city', 'godown');
+            $data['country_name'] = $record->country?->name;
+            $data['other_country_name'] = $record->otherCountry?->name;
+            $data['city_name'] = $record->city?->name;
+            $data['godown_name'] = $record->godown?->name;
+        }
         if ($entity === 'banks') {
             $record->loadMissing('country');
             $data['country_name'] = $record->country?->name;
@@ -200,6 +207,10 @@ class RecordService
                     $rules[$key][] = 'array';
                     $rules[$key][] = 'max:30';
                     $rules[$key.'.*'] = ['required', 'string', 'max:50'];
+                    if (isset($field['options'])) {
+                        $rules[$key][] = 'min:'.(($field['required'] ?? false) ? 1 : 0);
+                        $rules[$key.'.*'] = ['required', 'string', 'distinct', Rule::in($field['options'])];
+                    }
                 } elseif ($type === 'reference') {
                     $ref = EntityRegistry::get($field['entity']);
                     $table = (new $ref['model'])->getTable();

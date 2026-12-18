@@ -27,6 +27,7 @@ import { BusinessTypesPage } from "./pages/BusinessTypesPage";
 import { MarkasPage } from "./pages/MarkasPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { GodownsPage } from "./pages/GodownsPage";
+import { PortsPage } from "./pages/PortsPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ModulePage } from "./pages/Modules";
 import { PendingAuthorizationPage } from "./pages/PendingAuthorizationPage";
@@ -248,6 +249,14 @@ const router = createBrowserRouter([
                 element: (
                     <PermissionPage permission="godowns.view">
                         <GodownsPage />
+                    </PermissionPage>
+                ),
+            },
+            {
+                path: "ports/:id?",
+                element: (
+                    <PermissionPage permission="ports.view">
+                        <PortsPage />
                     </PermissionPage>
                 ),
             },
