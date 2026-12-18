@@ -553,7 +553,7 @@ class RecordService
     public function companyId(string $entity, Record $record): ?int
     {
         return match ($entity) {
-            'companies' => $record->id,'sub-companies','associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,'cheques' => PersonClassification::find($record->person_classification_id)?->association?->company_id,default => null
+            'companies' => $record->id,'sub-companies','associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,'cheques' => $record->companyId(),default => null
         };
     }
 }

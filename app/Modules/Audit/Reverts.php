@@ -160,6 +160,9 @@ class Reverts
         if ($event->entity === 'cheques' && array_key_exists('stage', $event->changes ?? [])) {
             return 'This was a step on the cheque. Use Undo on the cheque instead.';
         }
+        if ($event->entity === 'cheques' && array_key_exists('split', $event->changes ?? [])) {
+            return 'This changed how the cheque is split between parties. Edit the split on the cheque instead.';
+        }
         $generic = $this->isRecordForm($event->entity);
         if (! $generic && ! in_array($event->entity, [...self::FIELD_ENTITIES, ...self::WHOLE_ENTITIES], true)) {
             return 'Changes to this form can\'t be reverted yet.';

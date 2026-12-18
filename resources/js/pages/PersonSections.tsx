@@ -15,7 +15,14 @@ import {
 } from "../components/icons";
 import { Link } from "react-router-dom";
 import { toast } from "../lib/toast";
-import { api, managementApi, dateTime, display, money } from "../lib/api";
+import {
+    api,
+    managementApi,
+    dateTime,
+    display,
+    formatDate,
+    money,
+} from "../lib/api";
 import { useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import type { RecordData, PageResult } from "../lib/types";
@@ -31,6 +38,7 @@ import {
     Spinner,
     Confirm,
 } from "../components/ui";
+import { DateInput } from "../components/DateInput";
 export function Documents({
     person,
     imagesOnly = false,
@@ -244,7 +252,7 @@ export function Documents({
                                                 ? `ID: ${doc.document_number}`
                                                 : ""}
                                             {doc.expires_on
-                                                ? ` · Expires ${String(doc.expires_on).slice(0, 10)}`
+                                                ? ` · Expires ${formatDate(doc.expires_on)}`
                                                 : ""}
                                         </small>
                                     </div>
@@ -320,11 +328,10 @@ export function Documents({
                                 <label htmlFor="document-expiry">
                                     Expiry Date
                                 </label>
-                                <input
+                                <DateInput
                                     id="document-expiry"
-                                    type="date"
                                     value={expiry}
-                                    onChange={(e) => setExpiry(e.target.value)}
+                                    onChange={(value) => setExpiry(value)}
                                 />
                             </div>
                         </>
@@ -480,16 +487,13 @@ export function EmployeeDetails({
                             <label htmlFor="employee-joining-date">
                                 Joining Date
                             </label>
-                            <input
+                            <DateInput
                                 id="employee-joining-date"
-                                type="date"
                                 value={joining}
                                 readOnly={
                                     !session.entities.people.capabilities.update
                                 }
-                                onChange={(event) =>
-                                    setJoining(event.target.value)
-                                }
+                                onChange={(value) => setJoining(value)}
                             />
                         </div>
                     )}

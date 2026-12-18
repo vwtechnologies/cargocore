@@ -50,7 +50,7 @@ class RecordExport
         };
     }
 
-    /** One CSV cell: dates as Y-m-d, booleans as Yes / No, and text that a spreadsheet would run as a formula made inert (phone numbers and amounts are left as they are). */
+    /** One CSV cell: dates as dd/mm/yyyy, booleans as Yes / No, and text that a spreadsheet would run as a formula made inert (phone numbers and amounts are left as they are). */
     public static function cell(mixed $value): string
     {
         if ($value === null) {
@@ -60,7 +60,7 @@ class RecordExport
             return $value ? 'Yes' : 'No';
         }
         if ($value instanceof DateTimeInterface) {
-            return $value->format('Y-m-d');
+            return $value->format('d/m/Y');
         }
         $text = (string) $value;
         $isPhoneOrNumber = preg_match('/^[+-]?[\d\s().\/-]+$/', $text) === 1;

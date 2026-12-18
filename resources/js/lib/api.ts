@@ -139,12 +139,45 @@ export function params(values: Record<string, unknown>) {
     });
     return p.toString();
 }
+const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/;
+const isoDateTime =
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** A calendar date as dd/mm/yyyy: "2026-12-21" (or a midnight timestamp of that day) → "21/12/2026"; empty → "—". */
+export function formatDate(value: unknown): string {
+    if (value === null || value === undefined || value === "") return "—";
+    if (value instanceof Date) {
+        return `${String(value.getDate()).padStart(2, "0")}/${String(value.getMonth() + 1).padStart(2, "0")}/${value.getFullYear()}`;
+    }
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+}
+
+/**
+ * Shows any value for reading: dates as dd/mm/yyyy, timestamps as "dd/mm/yyyy, h:mm AM/PM" in Pakistan time
+ * (timestamps without a zone are the server's UTC; a UTC midnight is a plain date), lists comma-separated.
+ */
 export function display(value: unknown): string {
     if (value === null || value === undefined || value === "") return "—";
     if (Array.isArray(value)) return value.join(", ");
     if (typeof value === "boolean") return value ? "Yes" : "No";
-    return String(value);
+    const text = String(value);
+    if (isoDate.test(text)) return formatDate(text);
+    const stamp = isoDateTime.exec(text);
+    if (stamp) {
+        const midnight =
+            stamp[4] === "00" &&
+            stamp[5] === "00" &&
+            (stamp[6] ?? "00") === "00";
+        return midnight && (stamp[7] === undefined || stamp[7] === "Z")
+            ? formatDate(text)
+            : dateTime(
+                  stamp[7] === undefined ? `${text.replace(" ", "T")}Z` : text,
+              );
+    }
+    return text;
 }
+
 export function money(value: unknown): string {
     if (value === null || value === undefined || value === "") return "—";
     const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
@@ -154,16 +187,23 @@ export function money(value: unknown): string {
     }).format(BigInt(match[2]));
     return `PKR ${match[1]}${integer}.${(match[3] ?? "").padEnd(2, "0")}`;
 }
-/** A date and time such as "30 Nov 2026, 1:58 PM": 12-hour clock, Pakistan time. */
-export const dateTime = (value: unknown) =>
-    new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Karachi",
-    })
-        .format(value instanceof Date ? value : new Date(String(value)))
-        .replace(/\b(am|pm)\b/i, (meridiem) => meridiem.toUpperCase());
+/** A date and time such as "30/11/2026, 1:58 PM": dd/mm/yyyy, 12-hour clock, Pakistan time. */
+export function dateTime(value: unknown): string {
+    if (value === null || value === undefined || value === "") return "—";
+    const date = value instanceof Date ? value : new Date(String(value));
+    if (Number.isNaN(date.getTime())) return String(value);
+    const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-GB", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+            timeZone: "Asia/Karachi",
+        })
+            .formatToParts(date)
+            .map((part) => [part.type, part.value]),
+    );
+    return `${parts.day}/${parts.month}/${parts.year}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod).toUpperCase()}`;
+}

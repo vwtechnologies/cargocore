@@ -22,7 +22,7 @@ import {
     Wallet,
 } from "../components/icons";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { api, formatDate } from "../lib/api";
 import { useSession } from "../lib/session";
 import { chequeViews, type ChequeAlerts } from "./ChequesPage";
 
@@ -211,12 +211,7 @@ export function Dashboard() {
             >
                 <div className="dash-welcome-content">
                     <p className="dash-welcome-date">
-                        {today.toLocaleDateString("en-US", {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                        })}
+                        {`${today.toLocaleDateString("en-GB", { weekday: "long" })}, ${formatDate(today)}`}
                     </p>
                     <h1 id="dashboard-greeting">
                         {greeting}, {firstName}

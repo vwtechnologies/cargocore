@@ -403,7 +403,7 @@ class Vouchers
                     DomainRules::fail($field, 'This bank statement entry is not on the selected bank account.');
                 }
                 if ($row->transaction_date->format('Y-m-d') !== $data['entry_date'] || StatementMatching::flow($row) !== $flow) {
-                    DomainRules::fail($field, 'The date and direction must match the bank statement entry ('.$row->transaction_date->format('d M Y').', '.($row->credit !== null ? 'money in' : 'money out').').');
+                    DomainRules::fail($field, 'The date and direction must match the bank statement entry ('.$row->transaction_date->format('d/m/Y').', '.($row->credit !== null ? 'money in' : 'money out').').');
                 }
                 $taken[] = $lineId;
             }
@@ -510,7 +510,7 @@ class Vouchers
                     'received' => 'deposit',
                     'transfer' => 'transfer',
                     default => 'payment',
-                }." in {$bank->account_title} on ".CarbonImmutable::parse($data['entry_date'])->format('d M Y').' in the bank statement, so this entry can\'t be saved.');
+                }." in {$bank->account_title} on ".CarbonImmutable::parse($data['entry_date'])->format('d/m/Y').' in the bank statement, so this entry can\'t be saved.');
         }
     }
 

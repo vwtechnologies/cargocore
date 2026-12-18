@@ -10,8 +10,30 @@ import { toast } from "../lib/toast";
 import { MasterDetailShell } from "../components/MasterDetailShell";
 import { RecordForm } from "../components/RecordForm";
 import { ReferenceSelect } from "../components/ReferenceSelect";
-import { ErrorState, Loading, Modal, useDebounced } from "../components/ui";
-import { Check, Pencil, Trash2, Wallet } from "../components/icons";
+import {
+    ErrorState,
+    Loading,
+    Modal,
+    Spinner,
+    useDebounced,
+} from "../components/ui";
+import {
+    AlertCircle,
+    ArrowLeft,
+    ArrowUpRight,
+    Check,
+    CircleCheck,
+    CircleXmark,
+    Landmark,
+    Pencil,
+    Plus,
+    RotateLeft,
+    Trash2,
+    Users,
+    Wallet,
+    X,
+} from "../components/icons";
+import { ChequeKhataSelect } from "../components/ChequeFields";
 import { api, display, managementApi, money, params } from "../lib/api";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -21,6 +43,7 @@ import {
     type PageResult,
     type RecordData,
 } from "../lib/types";
+import { DateInput } from "../components/DateInput";
 
 const formId = "cheque-form";
 
@@ -60,7 +83,46 @@ const actionLabels: Record<string, string> = {
     undo: "Undo Last Step",
 };
 
+/** Each step's icon and button look, matching the page's New / Edit / Delete buttons. */
+const actionStyles: Record<string, [typeof Check, string]> = {
+    deposit: [Landmark, "btn-company-new"],
+    present: [ArrowUpRight, "btn-company-new"],
+    clear: [CircleCheck, "btn-company-new"],
+    bounce: [AlertCircle, "btn-company-delete"],
+    return: [ArrowLeft, "btn-company-edit"],
+    stop: [CircleXmark, "btn-company-delete"],
+    cancel: [X, "btn-company-delete"],
+    undo: [RotateLeft, "btn-company-edit"],
+};
+
+/** Steps that undo or stop the cheque, confirmed with a red button. */
+const destructiveSteps = ["bounce", "stop", "cancel"];
+
+/** What the confirm button in a step's dialog says, so it can't be mistaken for the dialog's own Cancel. */
+const confirmLabels: Record<string, string> = {
+    bounce: "Mark Bounced",
+    cancel: "Cancel Cheque",
+};
+
 const today = () => new Date().toLocaleDateString("en-CA");
+
+/** The party who handed the cheque over, with how many other parties share it, e.g. "Nasir +3 parties". */
+export function partyWithShares(record: RecordData): string {
+    const others = Number(record.split_other_parties ?? 0);
+    return `${display(record.party_name)}${others > 0 ? ` +${others} ${others === 1 ? "party" : "parties"}` : ""}`;
+}
+
+type SplitLine = {
+    party_person_id: number;
+    person_classification_id: number;
+    amount: string;
+    comment: string | null;
+    party_name?: string | null;
+    khata_name?: string | null;
+};
+
+const splitLinesOf = (record: RecordData): SplitLine[] =>
+    (record.split_lines as SplitLine[] | undefined) ?? [];
 
 export function StageBadge({ record }: { record: RecordData }) {
     return (
@@ -74,7 +136,11 @@ const directoryColumns = [
     { key: "code", label: "Code" },
     { key: "cheque_number", label: "Cheque No." },
     { key: "direction", label: "Type" },
-    { key: "party_name", label: "Party" },
+    {
+        key: "party_name",
+        label: "Party",
+        render: (item: RecordData) => partyWithShares(item),
+    },
     { key: "bank_name", label: "Bank" },
     {
         key: "amount",
@@ -84,7 +150,7 @@ const directoryColumns = [
     { key: "cheque_date", label: "Cheque Date" },
     {
         key: "stage",
-        label: "Status",
+        label: "Stage",
         render: (item: RecordData) => <StageBadge record={item} />,
     },
 ];
@@ -327,7 +393,7 @@ export function ChequesPage() {
                                 #{display(item.cheque_number)}
                             </span>{" "}
                             <span className="muted">
-                                {display(item.party_name)}
+                                {partyWithShares(item)}
                             </span>
                         </button>
                     ),
@@ -385,16 +451,18 @@ export function ChequesPage() {
                                 ? "New Cheque"
                                 : `Cheque #${display(snapshot?.cheque_number)}`}
                         </h2>
-                        {mode === "view" && snapshot && (
-                            <StageBadge record={snapshot} />
-                        )}
-                        <span className="company-editing-badge">
-                            {mode === "create"
-                                ? "Creating"
-                                : mode === "edit"
-                                  ? "Editing"
-                                  : "Read only"}
-                        </span>
+                        <div className="cheque-card-header-badges">
+                            {mode === "view" && snapshot && (
+                                <StageBadge record={snapshot} />
+                            )}
+                            <span className="company-editing-badge">
+                                {mode === "create"
+                                    ? "Creating"
+                                    : mode === "edit"
+                                      ? "Editing"
+                                      : "Read only"}
+                            </span>
+                        </div>
                     </div>
                     <div className="company-card-body">
                         {editing ? (
@@ -451,10 +519,11 @@ export function ChequesPage() {
                 <div className="modal-actions">
                     <button
                         type="button"
-                        className="btn"
+                        className="btn secondary"
                         onClick={() => setPendingAction(null)}
                     >
-                        <Pencil className="mobile-action-icon" /> Keep editing
+                        <Pencil size={14} aria-hidden="true" />
+                        Keep editing
                     </button>
                     <button
                         type="button"
@@ -466,8 +535,8 @@ export function ChequesPage() {
                             action?.();
                         }}
                     >
-                        <Trash2 className="mobile-action-icon" /> Discard
-                        changes
+                        <Trash2 size={14} aria-hidden="true" />
+                        Discard changes
                     </button>
                     <button
                         type="button"
@@ -479,7 +548,8 @@ export function ChequesPage() {
                             submit(action ?? undefined);
                         }}
                     >
-                        <Check className="mobile-action-icon" /> Save changes
+                        <Check size={14} aria-hidden="true" />
+                        Save changes
                     </button>
                 </div>
             </Modal>
@@ -525,7 +595,11 @@ function ChequeCard({
     onStepped: (record?: RecordData) => void;
 }) {
     const [action, setAction] = useState<string | null>(null);
+    const [splitting, setSplitting] = useState(false);
     const actions = (record.actions as string[] | undefined) ?? [];
+    const split = splitLinesOf(record);
+    const canSplit = canStep && record.stage !== "cleared";
+    const splitLabel = split.length ? "Edit Split" : "Split Between Parties";
     const alerts = (record.alerts as string[] | undefined) ?? [];
     const rows: [string, unknown, string?][] = [
         ["Type", record.direction],
@@ -564,37 +638,62 @@ function ChequeCard({
                     ))}
                 </div>
             )}
-            <ol className="cheque-timeline" aria-label="Cheque steps">
-                {timeline(record).map((step, index, all) => (
-                    <li
-                        key={step.label}
-                        className={index === all.length - 1 ? "current" : ""}
-                    >
-                        <span className="cheque-timeline-label">
-                            {step.label}
-                        </span>
-                        <span className="muted">{display(step.date)}</span>
-                    </li>
-                ))}
-            </ol>
-            {canStep && actions.length > 0 && (
-                <div
-                    className="cheque-actions"
-                    role="group"
-                    aria-label="Cheque steps"
-                >
-                    {actions.map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            className={`btn ${key === "clear" || key === "deposit" || key === "present" ? "primary" : key === "undo" ? "secondary" : ""}`}
-                            onClick={() => setAction(key)}
+            <div className="cheque-card-head">
+                <ol className="cheque-timeline" aria-label="Cheque steps">
+                    {timeline(record).map((step, index, all) => (
+                        <li
+                            key={step.label}
+                            className={
+                                index === all.length - 1 ? "current" : ""
+                            }
                         >
-                            {actionLabels[key] ?? key}
-                        </button>
+                            <span className="cheque-timeline-label">
+                                {step.label}
+                            </span>
+                            <span className="muted">{display(step.date)}</span>
+                        </li>
                     ))}
-                </div>
-            )}
+                </ol>
+                {(canStep && actions.length > 0) || canSplit ? (
+                    <div
+                        className="cheque-actions"
+                        role="group"
+                        aria-label="Cheque steps"
+                    >
+                        {actions.map((key) => {
+                            const [Icon, className] = actionStyles[key] ?? [
+                                Check,
+                                "btn-company-edit",
+                            ];
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    className={className}
+                                    title={actionLabels[key] ?? key}
+                                    aria-label={actionLabels[key] ?? key}
+                                    onClick={() => setAction(key)}
+                                >
+                                    <Icon size={15} />
+                                    <span>{actionLabels[key] ?? key}</span>
+                                </button>
+                            );
+                        })}
+                        {canSplit && (
+                            <button
+                                type="button"
+                                className="btn-company-edit"
+                                title={splitLabel}
+                                aria-label={splitLabel}
+                                onClick={() => setSplitting(true)}
+                            >
+                                <Users size={15} />
+                                <span>{splitLabel}</span>
+                            </button>
+                        )}
+                    </div>
+                ) : null}
+            </div>
             <dl className="detail-grid">
                 {rows.map(([label, value, className]) => (
                     <div key={label}>
@@ -603,6 +702,62 @@ function ChequeCard({
                     </div>
                 ))}
             </dl>
+            {split.length > 0 && (
+                <section
+                    className="cheque-split"
+                    aria-labelledby={`cheque-split-${String(record.id)}`}
+                >
+                    <h3 id={`cheque-split-${String(record.id)}`}>
+                        Split Between Parties
+                    </h3>
+                    <table className="cheque-split-table">
+                        <thead>
+                            <tr>
+                                <th>Party</th>
+                                <th>Khata</th>
+                                <th className="amount">Amount</th>
+                                <th>Comment</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {split.map((line, index) => (
+                                <tr key={index}>
+                                    <td>{display(line.party_name)}</td>
+                                    <td>{display(line.khata_name)}</td>
+                                    <td className="amount">
+                                        {money(line.amount)}
+                                    </td>
+                                    <td>{display(line.comment) || "—"}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colSpan={2}>Total</th>
+                                <th className="amount">
+                                    {money(record.split_total)}
+                                </th>
+                                <th>
+                                    <SplitRemaining
+                                        amount={record.amount}
+                                        total={record.split_total}
+                                    />
+                                </th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </section>
+            )}
+            {splitting && (
+                <ChequeSplitModal
+                    record={record}
+                    onClose={() => setSplitting(false)}
+                    onDone={(updated) => {
+                        setSplitting(false);
+                        onStepped(updated);
+                    }}
+                />
+            )}
             {action && (
                 <ChequeStepModal
                     record={record}
@@ -630,6 +785,7 @@ function ChequeStepModal({
     onDone: (record?: RecordData) => void;
 }) {
     const issued = record.direction === "Issued";
+    const [StepIcon] = actionStyles[action] ?? [Check];
     const [date, setDate] = useState(today());
     const [note, setNote] = useState("");
     const [account, setAccount] = useState<unknown>(record.deposit_account_id);
@@ -712,7 +868,16 @@ function ChequeStepModal({
                         ? "This removes the khata entry made when the cheque cleared and puts the cheque back to deposited."
                         : "This puts the cheque back to the step before."
                     : action === "clear"
-                      ? `Posts ${money(record.amount)} to ${display(record.party_name)}'s khata (${display(record.khata_name)}) as ${issued ? "paid" : "received"}.`
+                      ? splitLinesOf(record).length
+                          ? `Posts ${money(record.amount)} as ${issued ? "paid" : "received"}, split between ${splitLinesOf(
+                                record,
+                            )
+                                .map(
+                                    (line) =>
+                                        `${display(line.party_name)} (${money(line.amount)})`,
+                                )
+                                .join(", ")}.`
+                          : `Posts ${money(record.amount)} to ${display(record.party_name)}'s khata (${display(record.khata_name) || "no khata chosen"}) as ${issued ? "paid" : "received"}.`
                       : undefined
             }
         >
@@ -727,11 +892,10 @@ function ChequeStepModal({
                 {action !== "undo" && (
                     <div className="field">
                         <label htmlFor="cheque-step-date">Date</label>
-                        <input
+                        <DateInput
                             id="cheque-step-date"
-                            type="date"
                             value={date}
-                            onChange={(event) => setDate(event.target.value)}
+                            onChange={(value) => setDate(value)}
                             required
                         />
                         {fieldError("date")}
@@ -796,16 +960,319 @@ function ChequeStepModal({
                 {fieldError("action")}
                 {fieldError("version")}
                 <div className="modal-actions">
-                    <button type="button" className="btn" onClick={onClose}>
+                    <button
+                        type="button"
+                        className="btn secondary"
+                        disabled={step.isPending}
+                        onClick={onClose}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        className={`btn ${destructiveSteps.includes(action) ? "danger" : "primary"}`}
+                        disabled={step.isPending}
+                    >
+                        {step.isPending ? (
+                            <Spinner />
+                        ) : (
+                            <StepIcon size={14} aria-hidden="true" />
+                        )}
+                        {confirmLabels[action] ??
+                            actionLabels[action] ??
+                            action}
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
+
+/** How much of the cheque is still to be shared out, or that it is fully split. */
+function SplitRemaining({
+    amount,
+    total,
+}: {
+    amount: unknown;
+    total: unknown;
+}) {
+    const left = cents(amount) - cents(total);
+    if (left === 0) {
+        return <span className="cheque-split-status done">Fully split</span>;
+    }
+    return (
+        <span className={`cheque-split-status ${left < 0 ? "over" : "open"}`}>
+            {left < 0
+                ? `${money(-left / 100)} more than the cheque`
+                : `${money(left / 100)} still to split`}
+        </span>
+    );
+}
+
+type DraftLine = {
+    key: number;
+    party_person_id: unknown;
+    person_classification_id: number | null;
+    amount: string;
+    comment: string;
+};
+
+/**
+ * Shares the cheque between parties' khatas. Lines may add up to less than the cheque while it is being worked out;
+ * the cheque can only be marked cleared once they add up to the full amount.
+ */
+function ChequeSplitModal({
+    record,
+    onClose,
+    onDone,
+}: {
+    record: RecordData;
+    onClose: () => void;
+    onDone: (record?: RecordData) => void;
+}) {
+    const existing = splitLinesOf(record);
+    const [nextKey, setNextKey] = useState(existing.length + 1);
+    const [lines, setLines] = useState<DraftLine[]>(() =>
+        existing.length
+            ? existing.map((line, index) => ({
+                  key: index,
+                  party_person_id: line.party_person_id,
+                  person_classification_id: line.person_classification_id,
+                  amount: String(line.amount),
+                  comment: line.comment ?? "",
+              }))
+            : [
+                  {
+                      key: 0,
+                      party_person_id: record.party_person_id,
+                      person_classification_id:
+                          (record.person_classification_id as number | null) ??
+                          null,
+                      amount: String(record.amount ?? ""),
+                      comment: "",
+                  },
+              ],
+    );
+    const [errors, setErrors] = useState<Record<string, string[]>>({});
+    const total = lines.reduce((sum, line) => sum + cents(line.amount), 0);
+    const remaining = cents(record.amount) - total;
+    function change(key: number, values: Partial<DraftLine>) {
+        setLines((current) =>
+            current.map((line) =>
+                line.key === key ? { ...line, ...values } : line,
+            ),
+        );
+    }
+    function addLine() {
+        setLines((current) => [
+            ...current,
+            {
+                key: nextKey,
+                party_person_id: null,
+                person_classification_id: null,
+                amount: remaining > 0 ? (remaining / 100).toFixed(2) : "",
+                comment: "",
+            },
+        ]);
+        setNextKey((key) => key + 1);
+    }
+    const save = useMutation({
+        mutationFn: (payload: DraftLine[]) =>
+            api<{ data: RecordData }>(`/api/v1/cheques/${record.id}/split`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    version: record.version,
+                    lines: payload.map((line) => ({
+                        party_person_id: line.party_person_id,
+                        person_classification_id: line.person_classification_id,
+                        amount: line.amount,
+                        comment: line.comment || null,
+                    })),
+                }),
+            }),
+        onSuccess: (response, payload) => {
+            toast.success(payload.length ? "Split saved" : "Split removed");
+            onDone(response.data);
+        },
+        onError: (error) => {
+            if (isPendingAuthorization(error)) {
+                toast.error(error.message);
+                onDone();
+                return;
+            }
+            if (error instanceof ApiError && Object.keys(error.errors).length) {
+                setErrors(error.errors);
+            } else {
+                toast.error(error.message);
+            }
+        },
+    });
+    const fieldError = (key: string) =>
+        errors[key] ? (
+            <span className="field-error" role="alert">
+                {errors[key].join(" ")}
+            </span>
+        ) : null;
+    return (
+        <Modal
+            open
+            wide
+            onClose={onClose}
+            title={`Split Cheque #${display(record.cheque_number)}`}
+            description={`Share the ${money(record.amount)} cheque between parties' khatas. When it clears, each party gets their share in their own ledger.`}
+        >
+            <form
+                className="record-form cheque-split-form"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    setErrors({});
+                    save.mutate(lines);
+                }}
+            >
+                <div className="cheque-split-lines">
+                    {lines.map((line, index) => (
+                        <fieldset key={line.key} className="cheque-split-line">
+                            <legend>Party {index + 1}</legend>
+                            <div className="field">
+                                <label htmlFor={`split-party-${line.key}`}>
+                                    Party
+                                </label>
+                                <ReferenceSelect
+                                    id={`split-party-${line.key}`}
+                                    label="Party"
+                                    entity="people"
+                                    value={line.party_person_id}
+                                    onChange={(value) =>
+                                        change(line.key, {
+                                            party_person_id: value,
+                                            person_classification_id: null,
+                                        })
+                                    }
+                                />
+                                {fieldError(`lines.${index}.party_person_id`)}
+                            </div>
+                            <div className="field">
+                                <label htmlFor={`split-khata-${line.key}`}>
+                                    Khata
+                                </label>
+                                <ChequeKhataSelect
+                                    id={`split-khata-${line.key}`}
+                                    partyId={line.party_person_id}
+                                    value={line.person_classification_id}
+                                    onChange={(value) =>
+                                        change(line.key, {
+                                            person_classification_id: value,
+                                        })
+                                    }
+                                />
+                                {fieldError(
+                                    `lines.${index}.person_classification_id`,
+                                )}
+                            </div>
+                            <div className="field">
+                                <label htmlFor={`split-amount-${line.key}`}>
+                                    Amount
+                                </label>
+                                <input
+                                    id={`split-amount-${line.key}`}
+                                    inputMode="decimal"
+                                    value={line.amount}
+                                    onChange={(event) =>
+                                        change(line.key, {
+                                            amount: event.target.value,
+                                        })
+                                    }
+                                />
+                                {fieldError(`lines.${index}.amount`)}
+                            </div>
+                            <div className="field">
+                                <label htmlFor={`split-comment-${line.key}`}>
+                                    Comment
+                                </label>
+                                <input
+                                    id={`split-comment-${line.key}`}
+                                    maxLength={500}
+                                    value={line.comment}
+                                    onChange={(event) =>
+                                        change(line.key, {
+                                            comment: event.target.value,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                className="icon-button payment-voucher-remove"
+                                aria-label={`Remove party ${index + 1}`}
+                                onClick={() =>
+                                    setLines((current) =>
+                                        current.filter(
+                                            (item) => item.key !== line.key,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Trash2 size={15} />
+                            </button>
+                        </fieldset>
+                    ))}
+                </div>
+                <div className="cheque-split-summary">
+                    <button
+                        type="button"
+                        className="btn secondary"
+                        onClick={addLine}
+                    >
+                        <Plus size={14} aria-hidden="true" />
+                        Add party
+                    </button>
+                    <span>
+                        Total <strong>{money(total / 100)}</strong> of{" "}
+                        {money(record.amount)}
+                    </span>
+                    <SplitRemaining
+                        amount={record.amount}
+                        total={total / 100}
+                    />
+                </div>
+                {fieldError("lines")}
+                {fieldError("version")}
+                <div className="modal-actions">
+                    {existing.length > 0 && (
+                        <button
+                            type="button"
+                            className="btn danger"
+                            disabled={save.isPending}
+                            onClick={() => {
+                                setErrors({});
+                                save.mutate([]);
+                            }}
+                        >
+                            <Trash2 size={14} aria-hidden="true" />
+                            Remove split
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        className="btn secondary"
+                        disabled={save.isPending}
+                        onClick={onClose}
+                    >
                         Cancel
                     </button>
                     <button
                         type="submit"
                         className="btn primary"
-                        disabled={step.isPending}
+                        disabled={save.isPending || lines.length === 0}
                     >
-                        <Check className="mobile-action-icon" />{" "}
-                        {actionLabels[action] ?? action}
+                        {save.isPending ? (
+                            <Spinner />
+                        ) : (
+                            <Check size={14} aria-hidden="true" />
+                        )}
+                        Save split
                     </button>
                 </div>
             </form>

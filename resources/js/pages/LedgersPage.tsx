@@ -57,6 +57,7 @@ import { api, dateTime, display, money, params } from "../lib/api";
 import type { PageResult, RecordData } from "../lib/types";
 import { initials } from "./PeoplePage";
 import { PaymentVoucherForm } from "../components/PaymentVoucherForm";
+import { DateInput } from "../components/DateInput";
 
 type LedgerRole = {
     id: number;
@@ -1147,27 +1148,25 @@ function CompanyLedger({
                             </div>
                             <label className="ledger-filter-date">
                                 <span>From</span>
-                                <input
-                                    type="date"
+                                <DateInput
                                     value={filters.from}
                                     max={filters.to || undefined}
                                     aria-label="From date"
-                                    onChange={(event) =>
+                                    onChange={(value) =>
                                         updateParams({
-                                            from: event.target.value,
+                                            from: value,
                                         })
                                     }
                                 />
                             </label>
                             <label className="ledger-filter-date">
                                 <span>To</span>
-                                <input
-                                    type="date"
+                                <DateInput
                                     value={filters.to}
                                     min={filters.from || undefined}
                                     aria-label="To date"
-                                    onChange={(event) =>
-                                        updateParams({ to: event.target.value })
+                                    onChange={(value) =>
+                                        updateParams({ to: value })
                                     }
                                 />
                             </label>

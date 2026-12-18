@@ -166,7 +166,7 @@ class AccountBalance
     private static function periodIssues(Collection $statements, ?string $openingDate): array
     {
         $issues = [];
-        $format = fn (DateTimeInterface|string $date): string => ($date instanceof DateTimeInterface ? CarbonImmutable::instance($date) : CarbonImmutable::parse($date))->format('d M Y');
+        $format = fn (DateTimeInterface|string $date): string => ($date instanceof DateTimeInterface ? CarbonImmutable::instance($date) : CarbonImmutable::parse($date))->format('d/m/Y');
         if ($openingDate !== null && ($first = $statements->first()) && $first->period_from->format('Y-m-d') > $openingDate) {
             $issues[] = ['type' => 'gap', 'message' => 'No statement from '.$format($openingDate).' (opening balance date) to '.$format($first->period_from->copy()->subDay()).'.'];
         }
@@ -227,7 +227,7 @@ class AccountBalance
                     if (count($sample) < self::ROW_SAMPLE) {
                         $sample[] = [
                             'statement_id' => (int) $line->bank_statement_id,
-                            'period' => CarbonImmutable::parse($line->period_from)->format('d M Y').' – '.CarbonImmutable::parse($line->period_to)->format('d M Y'),
+                            'period' => CarbonImmutable::parse($line->period_from)->format('d/m/Y').' – '.CarbonImmutable::parse($line->period_to)->format('d/m/Y'),
                             'line_number' => (int) $line->line_number,
                             'date' => CarbonImmutable::parse($line->transaction_date)->format('Y-m-d'),
                             'expected' => self::amount($expected),

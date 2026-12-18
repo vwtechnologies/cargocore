@@ -16,6 +16,7 @@ import {
     ChevronsRight,
 } from "./icons";
 import { Loading, Confirm, Modal, StatusIndicator } from "./ui";
+import { display } from "../lib/api";
 import type { RecordData } from "../lib/types";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { useSession } from "../lib/session";
@@ -758,10 +759,7 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
                                                             )}
                                                         </button>
                                                     ) : (
-                                                        String(
-                                                            item[col.key] ??
-                                                                "—",
-                                                        )
+                                                        display(item[col.key])
                                                     )}
                                                 </td>
                                             ))}
@@ -1005,12 +1003,11 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
                                                                                 : "Inactive"}
                                                                         </span>
                                                                     ) : (
-                                                                        String(
+                                                                        display(
                                                                             item[
                                                                                 col
                                                                                     .key
-                                                                            ] ??
-                                                                                "—",
+                                                                            ],
                                                                         )
                                                                     )}
                                                                 </td>

@@ -433,9 +433,12 @@ test("a linked user can sign in and sees only the portal companies assigned in t
         portal.getByRole("region", { name: "Your companies", exact: true }),
     ).toHaveCount(0);
     await portal
-        .getByRole("button", { name: "Current company", exact: true })
+        .getByRole("button", { name: "User profile menu", exact: true })
         .click();
-    const companySwitcher = portal.locator(".topbar-dropdown-popover");
+    const companySwitcher = portal.getByRole("group", {
+        name: "Company",
+        exact: true,
+    });
     await expect(
         companySwitcher.getByRole("button", {
             name: companies[1].name,

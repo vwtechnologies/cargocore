@@ -10,6 +10,7 @@ use App\Modules\Access\Access;
 use App\Modules\Ledgers\Vouchers;
 use App\Modules\Shared\Audit;
 use App\Modules\Shared\DomainRules;
+use App\Modules\Shared\VisibleRecords;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,9 +23,10 @@ use Illuminate\Validation\ValidationException;
  * - Received: In Hand → Deposited → Cleared. It may bounce (and be deposited again), go back to the party or be cancelled.
  * - Issued: Issued → Presented → Cleared. It may bounce, be stopped or be cancelled.
  *
- * Clearing posts the cheque to the party's khata through the payment entry, so every ledger rule still applies. Undo
- * steps back once; undoing a clearing deletes its entry. Each step is a cheque edit in the history, so maker-checker
- * holds it like any other save.
+ * Clearing posts the cheque through the payment entry, so every ledger rule still applies: one line to the party's
+ * khata, or one line per party when the cheque is split. Undo steps back once; undoing a clearing deletes its entry.
+ * Each step, and each change to the split, is a cheque edit in the history, so maker-checker holds it like any other
+ * save.
  */
 class ChequeActions
 {
@@ -94,8 +96,7 @@ class ChequeActions
             $cheque->version++;
             $cheque->save();
             $cheque->refresh();
-            $companyId = PersonClassification::find($cheque->person_classification_id)?->association?->company_id;
-            Audit::record('update', 'cheques', $cheque->id, $before, $cheque->toArray(), $companyId, $cheque->code);
+            Audit::record('update', 'cheques', $cheque->id, $before, $cheque->toArray(), $cheque->companyId(), $cheque->code);
 
             return $cheque;
         });
@@ -118,27 +119,43 @@ class ChequeActions
         $cheque->deposited_on = $date;
     }
 
-    /** Posts the cheque to the party's khata as one payment entry line, matched to the statement row when given. */
+    /**
+     * Posts the cheque as one payment entry: one line for the party's khata, or one per split line. All lines go
+     * through our account together, so they are matched to one statement row for the cheque's amount.
+     */
     private static function clear(Request $request, Cheque $cheque, string $date, ?int $statementLineId): void
     {
         Access::authorize($request->user(), 'ledgers', 'create');
         if ($cheque->deposited_on !== null && $date < $cheque->deposited_on->format('Y-m-d')) {
             DomainRules::fail('date', 'The cheque can\'t clear before it was '.($cheque->isIssued() ? 'presented' : 'deposited').'.');
         }
+        if ($cheque->isSplit() && bccomp($cheque->splitTotal(), (string) $cheque->amount, 2) !== 0) {
+            DomainRules::fail('action', 'The split adds up to '.number_format((float) $cheque->splitTotal(), 2).' but the cheque is for '.number_format((float) $cheque->amount, 2).'. Finish the split before clearing.');
+        }
+        if (! $cheque->isSplit() && $cheque->person_classification_id === null) {
+            DomainRules::fail('action', 'Choose the party\'s khata, or split the cheque between parties, before clearing.');
+        }
         $accountId = $cheque->isIssued() ? $cheque->person_bank_account_id : $cheque->deposit_account_id;
+        $particulars = self::particulars($cheque);
+        $lines = [];
+        foreach ($cheque->postingLines() as $index => $line) {
+            $comment = trim($particulars.(empty($line['comment']) ? '' : ' · '.$line['comment']));
+            $lines[] = [
+                'party_person_id' => $line['party_person_id'],
+                'person_classification_id' => $line['person_classification_id'],
+                'person_bank_account_id' => $accountId,
+                'payment_mode' => 'cheque',
+                'amount' => $line['amount'],
+                'bank_comment' => $comment,
+                'party_comment' => $comment,
+                'bank_statement_line_id' => $index === 0 ? $statementLineId : null,
+            ];
+        }
         $payload = [
             'entry_date' => $date,
             'direction' => $cheque->isIssued() ? 'paid' : 'received',
-            'lines' => [[
-                'party_person_id' => $cheque->party_person_id,
-                'person_classification_id' => $cheque->person_classification_id,
-                'person_bank_account_id' => $accountId,
-                'payment_mode' => 'cheque',
-                'amount' => number_format((float) $cheque->amount, 2, '.', ''),
-                'bank_comment' => self::particulars($cheque),
-                'party_comment' => self::particulars($cheque),
-                'bank_statement_line_id' => $statementLineId,
-            ]],
+            'combine_bank' => count($lines) > 1,
+            'lines' => $lines,
         ];
         try {
             $voucher = Vouchers::save(self::request($request, 'POST', $payload), null);
@@ -150,12 +167,78 @@ class ChequeActions
                     str_ends_with($key, 'bank_statement_line_id') => 'bank_statement_line_id',
                     default => 'action',
                 };
+                if ($field === 'action' && count($lines) > 1 && preg_match('/^lines\.(\d+)\./', $key, $match) === 1) {
+                    $errors = array_map(fn (string $error): string => 'Split line '.((int) $match[1] + 1).': '.$error, $errors);
+                }
                 $messages[$field] = [...($messages[$field] ?? []), ...$errors];
             }
             throw ValidationException::withMessages($messages);
         }
         $cheque->ledger_voucher_id = $voucher->id;
         $cheque->cleared_on = $date;
+    }
+
+    /**
+     * Saves who the cheque is shared between. An empty list removes the split, so the cheque posts to its own party and
+     * khata again. Lines may add up to less than the cheque while it is being worked out, but never to more, and the
+     * split is fixed once the cheque has cleared.
+     */
+    public static function saveSplit(Request $request, int $chequeId): Cheque
+    {
+        $user = $request->user();
+        Access::authorize($user, 'cheques', 'update');
+        $data = $request->validate([
+            'version' => ['required', 'integer'],
+            'lines' => ['present', 'array', 'max:'.Vouchers::MAX_LINES],
+            'lines.*.party_person_id' => ['required', 'integer', 'min:1'],
+            'lines.*.person_classification_id' => ['required', 'integer', 'min:1'],
+            'lines.*.amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:99999999999.99'],
+            'lines.*.comment' => ['nullable', 'string', 'max:500'],
+        ], [
+            'lines.*.party_person_id.required' => 'Select the party.',
+            'lines.*.person_classification_id.required' => 'Select the party\'s khata.',
+            'lines.*.amount.required' => 'Enter the amount.',
+            'lines.*.amount.min' => 'Enter an amount greater than zero.',
+            'lines.*.amount.decimal' => 'Enter the amount with at most two decimal places.',
+        ]);
+
+        return DB::transaction(function () use ($user, $chequeId, $data): Cheque {
+            $cheque = Access::query('cheques', $user)->lockForUpdate()->findOrFail($chequeId);
+            abort_if($cheque->version !== (int) $data['version'], 409, 'This cheque was changed by someone else. Reload it first.');
+            if ($cheque->stage === 'cleared') {
+                DomainRules::fail('lines', 'This cheque is cleared, so its split can\'t be changed. Undo the clearing first.');
+            }
+            $lines = [];
+            $total = '0.00';
+            foreach (array_values($data['lines']) as $index => $line) {
+                $partyId = (int) $line['party_person_id'];
+                if (! VisibleRecords::apply(Access::query('people', $user), 'people')->whereKey($partyId)->exists()) {
+                    DomainRules::fail("lines.{$index}.party_person_id", 'Select an active party.');
+                }
+                $khataId = (int) $line['person_classification_id'];
+                $khataBelongs = VisibleRecords::apply(PersonClassification::query(), 'classifications')->whereKey($khataId)
+                    ->whereHas('association', fn ($association) => VisibleRecords::apply(Access::scope($association, 'associations', $user), 'associations')->where('person_id', $partyId))
+                    ->exists();
+                if (! $khataBelongs) {
+                    DomainRules::fail("lines.{$index}.person_classification_id", 'Select one of the party\'s active khatas.');
+                }
+                $amount = number_format((float) $line['amount'], 2, '.', '');
+                $total = bcadd($total, $amount, 2);
+                $comment = trim((string) ($line['comment'] ?? ''));
+                $lines[] = ['party_person_id' => $partyId, 'person_classification_id' => $khataId, 'amount' => $amount, 'comment' => $comment === '' ? null : $comment];
+            }
+            if (bccomp($total, (string) $cheque->amount, 2) > 0) {
+                DomainRules::fail('lines', 'The split adds up to '.number_format((float) $total, 2).', which is more than the cheque\'s '.number_format((float) $cheque->amount, 2).'.');
+            }
+            $before = $cheque->toArray();
+            $cheque->split = $lines === [] ? null : $lines;
+            $cheque->version++;
+            $cheque->save();
+            $cheque->refresh();
+            Audit::record('update', 'cheques', $cheque->id, $before, $cheque->toArray(), $cheque->companyId(), $cheque->code);
+
+            return $cheque;
+        });
     }
 
     /** Steps back once. Undoing a clearing deletes its payment entry. */

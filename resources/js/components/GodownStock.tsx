@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
-import { api, dateTime, params } from "../lib/api";
+import { api, dateTime, formatDate, params } from "../lib/api";
 import { ApiError, type PageResult } from "../lib/types";
 import { ErrorState, Modal, Spinner } from "./ui";
 import { ReferenceSelect } from "./ReferenceSelect";
 import { OptionSelect } from "./OptionSelect";
 import { Check, Plus } from "./icons";
+import { DateInput } from "./DateInput";
 
 type StockNames = {
     company_id: number;
@@ -37,11 +38,7 @@ type Stock = { balances: Balance[]; movements: Movement[]; can_move: boolean };
 type Direction = "in" | "out";
 
 function shortDate(value: string): string {
-    return new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-    }).format(new Date(`${value}T00:00:00`));
+    return formatDate(value);
 }
 
 function today(): string {
@@ -540,11 +537,10 @@ function StockMovementForm({
                         <label htmlFor="stock-date">
                             Date <span className="required">*</span>
                         </label>
-                        <input
+                        <DateInput
                             id="stock-date"
-                            type="date"
                             value={date}
-                            onChange={(event) => setDate(event.target.value)}
+                            onChange={(value) => setDate(value)}
                         />
                         {fieldError("movement_date")}
                     </div>

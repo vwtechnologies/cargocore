@@ -26094,7 +26094,10 @@
                     },
                     "person_classification_id": {
                         "title": "Khata",
-                        "type": "integer"
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "received_on": {
                         "title": "Received / issued on",
@@ -26131,8 +26134,7 @@
                     "amount",
                     "cheque_date",
                     "crossing",
-                    "party_person_id",
-                    "person_classification_id"
+                    "party_person_id"
                 ]
             },
             "ChequesInput": {
@@ -26215,7 +26217,10 @@
                     },
                     "person_classification_id": {
                         "title": "Khata",
-                        "type": "integer"
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "received_on": {
                         "title": "Received / issued on",
@@ -26249,8 +26254,7 @@
                     "amount",
                     "cheque_date",
                     "crossing",
-                    "party_person_id",
-                    "person_classification_id"
+                    "party_person_id"
                 ]
             },
             "ChequesUpdate": {
@@ -26333,7 +26337,10 @@
                     },
                     "person_classification_id": {
                         "title": "Khata",
-                        "type": "integer"
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "received_on": {
                         "title": "Received / issued on",
@@ -26372,7 +26379,6 @@
                     "cheque_date",
                     "crossing",
                     "party_person_id",
-                    "person_classification_id",
                     "version"
                 ]
             },

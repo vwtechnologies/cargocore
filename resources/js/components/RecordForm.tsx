@@ -17,6 +17,7 @@ import {
     type RecordData,
 } from "../lib/types";
 import { ReferenceSelect } from "./ReferenceSelect";
+import { DateInput } from "./DateInput";
 import { SavedValuePicker } from "./SavedValuePicker";
 import { RepeatableValues } from "./RepeatableValues";
 import { ErrorState, Spinner, Modal } from "./ui";
@@ -732,6 +733,31 @@ export function RecordForm({
                                                         )}
                                                     </datalist>
                                                 </>
+                                            ) : type === "date" ? (
+                                                <Controller
+                                                    name={key}
+                                                    control={control}
+                                                    render={({ field: f }) => (
+                                                        <DateInput
+                                                            id={inputId}
+                                                            name={f.name}
+                                                            value={
+                                                                (f.value as
+                                                                    | string
+                                                                    | null) ??
+                                                                ""
+                                                            }
+                                                            disabled={disabled}
+                                                            required={
+                                                                field.required
+                                                            }
+                                                            onChange={
+                                                                f.onChange
+                                                            }
+                                                            onBlur={f.onBlur}
+                                                        />
+                                                    )}
+                                                />
                                             ) : (
                                                 <input
                                                     id={inputId}
@@ -739,7 +765,6 @@ export function RecordForm({
                                                         type === "money"
                                                             ? "text"
                                                             : [
-                                                                    "date",
                                                                     "number",
                                                                     "email",
                                                                     "url",

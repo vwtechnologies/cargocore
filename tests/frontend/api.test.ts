@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { dateTime, money } from "../../resources/js/lib/api";
+import {
+    dateTime,
+    display,
+    formatDate,
+    money,
+} from "../../resources/js/lib/api";
 describe("PKR presentation", () => {
     it("preserves fixed-precision amounts beyond the JavaScript safe-integer range", () => {
         expect(money("99999999999999999.99")).toBe(
@@ -144,10 +149,30 @@ describe("CSRF session recovery", () => {
 
 describe("dateTime", () => {
     it("shows Pakistan time on a 12-hour clock with AM and PM", () => {
-        expect(dateTime("2026-11-30T08:58:00Z")).toBe("30 Nov 2026, 1:58 PM");
-        expect(dateTime("2026-11-29T19:05:00Z")).toBe("30 Nov 2026, 12:05 AM");
+        expect(dateTime("2026-11-30T08:58:00Z")).toBe("30/11/2026, 1:58 PM");
+        expect(dateTime("2026-11-29T19:05:00Z")).toBe("30/11/2026, 12:05 AM");
         expect(dateTime(new Date("2026-11-30T06:30:00Z"))).toBe(
-            "30 Nov 2026, 11:30 AM",
+            "30/11/2026, 11:30 AM",
         );
+    });
+});
+
+describe("dates", () => {
+    it("shows calendar dates as dd/mm/yyyy without shifting the day", () => {
+        expect(formatDate("2026-12-01")).toBe("01/12/2026");
+        expect(formatDate("2026-12-01T00:00:00.000000Z")).toBe("01/12/2026");
+        expect(formatDate(new Date(2026, 0, 5))).toBe("05/01/2026");
+        expect(formatDate(null)).toBe("—");
+    });
+
+    it("formats dates and timestamps found in plain values", () => {
+        expect(display("2026-12-01")).toBe("01/12/2026");
+        expect(display("2026-12-01T00:00:00.000000Z")).toBe("01/12/2026");
+        expect(display("2026-11-30T08:58:00.000000Z")).toBe(
+            "30/11/2026, 1:58 PM",
+        );
+        expect(display("2026-11-30 08:58:00")).toBe("30/11/2026, 1:58 PM");
+        expect(display("CHQ-000001")).toBe("CHQ-000001");
+        expect(display("12345")).toBe("12345");
     });
 });

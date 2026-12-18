@@ -6,13 +6,14 @@ import {
     useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
-import { api, money } from "../lib/api";
+import { api, formatDate, money } from "../lib/api";
 import { ApiError } from "../lib/types";
 import { Confirm, Loading, ErrorState, Modal, Spinner } from "./ui";
 import { useSession } from "../lib/session";
 import { ReferenceSelect } from "./ReferenceSelect";
 import { OptionSelect, type SelectOption } from "./OptionSelect";
 import { AlertCircle, Check, Plus, Trash2 } from "./icons";
+import { DateInput } from "./DateInput";
 
 export type VoucherDirection = "received" | "paid" | "transfer";
 export type PaymentMode = "cash" | "bank" | "cheque" | "card";
@@ -189,11 +190,7 @@ function amountFromCents(value: number): string {
 }
 
 function shortDate(value: string): string {
-    return new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-    }).format(new Date(`${value}T00:00:00`));
+    return formatDate(value);
 }
 
 /** Whether a line accounts for a statement row, on either of its accounts. */
@@ -929,15 +926,12 @@ function VoucherForm({
                         <label htmlFor="voucher-date">
                             Date <span className="required">*</span>
                         </label>
-                        <input
+                        <DateInput
                             id="voucher-date"
-                            type="date"
                             max={controls.today}
                             value={entryDate}
                             disabled={locked}
-                            onChange={(event) =>
-                                setEntryDate(event.target.value)
-                            }
+                            onChange={(value) => setEntryDate(value)}
                         />
                         {fieldError("entry_date")}
                     </div>

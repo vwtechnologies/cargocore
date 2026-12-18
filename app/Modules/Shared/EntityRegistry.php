@@ -120,7 +120,7 @@ class EntityRegistry
                 'cheque_number' => ['label' => 'Cheque number', 'required' => true, 'max' => 50], 'amount' => ['label' => 'Cheque amount', 'type' => 'money', 'required' => true], 'cheque_date' => ['label' => 'Cheque date', 'type' => 'date', 'required' => true],
                 'crossing' => ['label' => 'Crossed / open', 'type' => 'combobox', 'options' => Models\Cheque::CROSSINGS, 'required' => true, 'max' => 20, 'default' => 'Crossed'],
                 'clearing_type' => ['label' => 'Clearing / same bank', 'type' => 'combobox', 'options' => Models\Cheque::CLEARING_TYPES, 'max' => 20],
-                'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications'),
+                'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications', false),
                 'received_on' => ['label' => 'Received / issued on', 'type' => 'date'], 'deposit_account_id' => $ref('Deposit into', 'bank-accounts', false), 'description' => ['label' => 'Description', 'type' => 'textarea', 'max' => 5000],
             ]),
         ];

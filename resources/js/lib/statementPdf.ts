@@ -1,4 +1,4 @@
-import { dateTime } from "./api";
+import { dateTime, formatDate } from "./api";
 
 /** Everything printed on a formatted bank statement PDF. */
 export type StatementPdfData = {
@@ -48,17 +48,9 @@ const zebra = "#f6f9f7";
 const debitColour = "#9a3d3d";
 const contentWidth = 523;
 
-/** "2026-10-05" → "05 Oct 2026"; empty → "—". */
+/** "2026-10-05" → "05/10/2026"; empty → "—". */
 export function pdfDate(value: string | null | undefined): string {
-    if (!value) {
-        return "—";
-    }
-    return new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+    return formatDate(value);
 }
 
 /** "1234567.5" → "1,234,567.50"; "-20" → "(20.00)"; empty → "". */

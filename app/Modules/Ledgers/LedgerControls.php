@@ -56,10 +56,10 @@ class LedgerControls
         if ($date >= $controls['open_from']) {
             return null;
         }
-        $shown = CarbonImmutable::parse($date)->format('d M Y');
+        $shown = CarbonImmutable::parse($date)->format('d/m/Y');
 
         return $controls['closed_through'] !== null && $date <= $controls['closed_through']
-            ? "{$shown} is closed (entries are closed up to ".CarbonImmutable::parse($controls['closed_through'])->format('d M Y').')'
+            ? "{$shown} is closed (entries are closed up to ".CarbonImmutable::parse($controls['closed_through'])->format('d/m/Y').')'
             : "{$shown} is more than {$controls['backdate_days']} ".($controls['backdate_days'] === 1 ? 'day' : 'days').' ago';
     }
 }

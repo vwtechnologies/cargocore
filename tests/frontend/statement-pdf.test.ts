@@ -61,7 +61,7 @@ describe("formatted statement PDF", () => {
         expect(pdfAmount("1234567.5")).toBe("1,234,567.50");
         expect(pdfAmount("-20")).toBe("(20.00)");
         expect(pdfAmount(null)).toBe("");
-        expect(pdfDate("2026-10-05")).toBe("05 Oct 2026");
+        expect(pdfDate("2026-10-05")).toBe("05/10/2026");
         expect(pdfDate(null)).toBe("—");
         expect(statementPdfName(data)).toBe(
             "ABCD Main statement 2026-10-01 to 2026-10-31.pdf",
@@ -87,8 +87,8 @@ describe("formatted statement PDF", () => {
             "Balance",
         ]);
         expect(body[2].map((cell) => cell.text)).toEqual([
-            "05 Oct 2026",
-            "06 Oct 2026",
+            "05/10/2026",
+            "06/10/2026",
             "Cheque 1001",
             "1001",
             "1,200.50",

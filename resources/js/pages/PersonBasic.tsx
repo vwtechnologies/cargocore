@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
 import { ReferenceSelect } from "../components/ReferenceSelect";
+import { DateInput } from "../components/DateInput";
 import { ErrorState, StatusIndicator } from "../components/ui";
 import { User, Image, History } from "../components/icons";
 import { api, managementApi } from "../lib/api";
@@ -356,6 +357,24 @@ export function PersonBasic({
                                                         showCode={false}
                                                     />
                                                 )
+                                            ) : key === "date_of_birth" ? (
+                                                <DateInput
+                                                    id={`person-${key}`}
+                                                    aria-label={label}
+                                                    readOnly={!canEdit}
+                                                    value={String(form[key])}
+                                                    max={new Date().toLocaleDateString(
+                                                        "en-CA",
+                                                    )}
+                                                    aria-describedby={
+                                                        errors[key]
+                                                            ? `person-error-${key}`
+                                                            : undefined
+                                                    }
+                                                    onChange={(value) =>
+                                                        update(key, value)
+                                                    }
+                                                />
                                             ) : (
                                                 <input
                                                     id={`person-${key}`}
@@ -365,11 +384,7 @@ export function PersonBasic({
                                                             ? nameRef
                                                             : undefined
                                                     }
-                                                    type={
-                                                        key === "date_of_birth"
-                                                            ? "date"
-                                                            : "text"
-                                                    }
+                                                    type="text"
                                                     readOnly={!canEdit}
                                                     value={String(form[key])}
                                                     required={key === "name"}
@@ -380,13 +395,6 @@ export function PersonBasic({
                                                                 key === "strn"
                                                               ? 50
                                                               : 255
-                                                    }
-                                                    max={
-                                                        key === "date_of_birth"
-                                                            ? new Date()
-                                                                  .toISOString()
-                                                                  .slice(0, 10)
-                                                            : undefined
                                                     }
                                                     inputMode={
                                                         key === "cnic"

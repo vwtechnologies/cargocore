@@ -3,6 +3,8 @@
 namespace App\Modules\Cheques;
 
 use App\Models\Cheque;
+use App\Models\Person;
+use App\Models\PersonClassification;
 use App\Models\User;
 use App\Modules\Access\Access;
 use App\Modules\Shared\VisibleRecords;
@@ -166,6 +168,34 @@ class ChequeAlerts
             'expected_on' => self::expectedOn($cheque),
             'alerts' => self::groupsOf($cheque),
             'actions' => ChequeActions::available($cheque),
+            ...self::describeSplit($cheque),
+        ];
+    }
+
+    /**
+     * The split lines with their party and khata names, what they add up to, and how many parties besides the one who
+     * handed the cheque over share it.
+     *
+     * @return array{split_lines: list<array<string, mixed>>, split_total: string|null, split_other_parties: int}
+     */
+    private static function describeSplit(Cheque $cheque): array
+    {
+        if (! $cheque->isSplit()) {
+            return ['split_lines' => [], 'split_total' => null, 'split_other_parties' => 0];
+        }
+        $lines = array_values($cheque->split);
+        $people = Person::whereKey(array_column($lines, 'party_person_id'))->get()->keyBy('id');
+        $khatas = PersonClassification::with('businessType:id,name', 'association.company:id,name')->whereKey(array_column($lines, 'person_classification_id'))->get()->keyBy('id');
+
+        return [
+            'split_lines' => array_map(fn (array $line): array => [
+                ...$line,
+                'party_name' => $people->get($line['party_person_id'])?->displayName(),
+                'khata_name' => ($khata = $khatas->get($line['person_classification_id'])) === null ? null
+                    : trim(($khata->businessType?->name ?? '').' · '.($khata->association?->company?->name ?? ''), ' ·'),
+            ], $lines),
+            'split_total' => $cheque->splitTotal(),
+            'split_other_parties' => count(array_diff(array_unique(array_column($lines, 'party_person_id')), [(int) $cheque->party_person_id])),
         ];
     }
 }

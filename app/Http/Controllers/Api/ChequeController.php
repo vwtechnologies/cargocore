@@ -42,6 +42,14 @@ class ChequeController extends Controller
         ])->values()]);
     }
 
+    /** Saves who the cheque is shared between; see ChequeActions::saveSplit. */
+    public function split(Request $request, int $cheque): JsonResponse
+    {
+        $saved = ChequeActions::saveSplit($request, $cheque);
+
+        return response()->json(['data' => $this->records->serialize('cheques', $saved)]);
+    }
+
     public function action(Request $request, int $cheque, string $action): JsonResponse
     {
         $saved = ChequeActions::perform($request, $cheque, $action);

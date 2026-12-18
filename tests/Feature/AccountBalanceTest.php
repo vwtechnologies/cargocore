@@ -62,7 +62,7 @@ class AccountBalanceTest extends ErpTestCase
         $this->assertSame('15.00', $balance['difference']);
         $this->assertSame('mismatch', $balance['status']);
         $this->assertSame(['gap', 'rows'], array_column($balance['issues'], 'type'));
-        $this->assertSame('No statement from 01 Oct 2026 to 31 Oct 2026.', $balance['issues'][0]['message']);
+        $this->assertSame('No statement from 01/10/2026 to 31/10/2026.', $balance['issues'][0]['message']);
         $this->assertSame(['line_number' => 3, 'expected' => '1139.00', 'actual' => '1144.00'], array_intersect_key($balance['issues'][1]['rows'][0], array_flip(['line_number', 'expected', 'actual'])));
     }
 

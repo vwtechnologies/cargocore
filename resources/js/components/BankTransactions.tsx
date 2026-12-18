@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
-import { api, money, params } from "../lib/api";
+import { api, formatDate, money, params } from "../lib/api";
 import { ApiError } from "../lib/types";
 import { useSession } from "../lib/session";
 import { ErrorState, Pagination, Spinner, useDebounced } from "./ui";
@@ -11,6 +11,7 @@ import {
     type StatementRow,
 } from "./PaymentVoucherForm";
 import { Check, Search } from "./icons";
+import { DateInput } from "./DateInput";
 
 type LinkedEntry = {
     id: number;
@@ -75,11 +76,7 @@ type Opening =
     | { kind: "voucher"; voucherId: number };
 
 function shortDate(value: string): string {
-    return new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-    }).format(new Date(`${value}T00:00:00`));
+    return formatDate(value);
 }
 
 function khata(entry: LinkedEntry): string {
@@ -236,21 +233,19 @@ export function BankTransactions({ accountId }: { accountId: number }) {
                                 <option value="in">Money in</option>
                                 <option value="out">Money out</option>
                             </select>
-                            <input
-                                type="date"
+                            <DateInput
                                 aria-label="From date"
                                 value={from}
-                                onChange={(event) => {
-                                    setFrom(event.target.value);
+                                onChange={(value) => {
+                                    setFrom(value);
                                     setPage(1);
                                 }}
                             />
-                            <input
-                                type="date"
+                            <DateInput
                                 aria-label="To date"
                                 value={to}
-                                onChange={(event) => {
-                                    setTo(event.target.value);
+                                onChange={(value) => {
+                                    setTo(value);
                                     setPage(1);
                                 }}
                             />
@@ -551,11 +546,10 @@ function Reconcile({ accountId }: { accountId: number }) {
                 </div>
                 <label className="bank-reconcile-through">
                     Up to
-                    <input
-                        type="date"
+                    <DateInput
                         value={through || data.through}
                         max={data.controls.today}
-                        onChange={(event) => setThrough(event.target.value)}
+                        onChange={(value) => setThrough(value)}
                     />
                 </label>
             </div>
@@ -671,12 +665,11 @@ function ClosingDate({
         >
             <div className="field">
                 <label htmlFor="ledger-closed-through">Closing Date</label>
-                <input
+                <DateInput
                     id="ledger-closed-through"
-                    type="date"
                     max={controls.today}
                     value={closedThrough}
-                    onChange={(event) => setClosedThrough(event.target.value)}
+                    onChange={(value) => setClosedThrough(value)}
                 />
             </div>
             <div className="field">

@@ -21,6 +21,7 @@ import {
     faBriefcase,
     faBuilding,
     faBuildingColumns,
+    faCalendarDays,
     faCheck,
     faChevronDown,
     faChevronLeft,
@@ -113,6 +114,7 @@ export const ArrowUpRight = makeIcon(faArrowUpRightFromSquare);
 export const Box = makeIcon(faCube);
 export const BriefcaseBusiness = makeIcon(faBriefcase);
 export const Building2 = makeIcon(faBuilding);
+export const CalendarDays = makeIcon(faCalendarDays);
 export const Check = makeIcon(faCheck);
 export const CircleCheck = makeIcon(faCircleCheck);
 export const Info = makeIcon(faCircleInfo);

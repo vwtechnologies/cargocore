@@ -73,6 +73,7 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class, HoldForAuthorizati
     Route::get('ledgers/entries/{entry}/voucher', [LedgerVoucherController::class, 'forEntry'])->whereNumber('entry');
     Route::get('cheques/alerts', [ChequeController::class, 'alerts']);
     Route::get('cheques/khatas/{person}', [ChequeController::class, 'khatas'])->whereNumber('person');
+    Route::put('cheques/{cheque}/split', [ChequeController::class, 'split'])->whereNumber('cheque');
     Route::post('cheques/{cheque}/actions/{action}', [ChequeController::class, 'action'])->whereNumber('cheque')->where('action', '[a-z]+');
     Route::get('exports/{entity}', [ExportController::class, 'download']);
     Route::match(['get', 'post'], 'users', [AccessController::class, 'users']);

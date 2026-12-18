@@ -2,7 +2,7 @@ import { titleCaseLabel } from "../lib/labels";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
-import { api, endpoint, managementApi, params } from "../lib/api";
+import { api, display, endpoint, managementApi, params } from "../lib/api";
 import { useSession } from "../lib/session";
 import { isPendingAuthorization } from "../lib/types";
 import type { PageResult, RecordData } from "../lib/types";
@@ -23,6 +23,7 @@ import {
     useDebounced,
 } from "./ui";
 import { Plus, Search } from "./icons";
+import { DateInput } from "./DateInput";
 
 type Values = Record<string, unknown>;
 /** Quick-entry columns for a person's accounts; the full unified form opens from the selected row. */
@@ -153,7 +154,7 @@ export function RelatedDetailTable({
                     onChange={() => {}}
                 />
             ) : (
-                String(value[key] || "—")
+                display(value[key] || null)
             ),
         editor: (value, change) => {
             if (field.readonly)
@@ -172,7 +173,7 @@ export function RelatedDetailTable({
                                 onChange={() => {}}
                             />
                         ) : (
-                            String(value[key] || "—")
+                            display(value[key] || null)
                         )}
                     </span>
                 );
@@ -257,19 +258,27 @@ export function RelatedDetailTable({
                         }}
                     />
                 );
+            if (field.type === "date") {
+                return (
+                    <DateInput
+                        aria-label={titleCaseLabel(field.label)}
+                        required={field.required}
+                        value={String(value[key] ?? "")}
+                        onChange={(date) => change(key, date)}
+                    />
+                );
+            }
             return (
                 <input
                     aria-label={titleCaseLabel(field.label)}
                     type={
-                        field.type === "date"
-                            ? "date"
-                            : field.type === "email"
-                              ? "email"
-                              : field.type === "url"
-                                ? "url"
-                                : field.type === "number"
-                                  ? "number"
-                                  : "text"
+                        field.type === "email"
+                            ? "email"
+                            : field.type === "url"
+                              ? "url"
+                              : field.type === "number"
+                                ? "number"
+                                : "text"
                     }
                     inputMode={field.type === "money" ? "decimal" : undefined}
                     required={field.required}

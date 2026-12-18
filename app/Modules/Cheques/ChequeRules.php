@@ -13,7 +13,8 @@ use App\Modules\Shared\DomainRules;
  * Checks a cheque saved through the form, and fills in what the form doesn't send.
  *
  * - The bank must be in the chosen country, the branch at the bank, and the cheque account at the bank.
- * - The khata must be one of the party's.
+ * - The khata is optional (the cheque may be split between other parties' khatas), but must be one of the party's.
+ * - The amount can't drop below what the split lines already add up to.
  * - An issued cheque is drawn on one of our accounts. A received cheque may name one of our accounts to deposit it
  *   into; the clearing type then follows from the two banks.
  * - The same cheque (bank, account number, cheque number) can't be entered twice in the same direction.
@@ -55,9 +56,14 @@ class ChequeRules
             DomainRules::fail('bank_branch_id', 'This branch belongs to another bank.');
         }
 
-        $khata = PersonClassification::with('association')->findOrFail($data['person_classification_id']);
-        if ((int) $khata->association?->person_id !== (int) $data['party_person_id']) {
-            DomainRules::fail('person_classification_id', 'Select one of the party\'s khatas.');
+        if (! empty($data['person_classification_id'])) {
+            $khata = PersonClassification::with('association')->findOrFail($data['person_classification_id']);
+            if ((int) $khata->association?->person_id !== (int) $data['party_person_id']) {
+                DomainRules::fail('person_classification_id', 'Select one of the party\'s khatas.');
+            }
+        }
+        if ($cheque?->isSplit() && bccomp((string) $data['amount'], $cheque->splitTotal(), 2) < 0) {
+            DomainRules::fail('amount', 'The split between parties adds up to '.number_format((float) $cheque->splitTotal(), 2).'. Change the split first.');
         }
 
         $account = empty($data['person_bank_account_id']) ? null : PersonBankAccount::with('branch')->findOrFail($data['person_bank_account_id']);

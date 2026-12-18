@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
 import { useSearchParams } from "react-router-dom";
-import { api, dateTime, display, money } from "../lib/api";
+import { api, dateTime, display, formatDate, money } from "../lib/api";
 import {
     autoMap,
     buildLines,
@@ -44,6 +44,7 @@ import {
     Trash2,
     Upload,
 } from "./icons";
+import { DateInput } from "./DateInput";
 
 type Statement = {
     id: number;
@@ -92,16 +93,9 @@ type StatementLineRow = {
 const statementUrl = (accountId: unknown, statementId?: number) =>
     `/api/v1/bank-accounts/${String(accountId)}/statements${statementId ? `/${statementId}` : ""}`;
 
+/** "2026-10-05" → "05/10/2026"; empty → "—". */
 export function shortDate(value: string | null | undefined): string {
-    if (!value) {
-        return "—";
-    }
-    return new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+    return formatDate(value);
 }
 
 /** "15 days" for a statement period, both ends included. */
@@ -1440,12 +1434,11 @@ export function ImportStatementModal({
                                         Period From{" "}
                                         <span className="required">*</span>
                                     </label>
-                                    <input
+                                    <DateInput
                                         id="statement-from"
-                                        type="date"
                                         value={periodFrom}
-                                        onChange={(event) => {
-                                            setPeriodFrom(event.target.value);
+                                        onChange={(value) => {
+                                            setPeriodFrom(value);
                                             setPeriodSource(null);
                                         }}
                                     />
@@ -1455,13 +1448,12 @@ export function ImportStatementModal({
                                         Period To{" "}
                                         <span className="required">*</span>
                                     </label>
-                                    <input
+                                    <DateInput
                                         id="statement-to"
-                                        type="date"
                                         value={periodTo}
                                         min={periodFrom || undefined}
-                                        onChange={(event) => {
-                                            setPeriodTo(event.target.value);
+                                        onChange={(value) => {
+                                            setPeriodTo(value);
                                             setPeriodSource(null);
                                         }}
                                     />

@@ -400,73 +400,6 @@ export function Shell() {
                         <FormAccessButton forms={pageForms[pagePath] ?? []} />
                     )}
                     <AuthorizationsButton />
-                    {/* Company Switcher Pill */}
-                    <div className="topbar-dropdown-container">
-                        <button
-                            className={`topbar-company-pill ${openDropdown === "company" ? "dropdown-open" : ""}`}
-                            onClick={() =>
-                                setOpenDropdown(
-                                    openDropdown === "company"
-                                        ? null
-                                        : "company",
-                                )
-                            }
-                            aria-expanded={openDropdown === "company"}
-                            aria-label="Current company"
-                        >
-                            <Building2 size={14} />
-                            <span className="company-name-text">
-                                {companyDisplayName}
-                            </span>
-                            <ChevronDown size={12} />
-                        </button>
-
-                        {openDropdown === "company" && (
-                            <div className="topbar-dropdown-popover right">
-                                <div className="topbar-dropdown-header">
-                                    <strong>Switch Company</strong>
-                                    <small>
-                                        Select active workspace company
-                                    </small>
-                                </div>
-                                {session.portal_companies.length ? (
-                                    session.portal_companies.map((c) => {
-                                        const isSelected =
-                                            String(c.id) === String(company);
-                                        return (
-                                            <button
-                                                key={c.id}
-                                                className={`topbar-dropdown-link ${isSelected ? "active-item" : ""}`}
-                                                onClick={() => {
-                                                    setCompany(String(c.id));
-                                                    setOpenDropdown(null);
-                                                }}
-                                            >
-                                                <Building2 size={15} />
-                                                <span style={{ flex: 1 }}>
-                                                    {c.name}
-                                                </span>
-                                                {isSelected && (
-                                                    <Check size={14} />
-                                                )}
-                                            </button>
-                                        );
-                                    })
-                                ) : (
-                                    <div
-                                        style={{
-                                            padding: "8px 12px",
-                                            fontSize: "var(--text-sm)",
-                                            color: "var(--text-muted)",
-                                        }}
-                                    >
-                                        No active companies have portal access
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
                     {/* User Profile Badge */}
                     <div className="topbar-dropdown-container">
                         <button
@@ -502,6 +435,51 @@ export function Shell() {
                                             : userRole}
                                     </small>
                                 </div>
+                                <div
+                                    className="topbar-dropdown-section"
+                                    role="group"
+                                    aria-labelledby="topbar-company-heading"
+                                >
+                                    <span
+                                        id="topbar-company-heading"
+                                        className="topbar-dropdown-section-title"
+                                    >
+                                        Company
+                                    </span>
+                                    {session.portal_companies.length ? (
+                                        session.portal_companies.map((c) => {
+                                            const isSelected =
+                                                String(c.id) ===
+                                                String(company);
+                                            return (
+                                                <button
+                                                    key={c.id}
+                                                    className={`topbar-dropdown-link ${isSelected ? "active-item" : ""}`}
+                                                    aria-pressed={isSelected}
+                                                    onClick={() => {
+                                                        setCompany(
+                                                            String(c.id),
+                                                        );
+                                                        setOpenDropdown(null);
+                                                    }}
+                                                >
+                                                    <Building2 size={15} />
+                                                    <span style={{ flex: 1 }}>
+                                                        {c.name}
+                                                    </span>
+                                                    {isSelected && (
+                                                        <Check size={14} />
+                                                    )}
+                                                </button>
+                                            );
+                                        })
+                                    ) : (
+                                        <p className="topbar-dropdown-empty">
+                                            No portal company access
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="topbar-dropdown-divider" />
                                 <button
                                     onClick={logout}
                                     className="topbar-dropdown-link"

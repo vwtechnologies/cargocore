@@ -583,9 +583,13 @@ test("the workspace switcher follows portal grants for Super Admin and drops ina
     await page.goto("/users");
     const session = await request(page, "session");
     expect(session.portal_companies).toEqual([]);
+    await page
+        .getByRole("button", { name: "User profile menu", exact: true })
+        .click();
     await expect(
-        page.getByRole("button", { name: "Current company", exact: true }),
+        page.getByRole("group", { name: "Company", exact: true }),
     ).toContainText("No portal company access");
+    await page.keyboard.press("Escape");
     const assigned = session.companies
         .filter((company: { is_default: boolean }) => !company.is_default)
         .slice(0, 2);
@@ -618,13 +622,15 @@ test("the workspace switcher follows portal grants for Super Admin and drops ina
         await portal
             .getByRole("button", { name: "Sign in", exact: true })
             .click();
-        const current = portal.getByRole("button", {
-            name: "Current company",
+        const current = portal.locator(".footer-context");
+        await expect(current).toContainText(assigned[0].name);
+        await portal
+            .getByRole("button", { name: "User profile menu", exact: true })
+            .click();
+        const switcher = portal.getByRole("group", {
+            name: "Company",
             exact: true,
         });
-        await expect(current).toContainText(assigned[0].name);
-        await current.click();
-        const switcher = portal.locator(".topbar-dropdown-popover");
         await expect(switcher.getByRole("button")).toHaveCount(2);
         for (const company of session.companies.filter(
             (item: { id: number }) =>

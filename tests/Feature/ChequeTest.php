@@ -108,9 +108,28 @@ class ChequeTest extends ErpTestCase
         return $statement->lines()->create(['line_number' => 1, 'transaction_date' => $date, 'description' => 'Cheque', 'credit' => $credit, 'debit' => $debit]);
     }
 
-    private function ledgerUrl(): string
+    private function ledgerUrl(?Person $person = null): string
     {
-        return "/api/v1/ledgers/people/{$this->party->id}/companies/{$this->company->id}";
+        return '/api/v1/ledgers/people/'.($person ?? $this->party)->id."/companies/{$this->company->id}";
+    }
+
+    /** Another party with a khata in the same company. */
+    private function otherParty(string $name): PersonClassification
+    {
+        $association = PersonCompany::factory()->create(['person_id' => Person::factory()->create(['name' => $name])->id, 'company_id' => $this->company->id]);
+
+        return PersonClassification::factory()->create(['person_company_id' => $association->id, 'business_type_id' => BusinessType::firstOrCreate(['name' => 'Maal'])->id, 'opening_balance' => '0.00']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $cheque
+     * @param  list<array{0: PersonClassification, 1: string, 2?: string}>  $lines
+     */
+    private function split(array $cheque, array $lines): TestResponse
+    {
+        return $this->putJson("/api/v1/cheques/{$cheque['id']}/split", ['version' => $cheque['version'], 'lines' => array_map(fn (array $line): array => [
+            'party_person_id' => $line[0]->association->person_id, 'person_classification_id' => $line[0]->id, 'amount' => $line[1], 'comment' => $line[2] ?? null,
+        ], $lines)]);
     }
 
     public function test_received_and_issued_cheques_are_entered_and_edited_and_a_cheque_cannot_be_entered_twice(): void
@@ -136,6 +155,7 @@ class ChequeTest extends ErpTestCase
         $issued = $this->enter([...$issuedInput, 'person_bank_account_id' => $this->ourHbl->id, 'deposit_account_id' => $this->ourUbl->id]);
         $this->assertSame(['issued', null, ['present', 'stop', 'cancel']], [$issued['stage'], $issued['deposit_account_id'], $issued['actions']]);
         $this->getJson('/api/v1/cheques?view=issued')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $issued['id']);
+        $this->getJson('/api/v1/cheques?context=management&per_page=25&sort=cheque_date&direction=desc')->assertOk()->assertJsonCount(2, 'data');
         $this->getJson('/api/v1/cheques?search=100200')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $cheque['id']);
         $this->getJson("/api/v1/cheques/khatas/{$this->party->id}")->assertOk()->assertExactJson(['data' => [['id' => $this->khata->id, 'name' => 'Maal · Zeta Freight']]]);
         $this->getJson("/api/v1/cheques/khatas/{$this->owner->id}")->assertOk()->assertExactJson(['data' => []]);
@@ -173,6 +193,47 @@ class ChequeTest extends ErpTestCase
         $this->step($edited, 'undo')->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.ledger_voucher_id', null);
         $this->assertSame(0, LedgerEntry::count());
         $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '0.00');
+    }
+
+    public function test_a_cheque_can_be_split_between_parties_and_clearing_posts_each_share_to_its_khata(): void
+    {
+        $this->administrator();
+        $this->books();
+        [$asif, $bilal, $danish] = [$this->otherParty('Asif'), $this->otherParty('Bilal'), $this->otherParty('Danish')];
+        $cheque = $this->enter(['amount' => '500000', 'person_classification_id' => null]);
+        $cheque = $this->step($cheque, 'deposit', ['deposit_account_id' => $this->ourUbl->id])->assertOk()->json('data');
+        $this->step($cheque, 'clear', ['date' => '2026-12-21'])->assertUnprocessable()->assertJsonValidationErrors(['action' => 'split the cheque']);
+
+        $this->split($cheque, [[$asif, '400000'], [$bilal, '200000']])->assertUnprocessable()->assertJsonValidationErrors(['lines' => 'more than the cheque']);
+        $this->putJson("/api/v1/cheques/{$cheque['id']}/split", ['version' => $cheque['version'], 'lines' => [['party_person_id' => $this->party->id, 'person_classification_id' => $asif->id, 'amount' => '1000']]])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.person_classification_id');
+        $cheque = $this->split($cheque, [[$asif, '100000'], [$bilal, '100000']])->assertOk()
+            ->assertJsonPath('data.split_total', '200000.00')->assertJsonPath('data.split_other_parties', 2)->assertJsonPath('data.split_lines.0.party_name', 'Asif')->json('data');
+        $this->step($cheque, 'clear', ['date' => '2026-12-21'])->assertUnprocessable()->assertJsonValidationErrors(['action' => 'Finish the split']);
+
+        $cheque = $this->split($cheque, [[$asif, '100000'], [$bilal, '100000', 'Freight'], [$danish, '200000'], [$this->khata, '100000']])->assertOk()
+            ->assertJsonPath('data.split_other_parties', 3)->assertJsonPath('data.split_lines.3.khata_name', 'Maal · Zeta Freight')->json('data');
+        $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['amount' => '400000', 'person_classification_id' => null, 'deposit_account_id' => $this->ourUbl->id, 'version' => $cheque['version']]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['amount' => 'Change the split first']);
+
+        $row = $this->statementRow($this->ourUbl, '2026-12-21', '500000.00');
+        $cleared = $this->step($cheque, 'clear', ['date' => '2026-12-21'])->assertOk()->assertJsonPath('data.stage', 'cleared')->json('data');
+        $entries = LedgerEntry::orderBy('id')->get();
+        $this->assertCount(4, $entries);
+        $this->assertSame([$cleared['ledger_voucher_id']], $entries->pluck('ledger_voucher_id')->unique()->values()->all());
+        $this->assertSame([$row->id], $entries->pluck('bank_statement_line_id')->unique()->values()->all());
+        $this->assertSame([$asif->id, $bilal->id, $danish->id, $this->khata->id], $entries->pluck('person_classification_id')->all());
+        $this->assertSame('Cheque #100200 · HBL · Freight', $entries[1]->bank_comment);
+        $this->getJson($this->ledgerUrl($danish->association->person))->assertOk()->assertJsonPath('data.summary.total_credit', '200000.00');
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '100000.00');
+        $this->split($cleared, [[$asif, '500000']])->assertUnprocessable()->assertJsonValidationErrors(['lines' => 'Undo the clearing']);
+
+        $undone = $this->step($cleared, 'undo')->assertOk()->assertJsonPath('data.stage', 'deposited')->json('data');
+        $this->assertSame(0, LedgerEntry::count());
+        $this->split($undone, [])->assertOk()->assertJsonPath('data.split_lines', [])->assertJsonPath('data.split', null);
+        $splitEdit = AuditEvent::where('entity', 'cheques')->latest('id')->firstOrFail();
+        $this->getJson("/api/v1/audit/{$splitEdit->id}")->assertOk()->assertJsonPath('data.revert.available', false)
+            ->assertJsonPath('data.revert.reason', 'This changed how the cheque is split between parties. Edit the split on the cheque instead.');
     }
 
     public function test_an_issued_cheque_is_paid_out_when_it_clears_and_a_bounced_cheque_can_be_deposited_again(): void
@@ -235,6 +296,13 @@ class ChequeTest extends ErpTestCase
         $this->assertSame('deposited', $cheque->fresh()->stage);
         $this->actingAs($authorizer)->postJson("/api/v1/pending-changes/$id/authorize")->assertOk();
         $this->assertSame('bounced', $cheque->fresh()->stage);
+
+        $split = ['version' => $cheque->fresh()->version, 'lines' => [['party_person_id' => $this->party->id, 'person_classification_id' => $this->khata->id, 'amount' => '100']]];
+        $this->actingAs($this->operator(['cheques.view'], 'Cheque viewer'))->putJson("/api/v1/cheques/{$cheque->id}/split", $split)->assertForbidden();
+        $id = $this->actingAs($inputter)->putJson("/api/v1/cheques/{$cheque->id}/split", $split)->assertStatus(202)->json('pending_change.id');
+        $this->assertNull($cheque->fresh()->split);
+        $this->actingAs($authorizer)->postJson("/api/v1/pending-changes/$id/authorize")->assertOk();
+        $this->assertSame('100.00', $cheque->fresh()->split[0]['amount']);
     }
 
     public function test_plain_fields_can_be_reverted_but_steps_are_undone_on_the_cheque(): void
