@@ -133,7 +133,6 @@ export function StageBadge({ record }: { record: RecordData }) {
 }
 
 const directoryColumns = [
-    { key: "code", label: "Code" },
     { key: "cheque_number", label: "Cheque No." },
     { key: "direction", label: "Type" },
     {
