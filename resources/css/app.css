@@ -10101,3 +10101,188 @@ fieldset.field {
     overflow: hidden;
     white-space: normal;
 }
+
+/* Cheques: two-way switches, clearing hint, stage badges, view-chip counts, timeline and step actions */
+.segmented-choice {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface);
+}
+.segmented-choice button {
+    padding: 6px 14px;
+    border: 0;
+    border-right: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--text-secondary);
+    font-weight: 600;
+    cursor: pointer;
+}
+.segmented-choice button:last-child {
+    border-right: 0;
+}
+.segmented-choice button:hover:not(:disabled) {
+    background: var(--brand-tint-subtle);
+    color: var(--brand);
+}
+.segmented-choice button.current {
+    background: var(--brand);
+    color: #ffffff;
+}
+.segmented-choice button:disabled {
+    cursor: not-allowed;
+}
+.segmented-choice button:disabled:not(.current) {
+    opacity: 0.55;
+}
+.segmented-choice button:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: -2px;
+}
+.cheque-clearing-hint {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+.cheque-clearing-hint.clearing {
+    background: #fff8e6;
+    color: #7a5a00;
+}
+.cheque-clearing-hint.same {
+    background: var(--brand-tint);
+    color: var(--brand);
+}
+.cheque-stage {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.cheque-stage.in_hand,
+.cheque-stage.issued {
+    background: #e8f0fb;
+    color: #24518a;
+}
+.cheque-stage.deposited,
+.cheque-stage.presented {
+    background: #fff8e6;
+    color: #7a5a00;
+}
+.cheque-stage.cleared {
+    background: var(--brand-tint);
+    color: var(--brand);
+}
+.cheque-stage.bounced {
+    background: var(--danger-tint);
+    color: var(--danger);
+}
+.cheque-list-amount {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.cheque-view-chips button.alert:not(.current) {
+    border-color: var(--danger-line);
+}
+.cheque-view-chips .chip-count {
+    display: inline-block;
+    min-width: 16px;
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: var(--danger);
+    color: #ffffff;
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+}
+.cheque-card {
+    display: grid;
+    gap: 16px;
+}
+.cheque-alert-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.cheque-alert {
+    padding: 2px 8px;
+    border: 1px solid var(--danger-line);
+    border-radius: 4px;
+    background: var(--danger-tint);
+    color: var(--danger);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+.cheque-timeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.cheque-timeline li {
+    position: relative;
+    display: grid;
+    min-width: 110px;
+    padding: 0 18px 0 16px;
+    font-size: var(--text-sm);
+}
+.cheque-timeline li::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line-strong);
+}
+.cheque-timeline li.current::before {
+    background: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-tint);
+}
+.cheque-timeline-label {
+    color: var(--text);
+    font-weight: 600;
+}
+.cheque-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.cheque-step-form {
+    display: grid;
+    gap: 12px;
+}
+.dashboard-cheque-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.dashboard-cheque-alerts a {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid var(--danger-line);
+    border-radius: 999px;
+    background: var(--danger-tint);
+    color: var(--danger);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+}
+.dashboard-cheque-alerts a:hover {
+    border-color: var(--danger);
+}

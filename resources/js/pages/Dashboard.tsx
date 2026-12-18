@@ -19,8 +19,12 @@ import {
     BookOpen,
     Boxes,
     Warehouse,
+    Wallet,
 } from "../components/icons";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
 import { useSession } from "../lib/session";
+import { chequeViews, type ChequeAlerts } from "./ChequesPage";
 
 type DashboardCardDefinition = {
     label: string;
@@ -46,6 +50,12 @@ const dashboardGroups = [
                 path: "/ledgers",
                 icon: BookOpen,
                 module: "ledgers",
+            },
+            {
+                label: "Cheques",
+                path: "/cheques",
+                icon: Wallet,
+                module: "cheques",
             },
         ] satisfies DashboardCardDefinition[],
     },
@@ -185,6 +195,13 @@ export function Dashboard() {
             ),
         }))
         .filter((group) => group.cards.length > 0);
+    const chequeAlerts = useQuery({
+        queryKey: ["cheque-alerts"],
+        queryFn: () =>
+            api<{ data: ChequeAlerts | null }>("/api/v1/cheques/alerts"),
+        enabled: session.permissions.includes("cheques.view"),
+    });
+    const alerts = chequeAlerts.data?.data;
 
     return (
         <div className="dash-container">
@@ -217,6 +234,39 @@ export function Dashboard() {
                 </div>
                 <span className="dash-welcome-role">{session.user.role}</span>
             </section>
+            {alerts && alerts.total > 0 && (
+                <section
+                    className="dash-section"
+                    aria-labelledby="dashboard-cheque-alerts"
+                >
+                    <div className="dash-section-header">
+                        <span className="dash-section-icon">
+                            <Wallet size={16} />
+                        </span>
+                        <h2
+                            className="dash-section-title"
+                            id="dashboard-cheque-alerts"
+                        >
+                            Cheque Alerts
+                        </h2>
+                        <div className="dash-section-divider" />
+                    </div>
+                    <div className="dashboard-cheque-alerts">
+                        {chequeViews
+                            .filter(
+                                ([key]) => (alerts.groups[key]?.count ?? 0) > 0,
+                            )
+                            .map(([key, label]) => (
+                                <Link key={key} to={`/cheques?view=${key}`}>
+                                    {label}
+                                    <span className="count-badge">
+                                        {alerts.groups[key].count}
+                                    </span>
+                                </Link>
+                            ))}
+                    </div>
+                </section>
+            )}
             {groups.map((group) => (
                 <section
                     className="dash-section"

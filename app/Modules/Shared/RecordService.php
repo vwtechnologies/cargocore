@@ -14,6 +14,7 @@ use App\Models\Record;
 use App\Models\SubCompany;
 use App\Modules\Access\Access;
 use App\Modules\Access\FieldAccess;
+use App\Modules\Cheques\ChequeAlerts;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +134,9 @@ class RecordService
             $data['person_name'] = $record->person?->displayName();
             $branch = $record->branch;
             $data += ['bank_id' => $branch?->bank_id, 'country_id' => $branch?->city?->country_id, 'city_id' => $branch?->city_id, 'country_name' => $branch?->city?->country?->name, 'bank_name' => $branch?->bank?->name, 'bank_code' => $branch?->bank?->bank_code, 'city_name' => $branch?->city?->name, 'branch_name' => $branch?->name, 'branch_code' => $branch?->branch_code];
+        }
+        if ($entity === 'cheques') {
+            $data += ChequeAlerts::describe($record);
         }
         if ($entity === 'associations') {
             $data['company_name'] = $record->company?->name;
@@ -549,7 +553,7 @@ class RecordService
     public function companyId(string $entity, Record $record): ?int
     {
         return match ($entity) {
-            'companies' => $record->id,'sub-companies','associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,default => null
+            'companies' => $record->id,'sub-companies','associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,'cheques' => PersonClassification::find($record->person_classification_id)?->association?->company_id,default => null
         };
     }
 }

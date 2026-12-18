@@ -21,6 +21,13 @@ import { SavedValuePicker } from "./SavedValuePicker";
 import { RepeatableValues } from "./RepeatableValues";
 import { ErrorState, Spinner, Modal } from "./ui";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
+import {
+    ChequeKhataSelect,
+    ClearingHint,
+    SegmentedChoice,
+    clearingTypeFor,
+    useBankAccount,
+} from "./ChequeFields";
 export type Parent = { entity: string; id: number };
 
 /** A section made only of category switches; each switch names itself, so the field label above it is skipped. */
@@ -105,6 +112,18 @@ export function RecordForm({
     const contactField = (key: string) =>
         /address|phone|mobile|email|website|contact/.test(key);
     const isAccount = entity === "accounts" || entity === "bank-accounts";
+    const isCheque = entity === "cheques";
+    const isIssuedCheque = isCheque && values.direction === "Issued";
+    const depositAccount = useBankAccount(
+        isCheque && !isIssuedCheque ? values.deposit_account_id : null,
+    );
+    const chequeClearing = isCheque
+        ? clearingTypeFor(values.bank_id, depositAccount.data)
+        : null;
+    useEffect(() => {
+        if (chequeClearing && values.clearing_type !== chequeClearing)
+            setValue("clearing_type", chequeClearing, { shouldDirty: true });
+    }, [chequeClearing, values.clearing_type, setValue]);
     /** Whose saved addresses and mobile numbers a bank account can reuse. */
     const accountPersonId =
         entity === "accounts" && parent?.entity === "people"
@@ -121,76 +140,101 @@ export function RecordForm({
     const showsAccountCompany =
         !!values.is_our_account || !!values.is_company || !!values.company_id;
     const fieldGroups: { title?: string; fields: [string, Field][] }[] =
-        isAccount
+        isCheque
             ? [
-                  accountGroup("Bank & Branch", [
+                  accountGroup("Cheque Details", [
+                      "direction",
                       "country_id",
-                      "city_id",
                       "bank_id",
                       "bank_branch_id",
-                  ]),
-                  accountGroup("Account Details", [
-                      "account_number",
-                      "iban",
+                      "person_bank_account_id",
                       "account_title",
-                      "short_title",
-                      "account_type",
-                      "person_id",
-                      "account_holder_name",
-                      "account_holder_cnic",
-                      "authorized_signatory_name",
-                      "authorized_signatory_cnic",
+                      "account_number",
+                      "cheque_number",
+                      "amount",
+                      "cheque_date",
+                      "crossing",
+                      "clearing_type",
                   ]),
-                  accountGroup("Account Address & Mobile", [
-                      "address",
-                      "mobile_number",
-                  ]),
-                  accountGroup("Categories", [
-                      "is_our_account",
-                      "is_cheque",
-                      "is_beneficiary",
-                      "is_employee",
-                      "is_company",
-                      "is_other",
-                  ]),
-                  ...(showsAccountCompany
-                      ? [
-                            accountGroup("Our Company & Banking Address", [
-                                "company_id",
-                                "company_address_id",
-                            ]),
-                        ]
-                      : []),
-                  accountGroup("Opening Balance & Status", [
-                      "opening_balance_date",
-                      "opening_balance",
-                      "status",
+                  accountGroup(isIssuedCheque ? "Payee" : "Party & Deposit", [
+                      "party_person_id",
+                      "person_classification_id",
+                      "received_on",
+                      ...(isIssuedCheque ? [] : ["deposit_account_id"]),
+                      "description",
                   ]),
               ].filter((group) => group.fields.length > 0)
-            : entries.length > 8
+            : isAccount
               ? [
-                    {
-                        title: "General",
-                        fields: entries.filter(
-                            ([key, field]) =>
-                                field.type !== "boolean" && !contactField(key),
-                        ),
-                    },
-                    {
-                        title: "Contact Details",
-                        fields: entries.filter(
-                            ([key, field]) =>
-                                field.type !== "boolean" && contactField(key),
-                        ),
-                    },
-                    {
-                        title: "Status",
-                        fields: entries.filter(
-                            ([, field]) => field.type === "boolean",
-                        ),
-                    },
+                    accountGroup("Bank & Branch", [
+                        "country_id",
+                        "city_id",
+                        "bank_id",
+                        "bank_branch_id",
+                    ]),
+                    accountGroup("Account Details", [
+                        "account_number",
+                        "iban",
+                        "account_title",
+                        "short_title",
+                        "account_type",
+                        "person_id",
+                        "account_holder_name",
+                        "account_holder_cnic",
+                        "authorized_signatory_name",
+                        "authorized_signatory_cnic",
+                    ]),
+                    accountGroup("Account Address & Mobile", [
+                        "address",
+                        "mobile_number",
+                    ]),
+                    accountGroup("Categories", [
+                        "is_our_account",
+                        "is_cheque",
+                        "is_beneficiary",
+                        "is_employee",
+                        "is_company",
+                        "is_other",
+                    ]),
+                    ...(showsAccountCompany
+                        ? [
+                              accountGroup("Our Company & Banking Address", [
+                                  "company_id",
+                                  "company_address_id",
+                              ]),
+                          ]
+                        : []),
+                    accountGroup("Opening Balance & Status", [
+                        "opening_balance_date",
+                        "opening_balance",
+                        "status",
+                    ]),
                 ].filter((group) => group.fields.length > 0)
-              : [{ fields: entries }];
+              : entries.length > 8
+                ? [
+                      {
+                          title: "General",
+                          fields: entries.filter(
+                              ([key, field]) =>
+                                  field.type !== "boolean" &&
+                                  !contactField(key),
+                          ),
+                      },
+                      {
+                          title: "Contact Details",
+                          fields: entries.filter(
+                              ([key, field]) =>
+                                  field.type !== "boolean" && contactField(key),
+                          ),
+                      },
+                      {
+                          title: "Status",
+                          fields: entries.filter(
+                              ([, field]) => field.type === "boolean",
+                          ),
+                      },
+                  ].filter((group) => group.fields.length > 0)
+                : [{ fields: entries }];
     useDirtyForm(isDirty);
     const guard = useDirty();
     useEffect(() => onDirty?.(isDirty), [isDirty, onDirty]);
@@ -296,7 +340,7 @@ export function RecordForm({
             setValue("company_address_id", null, { shouldDirty: true });
         if (key === "country_id") {
             setValue("city_id", null, { shouldDirty: true });
-            if (isAccount && "bank_id" in values)
+            if ((isAccount || isCheque) && "bank_id" in values)
                 setValue("bank_id", null, { shouldDirty: true });
             if ("bank_branch_id" in values)
                 setValue("bank_branch_id", null, { shouldDirty: true });
@@ -304,6 +348,34 @@ export function RecordForm({
         if (key === "city_id" || key === "bank_id")
             if ("bank_branch_id" in values)
                 setValue("bank_branch_id", null, { shouldDirty: true });
+        if (isCheque && (key === "country_id" || key === "bank_id"))
+            setValue("person_bank_account_id", null, { shouldDirty: true });
+        if (isCheque && key === "party_person_id")
+            setValue("person_classification_id", null, { shouldDirty: true });
+        if (isCheque && key === "person_bank_account_id" && value)
+            void fillFromChequeAccount(value);
+    }
+    /** Copies the chosen cheque account's title, number and branch; all stay editable. */
+    async function fillFromChequeAccount(accountId: unknown) {
+        const page = await managementApi<{ data: RecordData[] }>(
+            `/api/v1/bank-accounts?context=lookup&include_inactive=1&id=${Number(accountId)}`,
+        ).catch(() => null);
+        const account = page?.data[0];
+        if (!account) return;
+        setValue("account_title", account.account_title ?? "", {
+            shouldDirty: true,
+        });
+        setValue("account_number", account.account_number ?? "", {
+            shouldDirty: true,
+        });
+        if (account.bank_branch_id && !values.bank_branch_id)
+            setValue("bank_branch_id", account.bank_branch_id, {
+                shouldDirty: true,
+            });
+        if (!isIssuedCheque && account.person_id && !values.party_person_id)
+            setValue("party_person_id", account.person_id, {
+                shouldDirty: true,
+            });
     }
     return (
         <>
@@ -338,6 +410,9 @@ export function RecordForm({
                                         (isAccount &&
                                             field.entity === "banks" &&
                                             !values.country_id) ||
+                                        (isCheque &&
+                                            key === "person_bank_account_id" &&
+                                            !values.bank_id) ||
                                         (isAccount &&
                                             field.entity === "branches" &&
                                             !values.bank_id) ||
@@ -350,9 +425,24 @@ export function RecordForm({
                                     const filters: Record<string, unknown> = {};
                                     if (
                                         field.entity === "cities" ||
-                                        (isAccount && field.entity === "banks")
+                                        ((isAccount || isCheque) &&
+                                            field.entity === "banks")
                                     )
                                         filters.country_id = values.country_id;
+                                    if (
+                                        isCheque &&
+                                        key === "person_bank_account_id"
+                                    ) {
+                                        filters.bank_id = values.bank_id;
+                                        if (isIssuedCheque)
+                                            filters.is_our_account = 1;
+                                        else filters.is_cheque = 1;
+                                    }
+                                    if (
+                                        isCheque &&
+                                        key === "deposit_account_id"
+                                    )
+                                        filters.is_our_account = 1;
                                     if (field.entity === "company-addresses")
                                         filters.company_id = values.company_id;
                                     if (field.entity === "branches") {
@@ -418,7 +508,82 @@ export function RecordForm({
                                                         }
                                                     />
                                                 )}
-                                            {type === "reference" ? (
+                                            {isCheque && type === "combobox" ? (
+                                                <Controller
+                                                    control={control}
+                                                    name={key}
+                                                    render={({ field: f }) => (
+                                                        <SegmentedChoice
+                                                            id={inputId}
+                                                            label={titleCaseLabel(
+                                                                field.label,
+                                                            )}
+                                                            options={
+                                                                field.options ??
+                                                                []
+                                                            }
+                                                            value={f.value}
+                                                            allowEmpty={
+                                                                !field.required
+                                                            }
+                                                            disabled={
+                                                                !!field.readonly ||
+                                                                (key ===
+                                                                    "clearing_type" &&
+                                                                    !!chequeClearing)
+                                                            }
+                                                            onChange={(v) => {
+                                                                setValue(
+                                                                    key,
+                                                                    v ?? "",
+                                                                    {
+                                                                        shouldDirty: true,
+                                                                    },
+                                                                );
+                                                                if (
+                                                                    key ===
+                                                                    "direction"
+                                                                )
+                                                                    setValue(
+                                                                        "person_bank_account_id",
+                                                                        null,
+                                                                        {
+                                                                            shouldDirty: true,
+                                                                        },
+                                                                    );
+                                                            }}
+                                                        />
+                                                    )}
+                                                />
+                                            ) : isCheque &&
+                                              key ===
+                                                  "person_classification_id" ? (
+                                                <Controller
+                                                    control={control}
+                                                    name={key}
+                                                    render={({ field: f }) => (
+                                                        <ChequeKhataSelect
+                                                            id={inputId}
+                                                            partyId={
+                                                                values.party_person_id
+                                                            }
+                                                            value={f.value}
+                                                            disabled={
+                                                                !!field.readonly
+                                                            }
+                                                            onChange={(v) =>
+                                                                setValue(
+                                                                    key,
+                                                                    v,
+                                                                    {
+                                                                        shouldDirty: true,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                />
+                                            ) : type === "reference" ? (
                                                 <>
                                                     <Controller
                                                         control={control}
@@ -454,6 +619,15 @@ export function RecordForm({
                                                             />
                                                         )}
                                                     />
+                                                    {isCheque &&
+                                                        key ===
+                                                            "deposit_account_id" && (
+                                                            <ClearingHint
+                                                                type={
+                                                                    chequeClearing
+                                                                }
+                                                            />
+                                                        )}
                                                     {key === "person_id" &&
                                                         allowCreatePerson &&
                                                         session.entities.people

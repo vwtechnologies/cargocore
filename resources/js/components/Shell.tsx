@@ -38,6 +38,7 @@ import {
     Boxes,
     Warehouse,
     UserCheck,
+    Wallet,
 } from "./icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -123,6 +124,12 @@ const navigationGroups = [
                 path: "/ledgers",
                 icon: BookOpen,
                 module: "ledgers",
+            },
+            {
+                label: "Cheques",
+                path: "/cheques",
+                icon: Wallet,
+                module: "cheques",
             },
         ],
     },
@@ -376,6 +383,9 @@ export function Shell() {
                                             >
                                                 <item.icon size={16} />
                                                 <span>{item.label}</span>
+                                                {item.module === "cheques" && (
+                                                    <ChequeAlertsBadge />
+                                                )}
                                             </NavLink>
                                         ))}
                                     </div>
@@ -626,6 +636,9 @@ export function Shell() {
                                             >
                                                 <item.icon size={18} />
                                                 <span>{item.label}</span>
+                                                {item.module === "cheques" && (
+                                                    <ChequeAlertsBadge />
+                                                )}
                                             </NavLink>
                                         ))}
                                     </div>
@@ -783,6 +796,28 @@ function WorkspaceSearch({
                     ))}
             </div>
         </Modal>
+    );
+}
+
+/** How many cheques need attention (due, overdue, waiting to clear, expiring), beside "Cheques" in the menu. */
+function ChequeAlertsBadge() {
+    const { session } = useSession();
+    const alerts = useQuery({
+        queryKey: ["cheque-alerts"],
+        queryFn: () =>
+            api<{ data: { total: number } | null }>("/api/v1/cheques/alerts"),
+        enabled: session.permissions.includes("cheques.view"),
+        refetchInterval: 300_000,
+    });
+    const total = alerts.data?.data?.total ?? 0;
+    if (total === 0) return null;
+    return (
+        <span
+            className="count-badge"
+            title={`${total} cheque${total === 1 ? "" : "s"} need attention`}
+        >
+            {total > 99 ? "99+" : total}
+        </span>
     );
 }
 

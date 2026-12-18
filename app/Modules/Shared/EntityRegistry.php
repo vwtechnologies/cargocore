@@ -113,6 +113,16 @@ class EntityRegistry
             'classifications' => $def('Business role assignments', Models\PersonClassification::class, 'associations', null, [
                 'business_type_id' => $ref('Business role', 'business-types'), 'opening_balance' => ['label' => 'Opening amount (PKR)', 'type' => 'money'], 'status' => $status,
             ], ['entity' => 'associations', 'key' => 'person_company_id']),
+            'cheques' => $def('Cheques', Models\Cheque::class, 'cheques', 'CHQ', [
+                'direction' => ['label' => 'Received or issued', 'type' => 'combobox', 'options' => Models\Cheque::DIRECTIONS, 'required' => true, 'max' => 20, 'default' => 'Received'],
+                'country_id' => $ref('Country', 'countries'), 'bank_id' => $ref('Bank name', 'banks') + ['depends' => 'country_id'], 'bank_branch_id' => $ref('Branch', 'branches', false) + ['depends' => 'bank_id'],
+                'person_bank_account_id' => $ref('Cheque account', 'bank-accounts', false), 'account_title' => ['label' => 'Account title', 'max' => 255], 'account_number' => ['label' => 'Account number', 'max' => 100],
+                'cheque_number' => ['label' => 'Cheque number', 'required' => true, 'max' => 50], 'amount' => ['label' => 'Cheque amount', 'type' => 'money', 'required' => true], 'cheque_date' => ['label' => 'Cheque date', 'type' => 'date', 'required' => true],
+                'crossing' => ['label' => 'Crossed / open', 'type' => 'combobox', 'options' => Models\Cheque::CROSSINGS, 'required' => true, 'max' => 20, 'default' => 'Crossed'],
+                'clearing_type' => ['label' => 'Clearing / same bank', 'type' => 'combobox', 'options' => Models\Cheque::CLEARING_TYPES, 'max' => 20],
+                'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications'),
+                'received_on' => ['label' => 'Received / issued on', 'type' => 'date'], 'deposit_account_id' => $ref('Deposit into', 'bank-accounts', false), 'description' => ['label' => 'Description', 'type' => 'textarea', 'max' => 5000],
+            ]),
         ];
     }
 

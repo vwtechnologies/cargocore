@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AppearanceController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\BankOfficerPersonController;
 use App\Http\Controllers\Api\BankStatementController;
+use App\Http\Controllers\Api\ChequeController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\EmployeeController;
@@ -70,6 +71,9 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class, HoldForAuthorizati
     Route::put('ledgers/vouchers/{voucher}', [LedgerVoucherController::class, 'update'])->whereNumber('voucher');
     Route::delete('ledgers/vouchers/{voucher}', [LedgerVoucherController::class, 'destroy'])->whereNumber('voucher');
     Route::get('ledgers/entries/{entry}/voucher', [LedgerVoucherController::class, 'forEntry'])->whereNumber('entry');
+    Route::get('cheques/alerts', [ChequeController::class, 'alerts']);
+    Route::get('cheques/khatas/{person}', [ChequeController::class, 'khatas'])->whereNumber('person');
+    Route::post('cheques/{cheque}/actions/{action}', [ChequeController::class, 'action'])->whereNumber('cheque')->where('action', '[a-z]+');
     Route::get('exports/{entity}', [ExportController::class, 'download']);
     Route::match(['get', 'post'], 'users', [AccessController::class, 'users']);
     Route::get('users/linkable-people', [AccessController::class, 'linkablePeople']);

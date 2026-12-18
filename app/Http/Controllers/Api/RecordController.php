@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Modules\Access\Access;
 use App\Modules\Access\FieldAccess;
+use App\Modules\Cheques\ChequeAlerts;
 use App\Modules\Shared\EntityRegistry;
 use App\Modules\Shared\RecordService;
 use App\Modules\Shared\VisibleRecords;
@@ -82,12 +83,19 @@ class RecordController extends Controller
             $country = $request->integer('country_id');
             $query->where(fn (Builder $bank) => $bank->where('country_id', $country)->orWhere(fn (Builder $global) => $global->whereNull('country_id')->whereHas('branches', fn (Builder $branch) => VisibleRecords::apply($branch, 'branches')->whereHas('city', fn (Builder $city) => $city->where('country_id', $country)))));
         }
-        $allowedFilters = ['company-contacts' => ['company_id'], 'company-emails' => ['company_id'], 'company-addresses' => ['company_id'], 'company-owners' => ['company_id', 'person_id'], 'companies' => ['id'], 'sub-companies' => ['company_id'], 'cities' => ['country_id'], 'branches' => ['bank_id', 'city_id'], 'officers' => ['bank_id', 'bank_branch_id'], 'branch-contacts' => ['bank_branch_id'], 'associations' => ['person_id', 'company_id'], 'classifications' => ['person_company_id'], 'contacts' => ['person_id'], 'accounts' => ['person_id', 'company_id'], 'bank-accounts' => ['person_id', 'company_id', 'bank_branch_id', 'is_cheque', 'is_beneficiary', 'is_employee', 'is_company', 'is_our_account', 'is_other'], 'person-markas' => ['person_id', 'marka_id'], 'sub-items' => ['item_id']];
+        $allowedFilters = ['company-contacts' => ['company_id'], 'company-emails' => ['company_id'], 'company-addresses' => ['company_id'], 'company-owners' => ['company_id', 'person_id'], 'companies' => ['id'], 'sub-companies' => ['company_id'], 'cities' => ['country_id'], 'branches' => ['bank_id', 'city_id'], 'officers' => ['bank_id', 'bank_branch_id'], 'branch-contacts' => ['bank_branch_id'], 'associations' => ['person_id', 'company_id'], 'classifications' => ['person_company_id'], 'contacts' => ['person_id'], 'accounts' => ['person_id', 'company_id'], 'bank-accounts' => ['person_id', 'company_id', 'bank_branch_id', 'is_cheque', 'is_beneficiary', 'is_employee', 'is_company', 'is_our_account', 'is_other'], 'person-markas' => ['person_id', 'marka_id'], 'sub-items' => ['item_id'], 'cheques' => ['direction', 'stage', 'party_person_id', 'bank_id', 'person_classification_id']];
         $hidden = FieldAccess::hiddenKeys($request->user(), $entity);
         foreach (array_diff($allowedFilters[$entity] ?? [], $hidden) as $filter) {
             if ($request->filled($filter)) {
                 $query->where($filter, $request->input($filter));
             }
+        }
+        if ($entity === 'bank-accounts' && $request->filled('bank_id')) {
+            $query->whereHas('branch', fn (Builder $q) => $q->where('bank_id', $request->integer('bank_id')));
+        }
+        if ($entity === 'cheques' && $request->filled('view')) {
+            $request->validate(['view' => ['string', 'in:'.implode(',', ChequeAlerts::VIEWS)]]);
+            ChequeAlerts::scope($query, $request->string('view')->toString());
         }
         if ($entity === 'branches' && $request->filled('country_id')) {
             $query->whereHas('city', fn (Builder $q) => $q->where('country_id', $request->integer('country_id')));
@@ -117,7 +125,7 @@ class RecordController extends Controller
             $fields[] = 'code';
         }
         $relatedSearch = match ($entity) {
-            'people' => ['linkedPeople'], 'branches' => ['city'], 'officers' => ['person', 'branch'], 'accounts' => ['branch', 'branch.bank'], 'bank-accounts' => ['branch', 'branch.bank', 'person', 'company'], 'associations' => ['company'], 'classifications' => ['businessType'], 'godowns' => ['city'], default => []
+            'people' => ['linkedPeople'], 'branches' => ['city'], 'officers' => ['person', 'branch'], 'accounts' => ['branch', 'branch.bank'], 'bank-accounts' => ['branch', 'branch.bank', 'person', 'company'], 'associations' => ['company'], 'classifications' => ['businessType'], 'godowns' => ['city'], 'cheques' => ['party', 'bank'], default => []
         };
         $relatedSort = match ($entity) {
             'branches' => ['city_name' => '(select name from cities where cities.id=bank_branches.city_id)'],
@@ -125,15 +133,16 @@ class RecordController extends Controller
             'accounts', 'bank-accounts' => ['branch_name' => '(select name from bank_branches where bank_branches.id=person_bank_accounts.bank_branch_id)', 'bank_name' => '(select banks.name from banks join bank_branches on bank_branches.bank_id=banks.id where bank_branches.id=person_bank_accounts.bank_branch_id)', 'company_name' => '(select name from companies where companies.id=person_bank_accounts.company_id)'],
             'associations' => ['company_name' => '(select name from companies where companies.id=person_companies.company_id)'],
             'classifications' => ['business_type_name' => '(select name from business_types where business_types.id=person_classifications.business_type_id)'],
+            'cheques' => ['party_name' => '(select name from people where people.id=cheques.party_person_id)', 'bank_name' => '(select name from banks where banks.id=cheques.bank_id)'],
             'person-markas' => ['marka_code' => '(select code from markas where markas.id=person_markas.marka_id)', 'marka_description' => '(select description from markas where markas.id=person_markas.marka_id)'], default => []
         };
-        $relatedField = ['city' => 'city_id', 'person' => 'person_id', 'branch' => 'bank_branch_id', 'branch.bank' => 'bank_branch_id', 'company' => 'company_id', 'businessType' => 'business_type_id'];
+        $relatedField = ['bank' => 'bank_id', 'party' => 'party_person_id', 'city' => 'city_id', 'person' => 'person_id', 'branch' => 'bank_branch_id', 'branch.bank' => 'bank_branch_id', 'company' => 'company_id', 'businessType' => 'business_type_id'];
         $relatedSearch = array_values(array_filter($relatedSearch, fn (string $relation): bool => ! in_array($relatedField[$relation] ?? null, $hidden, true)));
         $relatedSort = array_diff_key($relatedSort, array_flip($hidden));
         if ($request->filled('search')) {
             $search = mb_substr($request->string('search')->toString(), 0, 200);
             $query->where(function (Builder $q) use ($fields, $search, $relatedSearch, $entity, $hidden) {
-                foreach (array_intersect($fields, ['name', 'code', 'description', 'cnic', 'email', 'phone', 'mobile', 'account_title', 'short_title', 'account_holder_name', 'iban', 'account_number', 'designation', 'label', 'title', 'number', 'address_line_1', 'address_line_2', 'postal_code']) as $field) {
+                foreach (array_intersect($fields, ['name', 'code', 'description', 'cnic', 'email', 'phone', 'mobile', 'account_title', 'short_title', 'account_holder_name', 'iban', 'account_number', 'designation', 'label', 'title', 'number', 'address_line_1', 'address_line_2', 'postal_code', 'cheque_number']) as $field) {
                     $q->orWhere($field, 'like', '%'.addcslashes($search, '%_\\').'%');
                 }
                 foreach ($relatedSearch as $relation) {
@@ -166,7 +175,7 @@ class RecordController extends Controller
             return response()->json(['navigation' => collect($navigation)->except('id')->map(fn ($value) => $value === null ? null : (int) $value)]);
         }
         $relations = match ($entity) {
-            'companies' => ['contacts' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'emails' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'addresses' => fn ($query) => $query->where('status', true)->where('is_primary', true)], 'people' => ['city.country', 'linkedPeople', 'associations.company', 'bankOfficers.bank', 'bankOfficers.branch'], 'branches' => ['city.country'],'officers' => ['person.linkedPeople', 'branch'],'accounts' => ['branch.bank', 'branch.city.country'], 'bank-accounts' => ['branch.bank', 'branch.city.country', 'person.linkedPeople', 'company', 'companyAddress'],'associations' => ['company'],'classifications' => ['businessType'],'person-markas' => ['marka'],'godowns' => ['city.country', 'companies', 'subCompanies.company'],default => []
+            'companies' => ['contacts' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'emails' => fn ($query) => $query->where('status', true)->where('is_primary', true), 'addresses' => fn ($query) => $query->where('status', true)->where('is_primary', true)], 'people' => ['city.country', 'linkedPeople', 'associations.company', 'bankOfficers.bank', 'bankOfficers.branch'], 'branches' => ['city.country'],'officers' => ['person.linkedPeople', 'branch'],'accounts' => ['branch.bank', 'branch.city.country'], 'bank-accounts' => ['branch.bank', 'branch.city.country', 'person.linkedPeople', 'company', 'companyAddress'],'associations' => ['company'],'classifications' => ['businessType'],'person-markas' => ['marka'],'cheques' => ['country', 'bank', 'branch', 'chequeAccount.branch.bank', 'depositAccount.branch.bank', 'party.linkedPeople', 'khata.businessType', 'khata.association.company'],'godowns' => ['city.country', 'companies', 'subCompanies.company'],default => []
         };
         $page = $query->with($relations)->paginate(min(100, max(1, $request->integer('per_page', 20))));
 

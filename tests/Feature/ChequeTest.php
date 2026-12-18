@@ -1,0 +1,255 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditEvent;
+use App\Models\Bank;
+use App\Models\BankBranch;
+use App\Models\BankStatement;
+use App\Models\BankStatementLine;
+use App\Models\BusinessType;
+use App\Models\Cheque;
+use App\Models\City;
+use App\Models\Company;
+use App\Models\Country;
+use App\Models\LedgerEntry;
+use App\Models\Person;
+use App\Models\PersonBankAccount;
+use App\Models\PersonClassification;
+use App\Models\PersonCompany;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Testing\TestResponse;
+use Tests\ErpTestCase;
+
+class ChequeTest extends ErpTestCase
+{
+    private Person $party;
+
+    private Person $owner;
+
+    private Company $company;
+
+    private PersonClassification $khata;
+
+    private Country $country;
+
+    private Bank $hbl;
+
+    private Bank $ubl;
+
+    private PersonBankAccount $partyAccount;
+
+    private PersonBankAccount $ourHbl;
+
+    private PersonBankAccount $ourUbl;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo('2026-12-18 12:00:00');
+    }
+
+    /** A party with a khata and a cheque account at HBL, and our own accounts at HBL and UBL. */
+    private function books(): void
+    {
+        $this->party = Person::factory()->create(['name' => 'Nasir']);
+        $this->owner = Person::factory()->create(['name' => 'Our Business']);
+        $this->company = Company::factory()->create(['name' => 'Zeta Freight']);
+        $association = PersonCompany::factory()->create(['person_id' => $this->party->id, 'company_id' => $this->company->id]);
+        $this->khata = PersonClassification::factory()->create(['person_company_id' => $association->id, 'business_type_id' => BusinessType::firstOrCreate(['name' => 'Maal'])->id, 'opening_balance' => '0.00']);
+        $this->country = Country::factory()->create();
+        $this->hbl = Bank::factory()->create(['name' => 'HBL', 'country_id' => $this->country->id]);
+        $this->ubl = Bank::factory()->create(['name' => 'UBL', 'country_id' => $this->country->id]);
+        $city = City::factory()->create(['country_id' => $this->country->id]);
+        $hblBranch = BankBranch::factory()->create(['bank_id' => $this->hbl->id, 'city_id' => $city->id]);
+        $ublBranch = BankBranch::factory()->create(['bank_id' => $this->ubl->id, 'city_id' => $city->id]);
+        $this->partyAccount = PersonBankAccount::factory()->create(['person_id' => $this->party->id, 'bank_branch_id' => $hblBranch->id, 'account_title' => 'Nasir Traders', 'account_number' => '0011223344', 'is_cheque' => true]);
+        $ours = ['person_id' => $this->owner->id, 'opening_balance' => '0.00', 'opening_balance_date' => '2026-10-01', 'is_our_account' => true];
+        $this->ourHbl = PersonBankAccount::factory()->create([...$ours, 'bank_branch_id' => $hblBranch->id, 'account_title' => 'Our HBL']);
+        $this->ourUbl = PersonBankAccount::factory()->create([...$ours, 'bank_branch_id' => $ublBranch->id, 'account_title' => 'Our UBL']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function input(array $overrides = []): array
+    {
+        return [
+            'direction' => 'Received', 'country_id' => $this->country->id, 'bank_id' => $this->hbl->id, 'bank_branch_id' => $this->partyAccount->bank_branch_id,
+            'person_bank_account_id' => $this->partyAccount->id, 'account_title' => 'Nasir Traders', 'account_number' => '0011223344', 'cheque_number' => '100200',
+            'amount' => '50000', 'cheque_date' => '2026-12-18', 'crossing' => 'Crossed', 'party_person_id' => $this->party->id,
+            'person_classification_id' => $this->khata->id, ...$overrides,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function enter(array $overrides = []): array
+    {
+        return $this->postJson('/api/v1/cheques', $this->input($overrides))->assertCreated()->json('data');
+    }
+
+    /**
+     * @param  array<string, mixed>  $cheque
+     * @param  array<string, mixed>  $input
+     */
+    private function step(array $cheque, string $action, array $input = []): TestResponse
+    {
+        return $this->postJson("/api/v1/cheques/{$cheque['id']}/actions/{$action}", ['version' => $cheque['version'], 'date' => '2026-12-18', ...$input]);
+    }
+
+    private function statementRow(PersonBankAccount $account, string $date, ?string $credit, ?string $debit = null): BankStatementLine
+    {
+        $statement = BankStatement::factory()->create(['person_bank_account_id' => $account->id, 'person_id' => $account->person_id, 'period_from' => '2026-10-01', 'period_to' => '2026-12-31']);
+
+        return $statement->lines()->create(['line_number' => 1, 'transaction_date' => $date, 'description' => 'Cheque', 'credit' => $credit, 'debit' => $debit]);
+    }
+
+    private function ledgerUrl(): string
+    {
+        return "/api/v1/ledgers/people/{$this->party->id}/companies/{$this->company->id}";
+    }
+
+    public function test_received_and_issued_cheques_are_entered_and_edited_and_a_cheque_cannot_be_entered_twice(): void
+    {
+        $this->administrator();
+        $this->books();
+
+        $cheque = $this->enter();
+        $this->assertStringStartsWith('CHQ-', $cheque['code']);
+        $this->assertSame(['in_hand', 'In Hand', '2026-12-18', 'HBL', 'Nasir Traders · 0011223344 · HBL'], [$cheque['stage'], $cheque['stage_label'], substr($cheque['received_on'], 0, 10), $cheque['bank_name'], $cheque['cheque_account_label']]);
+        $this->assertSame(['deposit', 'return', 'cancel'], $cheque['actions']);
+        $this->assertSame('2027-06-18', $cheque['expires_on']);
+
+        $this->postJson('/api/v1/cheques', $this->input())->assertUnprocessable()->assertJsonValidationErrors(['cheque_number' => "already entered ({$cheque['code']})"]);
+        $this->postJson('/api/v1/cheques', $this->input(['cheque_number' => '100201', 'bank_id' => $this->ubl->id]))->assertUnprocessable()->assertJsonValidationErrors('bank_branch_id');
+        $this->postJson('/api/v1/cheques', $this->input(['cheque_number' => '100201', 'person_classification_id' => PersonClassification::factory()->create()->id]))->assertUnprocessable()->assertJsonValidationErrors('person_classification_id');
+
+        $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['cheque_date' => '2026-12-20', 'version' => $cheque['version']]))->assertOk()->assertJsonPath('data.version', $cheque['version'] + 1);
+        $this->assertSame('2026-12-20', Cheque::find($cheque['id'])->cheque_date->format('Y-m-d'));
+
+        $issuedInput = ['direction' => 'Issued', 'bank_branch_id' => $this->ourHbl->bank_branch_id, 'account_title' => 'Our HBL', 'account_number' => $this->ourHbl->account_number, 'cheque_number' => '900001'];
+        $this->postJson('/api/v1/cheques', $this->input($issuedInput))->assertUnprocessable()->assertJsonValidationErrors('person_bank_account_id');
+        $issued = $this->enter([...$issuedInput, 'person_bank_account_id' => $this->ourHbl->id, 'deposit_account_id' => $this->ourUbl->id]);
+        $this->assertSame(['issued', null, ['present', 'stop', 'cancel']], [$issued['stage'], $issued['deposit_account_id'], $issued['actions']]);
+        $this->getJson('/api/v1/cheques?view=issued')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $issued['id']);
+        $this->getJson('/api/v1/cheques?search=100200')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $cheque['id']);
+        $this->getJson("/api/v1/cheques/khatas/{$this->party->id}")->assertOk()->assertExactJson(['data' => [['id' => $this->khata->id, 'name' => 'Maal · Zeta Freight']]]);
+        $this->getJson("/api/v1/cheques/khatas/{$this->owner->id}")->assertOk()->assertExactJson(['data' => []]);
+    }
+
+    public function test_depositing_works_out_clearing_and_clearing_posts_once_to_the_khata_until_undone(): void
+    {
+        $this->administrator();
+        $this->books();
+        $cheque = $this->enter();
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '0.00');
+
+        $sameBank = $this->enter(['cheque_number' => '100300']);
+        $this->step($sameBank, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.clearing_type', 'Same bank')->assertJsonPath('data.expected_on', '2026-12-18');
+        $this->step($cheque, 'deposit', ['deposit_account_id' => $this->partyAccount->id])->assertUnprocessable()->assertJsonValidationErrors('deposit_account_id');
+        $deposited = $this->step($cheque, 'deposit', ['deposit_account_id' => $this->ourUbl->id])->assertOk()
+            ->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Clearing')->assertJsonPath('data.expected_on', '2026-12-21')
+            ->assertJsonPath('data.actions', ['clear', 'bounce', 'undo'])->json('data');
+        $this->step($cheque, 'clear')->assertStatus(409);
+        $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['deposit_account_id' => $this->ourHbl->id, 'version' => $deposited['version']]))->assertUnprocessable()->assertJsonValidationErrors('deposit_account_id');
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '0.00');
+
+        $row = $this->statementRow($this->ourUbl, '2026-12-21', '50000.00');
+        $this->step($deposited, 'clear', ['date' => '2026-12-17'])->assertUnprocessable()->assertJsonValidationErrors('date');
+        $cleared = $this->step($deposited, 'clear', ['date' => '2026-12-21', 'bank_statement_line_id' => $row->id])->assertOk()
+            ->assertJsonPath('data.stage', 'cleared')->assertJsonPath('data.actions', ['undo'])->json('data');
+        $entry = LedgerEntry::sole();
+        $this->assertSame([$cleared['ledger_voucher_id'], 'debit', $this->khata->id, $this->ourUbl->id, $row->id, 'cheque', 'Cheque #100200 · HBL'], [$entry->ledger_voucher_id, $entry->entry_type, $entry->person_classification_id, $entry->person_bank_account_id, $entry->bank_statement_line_id, $entry->payment_mode, $entry->bank_comment]);
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '50000.00');
+
+        $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['amount' => '40000', 'deposit_account_id' => $this->ourUbl->id, 'version' => $cheque['version'] + 2]))->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $edited = $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['description' => 'Rent', 'deposit_account_id' => $this->ourUbl->id, 'clearing_type' => 'Clearing', 'version' => $cheque['version'] + 2]))->assertOk()->json('data');
+        $this->deleteJson("/api/v1/cheques/{$cheque['id']}", ['version' => $edited['version']])->assertUnprocessable();
+
+        $this->step($edited, 'undo')->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.ledger_voucher_id', null);
+        $this->assertSame(0, LedgerEntry::count());
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '0.00');
+    }
+
+    public function test_an_issued_cheque_is_paid_out_when_it_clears_and_a_bounced_cheque_can_be_deposited_again(): void
+    {
+        $this->administrator();
+        $this->books();
+        $issued = $this->enter(['direction' => 'Issued', 'bank_branch_id' => $this->ourHbl->bank_branch_id, 'person_bank_account_id' => $this->ourHbl->id, 'cheque_number' => '900001']);
+        $presented = $this->step($issued, 'present')->assertOk()->assertJsonPath('data.stage', 'presented')->json('data');
+        $this->step($presented, 'clear')->assertOk()->assertJsonPath('data.stage', 'cleared');
+        $this->assertSame(['credit', $this->ourHbl->id], [LedgerEntry::sole()->entry_type, LedgerEntry::sole()->person_bank_account_id]);
+        $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_debit', '50000.00');
+
+        $received = $this->enter();
+        $deposited = $this->step($received, 'deposit', ['deposit_account_id' => $this->ourUbl->id])->json('data');
+        $bounced = $this->step($deposited, 'bounce', ['note' => 'Insufficient funds'])->assertOk()
+            ->assertJsonPath('data.stage', 'bounced')->assertJsonPath('data.stage_note', 'Insufficient funds')->assertJsonPath('data.actions', ['deposit', 'return', 'cancel'])->json('data');
+        $returned = $this->step($bounced, 'return')->assertOk()->assertJsonPath('data.stage', 'returned')->json('data');
+        $bounced = $this->step($returned, 'undo')->assertOk()->assertJsonPath('data.stage', 'bounced')->json('data');
+        $this->step($bounced, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Same bank');
+        $this->step($bounced, 'teleport')->assertNotFound();
+    }
+
+    public function test_alerts_show_cheques_due_today_clearing_tomorrow_overdue_awaiting_clearing_and_expiring(): void
+    {
+        $this->administrator();
+        $this->books();
+        $hbl = ['bank_id' => $this->hbl->id, 'country_id' => $this->country->id];
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-18']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19', 'clearing_type' => 'Same bank']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-06-25']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10', 'stage' => 'deposited', 'deposited_on' => '2026-12-15', 'deposit_account_id' => $this->ourUbl->id]);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10', 'stage' => 'deposited', 'deposited_on' => '2026-12-17']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19', 'direction' => 'Issued', 'stage' => 'issued']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-18', 'status' => false]);
+
+        $groups = $this->getJson('/api/v1/cheques/alerts')->assertOk()->assertJsonPath('data.total', 6)->json('data.groups');
+        $this->assertSame(['due_today' => 1, 'clearing_tomorrow' => 1, 'overdue' => 2, 'awaiting_clearing' => 1, 'expiring' => 1, 'issued_due' => 1], array_map(fn (array $group): int => $group['count'], $groups));
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonPath('cheque_alerts.total', 6);
+        $overdue = $this->getJson('/api/v1/cheques?view=overdue')->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $this->assertSame([['overdue'], ['overdue', 'expiring']], collect($overdue)->sortBy('cheque_date', descending: true)->pluck('alerts')->values()->all());
+        $this->getJson('/api/v1/cheques?view=nonsense')->assertUnprocessable();
+    }
+
+    public function test_steps_need_cheque_and_ledger_rights_and_wait_for_authorization_like_any_save(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->books();
+        $cheque = Cheque::factory()->create(['bank_id' => $this->hbl->id, 'country_id' => $this->country->id, 'party_person_id' => $this->party->id, 'person_classification_id' => $this->khata->id, 'stage' => 'deposited', 'deposited_on' => '2026-12-17', 'deposit_account_id' => $this->ourUbl->id])->refresh();
+        $payload = ['version' => $cheque->version, 'date' => '2026-12-18'];
+
+        $this->actingAs($this->operator(['cheques.view']))->postJson("/api/v1/cheques/{$cheque->id}/actions/bounce", $payload)->assertForbidden();
+        $this->actingAs($this->operator(['cheques.view', 'cheques.update', 'people.view'], 'Cheque clerk'))->postJson("/api/v1/cheques/{$cheque->id}/actions/clear", $payload)->assertForbidden();
+        $this->assertSame('deposited', $cheque->fresh()->stage);
+
+        $authorizer = $this->admin(['cheques.view', 'cheques.update', 'cheques.authorize_others']);
+        $inputter = $this->operator(['cheques.view', 'cheques.update'], 'Cheque inputter', inputsAuthorized: false);
+        $id = $this->actingAs($inputter)->postJson("/api/v1/cheques/{$cheque->id}/actions/bounce", $payload)->assertStatus(202)->assertJsonPath('pending_change.module', 'cheques')->json('pending_change.id');
+        $this->assertSame('deposited', $cheque->fresh()->stage);
+        $this->actingAs($authorizer)->postJson("/api/v1/pending-changes/$id/authorize")->assertOk();
+        $this->assertSame('bounced', $cheque->fresh()->stage);
+    }
+
+    public function test_plain_fields_can_be_reverted_but_steps_are_undone_on_the_cheque(): void
+    {
+        $this->administrator();
+        $this->books();
+        $cheque = $this->enter();
+        $edited = $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['description' => 'Rent', 'version' => $cheque['version']]))->assertOk()->json('data');
+        $edit = AuditEvent::where('entity', 'cheques')->where('action', 'update')->latest('id')->firstOrFail();
+        $this->postJson("/api/v1/audit/{$edit->id}/revert", ['field' => 'description'])->assertCreated();
+        $this->assertNull(Cheque::find($cheque['id'])->description);
+
+        $this->step(['id' => $cheque['id'], 'version' => $edited['version'] + 1], 'deposit', ['deposit_account_id' => $this->ourUbl->id])->assertOk();
+        $step = AuditEvent::where('entity', 'cheques')->latest('id')->firstOrFail();
+        $this->assertSame(['in_hand', 'deposited'], [$step->changes['stage']['before'], $step->changes['stage']['after']]);
+        $this->getJson("/api/v1/audit/{$step->id}")->assertOk()->assertJsonPath('data.revert.available', false)->assertJsonPath('data.revert.reason', 'This was a step on the cheque. Use Undo on the cheque instead.');
+    }
+}

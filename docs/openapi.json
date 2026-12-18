@@ -17661,6 +17661,563 @@
                 }
             }
         },
+        "/cheques": {
+            "parameters": [],
+            "get": {
+                "tags": [
+                    "cheques"
+                ],
+                "summary": "Search Cheques",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "position_of",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated records",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Cheques"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PageMeta"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "navigation": {
+                                                    "$ref": "#/components/schemas/Navigation"
+                                                }
+                                            },
+                                            "required": [
+                                                "navigation"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "cheques"
+                ],
+                "summary": "Create Cheques",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChequesInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Cheques"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cheques/{id}": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ],
+            "get": {
+                "tags": [
+                    "cheques"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Cheques"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "cheques"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChequesUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Cheques"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "cheques"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "version"
+                                ],
+                                "properties": {
+                                    "version": {
+                                        "type": "integer"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "cheques"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChequesUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Cheques"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/session": {
             "parameters": [],
             "get": {
@@ -25436,6 +25993,389 @@
                     "version"
                 ]
             },
+            "Cheques": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "direction": {
+                        "title": "Received or issued",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "country_id": {
+                        "title": "Country",
+                        "type": "integer"
+                    },
+                    "bank_id": {
+                        "title": "Bank name",
+                        "type": "integer"
+                    },
+                    "bank_branch_id": {
+                        "title": "Branch",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "person_bank_account_id": {
+                        "title": "Cheque account",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "account_title": {
+                        "title": "Account title",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "account_number": {
+                        "title": "Account number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "cheque_number": {
+                        "title": "Cheque number",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "amount": {
+                        "title": "Cheque amount",
+                        "type": "string",
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "cheque_date": {
+                        "title": "Cheque date",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "crossing": {
+                        "title": "Crossed / open",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "clearing_type": {
+                        "title": "Clearing / same bank",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20
+                    },
+                    "party_person_id": {
+                        "title": "Party",
+                        "type": "integer"
+                    },
+                    "person_classification_id": {
+                        "title": "Khata",
+                        "type": "integer"
+                    },
+                    "received_on": {
+                        "title": "Received / issued on",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "deposit_account_id": {
+                        "title": "Deposit into",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "description": {
+                        "title": "Description",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 5000
+                    }
+                },
+                "required": [
+                    "id",
+                    "version",
+                    "status",
+                    "direction",
+                    "country_id",
+                    "bank_id",
+                    "cheque_number",
+                    "amount",
+                    "cheque_date",
+                    "crossing",
+                    "party_person_id",
+                    "person_classification_id"
+                ]
+            },
+            "ChequesInput": {
+                "type": "object",
+                "properties": {
+                    "direction": {
+                        "title": "Received or issued",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "country_id": {
+                        "title": "Country",
+                        "type": "integer"
+                    },
+                    "bank_id": {
+                        "title": "Bank name",
+                        "type": "integer"
+                    },
+                    "bank_branch_id": {
+                        "title": "Branch",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "person_bank_account_id": {
+                        "title": "Cheque account",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "account_title": {
+                        "title": "Account title",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "account_number": {
+                        "title": "Account number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "cheque_number": {
+                        "title": "Cheque number",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "amount": {
+                        "title": "Cheque amount",
+                        "type": "string",
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "cheque_date": {
+                        "title": "Cheque date",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "crossing": {
+                        "title": "Crossed / open",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "clearing_type": {
+                        "title": "Clearing / same bank",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20
+                    },
+                    "party_person_id": {
+                        "title": "Party",
+                        "type": "integer"
+                    },
+                    "person_classification_id": {
+                        "title": "Khata",
+                        "type": "integer"
+                    },
+                    "received_on": {
+                        "title": "Received / issued on",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "deposit_account_id": {
+                        "title": "Deposit into",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "description": {
+                        "title": "Description",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 5000
+                    }
+                },
+                "required": [
+                    "direction",
+                    "country_id",
+                    "bank_id",
+                    "cheque_number",
+                    "amount",
+                    "cheque_date",
+                    "crossing",
+                    "party_person_id",
+                    "person_classification_id"
+                ]
+            },
+            "ChequesUpdate": {
+                "type": "object",
+                "properties": {
+                    "direction": {
+                        "title": "Received or issued",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "country_id": {
+                        "title": "Country",
+                        "type": "integer"
+                    },
+                    "bank_id": {
+                        "title": "Bank name",
+                        "type": "integer"
+                    },
+                    "bank_branch_id": {
+                        "title": "Branch",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "person_bank_account_id": {
+                        "title": "Cheque account",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "account_title": {
+                        "title": "Account title",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "account_number": {
+                        "title": "Account number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "cheque_number": {
+                        "title": "Cheque number",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "amount": {
+                        "title": "Cheque amount",
+                        "type": "string",
+                        "pattern": "^-?[0-9]{1,17}(\\.[0-9]{1,2})?$"
+                    },
+                    "cheque_date": {
+                        "title": "Cheque date",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "crossing": {
+                        "title": "Crossed / open",
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "clearing_type": {
+                        "title": "Clearing / same bank",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20
+                    },
+                    "party_person_id": {
+                        "title": "Party",
+                        "type": "integer"
+                    },
+                    "person_classification_id": {
+                        "title": "Khata",
+                        "type": "integer"
+                    },
+                    "received_on": {
+                        "title": "Received / issued on",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "deposit_account_id": {
+                        "title": "Deposit into",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "description": {
+                        "title": "Description",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 5000
+                    },
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "direction",
+                    "country_id",
+                    "bank_id",
+                    "cheque_number",
+                    "amount",
+                    "cheque_date",
+                    "crossing",
+                    "party_person_id",
+                    "person_classification_id",
+                    "version"
+                ]
+            },
             "Navigation": {
                 "type": "object",
                 "properties": {
@@ -25619,6 +26559,13 @@
                                 "associations.authorize_self",
                                 "associations.input_authorized",
                                 "associations.authorize_others",
+                                "cheques.view",
+                                "cheques.create",
+                                "cheques.update",
+                                "cheques.delete",
+                                "cheques.authorize_self",
+                                "cheques.input_authorized",
+                                "cheques.authorize_others",
                                 "employee-details.view",
                                 "employee-details.create",
                                 "employee-details.update",
@@ -25997,6 +26944,13 @@
                                 "associations.authorize_self",
                                 "associations.input_authorized",
                                 "associations.authorize_others",
+                                "cheques.view",
+                                "cheques.create",
+                                "cheques.update",
+                                "cheques.delete",
+                                "cheques.authorize_self",
+                                "cheques.input_authorized",
+                                "cheques.authorize_others",
                                 "employee-details.view",
                                 "employee-details.create",
                                 "employee-details.update",
@@ -26547,13 +27501,51 @@
                                 "sub_companies_count"
                             ]
                         }
+                    },
+                    "cheque_alerts": {
+                        "anyOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "total": {
+                                        "type": "integer"
+                                    },
+                                    "groups": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "type": "object",
+                                            "properties": {
+                                                "label": {
+                                                    "type": "string"
+                                                },
+                                                "count": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "label",
+                                                "count"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "total",
+                                    "groups"
+                                ]
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
                     "counts",
                     "recent_people",
                     "recent_activity",
-                    "companies"
+                    "companies",
+                    "cheque_alerts"
                 ]
             },
             "UserLinkPerson": {

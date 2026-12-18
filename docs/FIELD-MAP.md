@@ -211,5 +211,23 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Business role assignments | Business role | `person_classifications.business_type_id` | reference |
 | Business role assignments | Opening amount (PKR) | `person_classifications.opening_balance` | money |
 | Business role assignments | Status | `person_classifications.status` | boolean |
+| Cheques | Received or issued | `cheques.direction` | combobox |
+| Cheques | Country | `cheques.country_id` | reference |
+| Cheques | Bank name | `cheques.bank_id` | reference |
+| Cheques | Branch | `cheques.bank_branch_id` | reference |
+| Cheques | Cheque account | `cheques.person_bank_account_id` | reference |
+| Cheques | Account title | `cheques.account_title` | text |
+| Cheques | Account number | `cheques.account_number` | text |
+| Cheques | Cheque number | `cheques.cheque_number` | text |
+| Cheques | Cheque amount | `cheques.amount` | money |
+| Cheques | Cheque date | `cheques.cheque_date` | date |
+| Cheques | Crossed / open | `cheques.crossing` | combobox |
+| Cheques | Clearing / same bank | `cheques.clearing_type` | combobox |
+| Cheques | Party | `cheques.party_person_id` | reference |
+| Cheques | Khata | `cheques.person_classification_id` | reference |
+| Cheques | Received / issued on | `cheques.received_on` | date |
+| Cheques | Deposit into | `cheques.deposit_account_id` | reference |
+| Cheques | Description | `cheques.description` | textarea |
+| Cheques | Generated business code | `cheques.code` | Read-only header |
 
 Additional dedicated sections: employee_profiles.salary (PKR), employee_profile_type (multiple employee types); documents (kind, document_type, document_number, expires_on, private file metadata) for profile/signature/identification upload/view/replace; users (username, password hash, role, active status, person link), company_user and permission_role. These fields are exposed through dedicated person/administration screens. Officer name comes from the selected person's name; account country/city/bank come from its branch. Marka codes are shared masters; person_markas links multiple codes to each person without duplicating master records.
