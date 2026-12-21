@@ -320,6 +320,9 @@ class RecordService
             }
             if ($entity === 'countries') {
                 $data['display_sequence'] = CountryOrder::prepare($record, isset($data['display_sequence']) ? (int) $data['display_sequence'] : null);
+            } elseif (array_key_exists('display_sequence', $definition['fields'])) {
+                $scope = DisplayOrder::scope($definition['model']);
+                $data['display_sequence'] = DisplayOrder::place($definition['model'], $record, $scope ? ($data[$scope] ?? $record?->getAttribute($scope)) : null, isset($data['display_sequence']) ? (int) $data['display_sequence'] : null);
             }
             foreach ($definition['fields'] as $key => $field) {
                 if ($field['virtual'] ?? false) {
@@ -539,6 +542,10 @@ class RecordService
                 if (($field['unique'] ?? false) && $value !== null && $definition['model']::where($key, $value)->whereKeyNot($id)->exists()) {
                     DomainRules::fail($key, 'Another record now uses this '.mb_strtolower($field['label'] ?? $key).', so this one can\'t be restored.');
                 }
+            }
+            if ($entity !== 'countries' && array_key_exists('display_sequence', $definition['fields'])) {
+                $scope = DisplayOrder::scope($definition['model']);
+                $record->display_sequence = DisplayOrder::place($definition['model'], $record, $scope ? $record->getAttribute($scope) : null, max(1, (int) $record->display_sequence));
             }
             $record->restore();
             $record->version++;

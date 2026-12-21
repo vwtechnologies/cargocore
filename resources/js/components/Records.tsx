@@ -189,7 +189,10 @@ export function RecordGrid({
     const debounced = useDebounced(search);
     const [page, setPage] = useState(Number(initial("page", "1")) || 1);
     const [status, setStatus] = useState(initial("status", ""));
-    const [sort, setSort] = useState(initial("sort", "id"));
+    const hasSequence = !!definition.fields.display_sequence;
+    const [sort, setSort] = useState(
+        initial("sort", hasSequence ? "display_sequence" : "id"),
+    );
     const [direction, setDirection] = useState(initial("direction", "asc"));
     const [creating, setCreating] = useState(false);
     const shortcutScope = useRef<HTMLElement>(null);
@@ -232,18 +235,26 @@ export function RecordGrid({
         if (persistFilters) setUrlFilters(filterQuery, { replace: true });
     }, [filterQuery, persistFilters]);
     const hidden = hiddenKeys(session.fields, entity);
+    const baseKeys = compact
+        ? ["name", "status"]
+        : (columnsByEntity[entity] ?? ["name", "status"]);
     const keys = (
-        compact
-            ? ["name", "status"]
-            : (columnsByEntity[entity] ?? ["name", "status"])
+        hasSequence && !compact && !baseKeys.includes("display_sequence")
+            ? ["display_sequence", ...baseKeys]
+            : baseKeys
     ).filter((key) => !hidden.has(key));
     const columns = useMemo<ColumnDef<RecordData>[]>(
         () =>
             keys.map((key) => ({
                 accessorKey: key,
-                header: titleCaseLabel(
-                    definition.fields[key]?.label ?? extraLabels[key] ?? key,
-                ),
+                header:
+                    key === "display_sequence" && entity !== "countries"
+                        ? "#"
+                        : titleCaseLabel(
+                              definition.fields[key]?.label ??
+                                  extraLabels[key] ??
+                                  key,
+                          ),
                 cell: ({ row }) =>
                     key === "status" ? (
                         <Badge active={row.original.status} />

@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { titleCaseLabel } from "../lib/labels";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -12,10 +18,15 @@ import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { ApiError, type PageResult, type RecordData } from "../lib/types";
 
-type Values = { name: string; status: boolean };
+type Values = {
+    name: string;
+    status: boolean;
+    display_sequence: SequenceInput;
+};
 const values = (record?: RecordData): Values => ({
     name: String(record?.name ?? ""),
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 
 export function BusinessTypesPage() {
@@ -132,6 +143,9 @@ export function BusinessTypesPage() {
                     method: mode === "create" ? "POST" : "PUT",
                     body: JSON.stringify({
                         ...form,
+                        display_sequence: sequencePayload(
+                            form.display_sequence,
+                        ),
                         name: form.name.trim(),
                         ...(mode === "create"
                             ? {}
@@ -381,6 +395,19 @@ export function BusinessTypesPage() {
                                             )}
                                         </div>
                                     </FieldGate>
+                                    <DisplaySequenceField
+                                        entity="business-types"
+                                        id="business-type-display-sequence"
+                                        value={form.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                display_sequence,
+                                            }))
+                                        }
+                                        readOnly={!editable}
+                                        errors={errors.display_sequence}
+                                    />
                                     <div className="company-toggle-row">
                                         <span className="company-toggle-label">
                                             Status

@@ -107,14 +107,14 @@ export function BankAccountsPage() {
         queryKey: ["bank-account-master", view, term, page],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/bank-accounts?${params({ ...filters, search: term, page, per_page: 25, sort: "account_title" })}`,
+                `/api/v1/bank-accounts?${params({ ...filters, search: term, page, per_page: 25, sort: "display_sequence" })}`,
             ),
     });
     const directory = useQuery({
         queryKey: ["bank-account-directory", view],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/bank-accounts?${params({ ...filters, per_page: 100, sort: "account_title" })}`,
+                `/api/v1/bank-accounts?${params({ ...filters, per_page: 100, sort: "display_sequence" })}`,
             ),
     });
     const record = useQuery({

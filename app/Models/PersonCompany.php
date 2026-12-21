@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PersonCompany extends Record
 {
+    use HasDisplaySequence;
+
+    /** Display sequences run within this column's record. */
+    public const DISPLAY_SEQUENCE_SCOPE = 'person_id';
+
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);

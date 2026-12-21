@@ -3,6 +3,7 @@
 namespace App\Modules\Shared;
 
 use App\Models;
+use App\Models\Concerns\HasDisplaySequence;
 
 /** Declarative field contracts shared by validation, API documentation and forms. */
 class EntityRegistry
@@ -32,7 +33,7 @@ class EntityRegistry
         ];
         $def = fn (string $label, string $model, string $module, ?string $prefix, array $fields, ?array $parent = null): array => compact('label', 'model', 'module', 'prefix', 'fields', 'parent');
 
-        return [
+        return array_map(fn (array $definition): array => self::withDisplaySequence($definition), [
             'companies' => $def('Companies', Models\Company::class, 'companies', 'COM', [
                 'name' => ['label' => 'Company Name', 'required' => true, 'max' => 255], 'short_name' => $short, 'type' => ['label' => 'Type', 'type' => 'combobox', 'options' => ['Private Limited', 'Public Limited', 'Partnership', 'Sole Proprietorship', 'Other'], 'max' => 80], 'parent_company_id' => $ref('Parent Company', 'companies', false), 'ntn' => ['label' => 'NTN', 'max' => 100], 'strn' => ['label' => 'STRN', 'max' => 100], 'weboc_id' => ['label' => 'WeBOC ID', 'max' => 100], 'psw_id' => ['label' => 'PSW ID', 'max' => 100], 'address' => $address, 'contact_number' => $phone, 'fax_number' => ['label' => 'Fax number', 'max' => 50], 'website' => $website, 'status' => $status, 'is_default' => ['label' => 'Default company', 'type' => 'boolean'],
             ]),
@@ -128,7 +129,17 @@ class EntityRegistry
                 'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications', false),
                 'received_on' => ['label' => 'Received / issued on', 'type' => 'date'], 'deposit_account_id' => $ref('Deposit into', 'bank-accounts', false), 'description' => ['label' => 'Description', 'type' => 'textarea', 'max' => 5000],
             ]),
-        ];
+        ]);
+    }
+
+    /** Adds the optional display sequence to every list whose records can be put in a chosen order. Left empty, a new record goes last. */
+    private static function withDisplaySequence(array $definition): array
+    {
+        if (! isset($definition['fields']['display_sequence']) && in_array(HasDisplaySequence::class, class_uses($definition['model']), true)) {
+            $definition['fields']['display_sequence'] = ['label' => 'Display sequence', 'type' => 'number', 'min' => 1];
+        }
+
+        return $definition;
     }
 
     public static function get(string $entity): array

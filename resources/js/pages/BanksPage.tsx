@@ -1,4 +1,11 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequenceDetailColumn,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { titleCaseLabel } from "../lib/labels";
 import {
     useEffect,
@@ -62,6 +69,7 @@ type BankValues = {
     trade_hub_email: string;
     trade_hub_address: string;
     status: boolean;
+    display_sequence: SequenceInput;
 };
 type BranchValues = {
     name: string;
@@ -73,11 +81,13 @@ type BranchValues = {
     portal_url: string;
     address: string;
     status: boolean;
+    display_sequence: SequenceInput;
 };
 type OfficerValues = OfficerPersonValues & {
     bank_branch_id: number | null;
     designation: string;
     status: boolean;
+    display_sequence: SequenceInput;
 };
 type Editor<T> = { record?: RecordData; values: T; original: T };
 const bankValues = (record?: RecordData): BankValues => ({
@@ -99,6 +109,7 @@ const bankValues = (record?: RecordData): BankValues => ({
     trade_hub_email: String(record?.trade_hub_email ?? ""),
     trade_hub_address: String(record?.trade_hub_address ?? ""),
     status: record?.status ?? true,
+    display_sequence: sequenceOf(record),
 });
 const branchValues = (record?: RecordData): BranchValues => ({
     name: String(record?.name ?? ""),
@@ -110,6 +121,7 @@ const branchValues = (record?: RecordData): BranchValues => ({
     portal_url: String(record?.portal_url ?? ""),
     address: String(record?.address ?? ""),
     status: record?.status ?? true,
+    display_sequence: sequenceOf(record),
 });
 const officerValues = (record?: RecordData): OfficerValues => ({
     person_id: record?.person_id ? Number(record.person_id) : null,
@@ -128,6 +140,7 @@ const officerValues = (record?: RecordData): OfficerValues => ({
     contact_number_3: String(record?.contact_number_3 ?? ""),
     email: String(record?.email ?? ""),
     status: record?.status ?? true,
+    display_sequence: sequenceOf(record),
 });
 function editor<T>(values: T, record?: RecordData): Editor<T> {
     return { values, original: values, record };
@@ -378,6 +391,9 @@ export function BanksPage() {
                     method: bankEditor.record ? "PUT" : "POST",
                     body: JSON.stringify({
                         ...bankEditor.values,
+                        display_sequence: sequencePayload(
+                            bankEditor.values.display_sequence,
+                        ),
                         ...(bankEditor.record
                             ? { version: bankEditor.record.version }
                             : {}),
@@ -517,6 +533,7 @@ export function BanksPage() {
         };
     }
     const branchColumns: DetailColumn<BranchValues>[] = [
+        sequenceDetailColumn<BranchValues>(),
         textColumn("name", "Branch Name", "190px", "text", true),
         {
             key: "city_id",
@@ -582,6 +599,7 @@ export function BanksPage() {
         },
     ];
     const officerColumns: DetailColumn<OfficerValues>[] = [
+        sequenceDetailColumn<OfficerValues>(),
         {
             key: "bank_branch_id",
             label: "Branch",
@@ -907,6 +925,19 @@ export function BanksPage() {
                                             />
                                         </Field>
                                     </FieldGate>
+                                    <DisplaySequenceField
+                                        entity="banks"
+                                        id="bank-display-sequence"
+                                        value={values.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            changeBank(
+                                                "display_sequence",
+                                                display_sequence,
+                                            )
+                                        }
+                                        readOnly={!bankEditor}
+                                        errors={bankErrors.display_sequence}
+                                    />
                                     <FieldGate entity="banks" field="status">
                                         <Status
                                             label="Bank Status"
@@ -1116,6 +1147,10 @@ export function BanksPage() {
                                                             : "POST",
                                                         body: JSON.stringify({
                                                             ...fields,
+                                                            display_sequence:
+                                                                sequencePayload(
+                                                                    fields.display_sequence,
+                                                                ),
                                                             country_id:
                                                                 countryId,
                                                             ...(record
@@ -1326,6 +1361,10 @@ export function BanksPage() {
                                                                 value.email ||
                                                                 null,
                                                             status: value.status,
+                                                            display_sequence:
+                                                                sequencePayload(
+                                                                    value.display_sequence,
+                                                                ),
                                                             ...(record
                                                                 ? {
                                                                       version:

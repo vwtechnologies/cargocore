@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Cheque extends Record
 {
+    use HasDisplaySequence;
+
     public const DIRECTIONS = ['Received', 'Issued'];
 
     public const CROSSINGS = ['Crossed', 'Open'];

@@ -162,6 +162,7 @@ export function RecordForm({
                       "person_classification_id",
                       "received_on",
                       ...(isIssuedCheque ? [] : ["deposit_account_id"]),
+                      "display_sequence",
                       "description",
                   ]),
               ].filter((group) => group.fields.length > 0)
@@ -208,6 +209,7 @@ export function RecordForm({
                     accountGroup("Opening Balance & Status", [
                         "opening_balance_date",
                         "opening_balance",
+                        "display_sequence",
                         "status",
                     ]),
                 ].filter((group) => group.fields.length > 0)

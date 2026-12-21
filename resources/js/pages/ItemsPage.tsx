@@ -1,4 +1,11 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceDetailColumn,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,11 +40,17 @@ import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { ApiError, type PageResult, type RecordData } from "../lib/types";
 
-type Values = { name: string; description: string; status: boolean };
+type Values = {
+    name: string;
+    description: string;
+    status: boolean;
+    display_sequence: SequenceInput;
+};
 const values = (record?: RecordData): Values => ({
     name: String(record?.name ?? ""),
     description: String(record?.description ?? ""),
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 type SubItemValues = {
     name: string;
@@ -45,6 +58,7 @@ type SubItemValues = {
     carry_rate: string;
     mall_rate: string;
     status: boolean;
+    display_sequence: SequenceInput;
 };
 const subItemValues = (record?: RecordData): SubItemValues => ({
     name: String(record?.name ?? ""),
@@ -52,6 +66,7 @@ const subItemValues = (record?: RecordData): SubItemValues => ({
     carry_rate: String(record?.carry_rate ?? "0.00"),
     mall_rate: String(record?.mall_rate ?? "0.00"),
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 /** A default rate column: blank saves as 0, and the rate can be changed wherever the sub-item is used. */
 const rateColumn = (
@@ -167,6 +182,7 @@ export function ItemsPage() {
         onError: (error) => toast.error(error.message),
     });
     const subItemColumns: DetailColumn<SubItemValues>[] = [
+        sequenceDetailColumn<SubItemValues>(),
         {
             key: "name",
             label: "Sub-item Name",
@@ -281,6 +297,9 @@ export function ItemsPage() {
                     method: mode === "create" ? "POST" : "PUT",
                     body: JSON.stringify({
                         ...form,
+                        display_sequence: sequencePayload(
+                            form.display_sequence,
+                        ),
                         name: form.name.trim(),
                         description: form.description.trim() || null,
                         ...(mode === "create"
@@ -554,6 +573,19 @@ export function ItemsPage() {
                                             )}
                                         </div>
                                     </FieldGate>
+                                    <DisplaySequenceField
+                                        entity="items"
+                                        id="item-display-sequence"
+                                        value={form.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                display_sequence,
+                                            }))
+                                        }
+                                        readOnly={!editable}
+                                        errors={errors.display_sequence}
+                                    />
                                     <FieldGate entity="items" field="status">
                                         <div className="company-toggle-row">
                                             <span className="company-toggle-label">
@@ -683,6 +715,9 @@ export function ItemsPage() {
                                             carry_rate: value.carry_rate || "0",
                                             mall_rate: value.mall_rate || "0",
                                             status: value.status,
+                                            display_sequence: sequencePayload(
+                                                value.display_sequence,
+                                            ),
                                             ...(subItem
                                                 ? { version: subItem.version }
                                                 : {}),

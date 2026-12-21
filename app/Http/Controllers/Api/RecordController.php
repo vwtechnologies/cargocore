@@ -153,9 +153,10 @@ class RecordController extends Controller
                 }
             });
         }
-        $sort = $request->input('sort', $entity === 'countries' ? 'display_sequence' : 'id');
-        if (! in_array($sort, [...$fields, ...array_keys($relatedSort), 'id', 'created_at'], true)) {
-            $sort = 'id';
+        $defaultSort = array_key_exists('display_sequence', $definition['fields']) ? 'display_sequence' : 'id';
+        $sort = $request->input('sort', $defaultSort);
+        if (! in_array($sort, [...$fields, ...array_keys($relatedSort), $defaultSort, 'id', 'created_at'], true)) {
+            $sort = $defaultSort;
         }
         $column = $relatedSort[$sort] ?? $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($sort));
         $query->orderByRaw($column.($request->input('direction') === 'desc' ? ' desc' : ' asc'));

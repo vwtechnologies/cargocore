@@ -28,6 +28,7 @@ import { DateInput } from "./DateInput";
 type Values = Record<string, unknown>;
 /** Quick-entry columns for a person's accounts; the full unified form opens from the selected row. */
 const inlineAccountFields = new Set([
+    "display_sequence",
     "country_id",
     "bank_id",
     "city_id",
@@ -64,7 +65,9 @@ export function RelatedDetailTable({
     const term = useDebounced(search);
     const [page, setPage] = useState(1);
     const [status, setStatus] = useState("");
-    const [sort, setSort] = useState("id");
+    const [sort, setSort] = useState(
+        definition.fields.display_sequence ? "display_sequence" : "id",
+    );
     const [direction, setDirection] = useState("asc");
     const [deleting, setDeleting] = useState<RecordData | null>(null);
     const query = useQuery({
@@ -94,13 +97,23 @@ export function RelatedDetailTable({
     });
     const fields = useMemo(
         () =>
-            Object.entries(definition.fields).filter(
-                ([key]) =>
-                    key !== "code" &&
-                    key !== "type_number" &&
-                    !(entity === "contacts" && key === "label") &&
-                    !(entity === "accounts" && !inlineAccountFields.has(key)),
-            ),
+            Object.entries(definition.fields)
+                .filter(
+                    ([key]) =>
+                        key !== "code" &&
+                        key !== "type_number" &&
+                        !(entity === "contacts" && key === "label") &&
+                        !(
+                            entity === "accounts" &&
+                            !inlineAccountFields.has(key)
+                        ),
+                )
+                /* The display sequence leads the row, as the list is shown in its order. */
+                .sort(
+                    ([first], [second]) =>
+                        Number(second === "display_sequence") -
+                        Number(first === "display_sequence"),
+                ),
         [definition, entity],
     );
     const singular = definition.label
@@ -125,15 +138,17 @@ export function RelatedDetailTable({
     }
     const columns: DetailColumn<Values>[] = fields.map(([key, field]) => ({
         key,
-        label: titleCaseLabel(field.label),
+        label: key === "display_sequence" ? "#" : titleCaseLabel(field.label),
         width:
-            field.type === "boolean"
-                ? "100px"
-                : field.type === "reference"
-                  ? "180px"
-                  : field.type === "money"
-                    ? "160px"
-                    : "200px",
+            key === "display_sequence"
+                ? "70px"
+                : field.type === "boolean" || field.type === "number"
+                  ? "100px"
+                  : field.type === "reference"
+                    ? "180px"
+                    : field.type === "money"
+                      ? "160px"
+                      : "200px",
         render: (_record, value) =>
             key === "is_primary" ? (
                 value[key] ? (

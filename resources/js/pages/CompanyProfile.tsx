@@ -1,4 +1,8 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -27,6 +31,7 @@ export const emptyCompany = {
     website: "",
     status: true,
     is_default: false,
+    display_sequence: "" as SequenceInput,
 };
 export type CompanyFormData = typeof emptyCompany;
 export function companyValues(record?: RecordData): CompanyFormData {
@@ -335,6 +340,13 @@ export function CompanyProfile({
                             />
                         </div>
                     </FieldGate>
+                    <DisplaySequenceField
+                        entity="companies"
+                        id="company-display_sequence"
+                        value={value.display_sequence}
+                        onChange={(next) => change("display_sequence", next)}
+                        readOnly={!editable || busy}
+                    />
                     <FieldGate entity="companies" field="status">
                         <div className="company-field">
                             <label>Status</label>

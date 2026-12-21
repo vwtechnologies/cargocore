@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +45,7 @@ type Values = {
     godown_id: number | null;
     transport_modes: string[];
     status: boolean;
+    display_sequence: SequenceInput;
 };
 const values = (record?: RecordData): Values => ({
     name: String(record?.name ?? ""),
@@ -52,6 +59,7 @@ const values = (record?: RecordData): Values => ({
         ? (record.transport_modes as string[])
         : [],
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 /** "Pakistan ↔ China", or whichever side is known. */
 const between = (record: RecordData): string =>
@@ -187,6 +195,9 @@ export function PortsPage() {
                     method: mode === "create" ? "POST" : "PUT",
                     body: JSON.stringify({
                         ...form,
+                        display_sequence: sequencePayload(
+                            form.display_sequence,
+                        ),
                         name: form.name.trim(),
                         transport_modes: transportModes
                             .map((transport) => transport.value)
@@ -665,6 +676,19 @@ export function PortsPage() {
                                             <FieldError messages={modeErrors} />
                                         </div>
                                     </FieldGate>
+                                    <DisplaySequenceField
+                                        entity="ports"
+                                        id="port-display-sequence"
+                                        value={form.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                display_sequence,
+                                            }))
+                                        }
+                                        readOnly={!editable}
+                                        errors={errors.display_sequence}
+                                    />
                                     <FieldGate entity="ports" field="status">
                                         <div className="company-toggle-row">
                                             <span className="company-toggle-label">

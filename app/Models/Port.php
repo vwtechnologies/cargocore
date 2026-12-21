@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Port extends Record
 {
+    use HasDisplaySequence;
+
     public const TRANSPORT_MODES = ['Land', 'Air', 'Sea'];
 
     protected function casts(): array

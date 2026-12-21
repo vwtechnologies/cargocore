@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +26,7 @@ type Values = {
     city_id: number | null;
     address: string;
     status: boolean;
+    display_sequence: SequenceInput;
 };
 const values = (record?: RecordData): Values => ({
     name: String(record?.name ?? ""),
@@ -27,6 +34,7 @@ const values = (record?: RecordData): Values => ({
     city_id: record?.city_id ? Number(record.city_id) : null,
     address: String(record?.address ?? ""),
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 const companyNames = (record: RecordData): string =>
     ((record.companies as LinkedCompany[] | undefined) ?? [])
@@ -145,6 +153,9 @@ export function GodownsPage() {
                     method: mode === "create" ? "POST" : "PUT",
                     body: JSON.stringify({
                         ...form,
+                        display_sequence: sequencePayload(
+                            form.display_sequence,
+                        ),
                         name: form.name.trim(),
                         address: form.address.trim() || null,
                         ...(mode === "create"
@@ -500,6 +511,19 @@ export function GodownsPage() {
                                             />
                                         </div>
                                     </FieldGate>
+                                    <DisplaySequenceField
+                                        entity="godowns"
+                                        id="godown-display-sequence"
+                                        value={form.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                display_sequence,
+                                            }))
+                                        }
+                                        readOnly={!editable}
+                                        errors={errors.display_sequence}
+                                    />
                                     <FieldGate entity="godowns" field="status">
                                         <div className="company-toggle-row">
                                             <span className="company-toggle-label">

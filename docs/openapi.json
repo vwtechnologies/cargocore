@@ -21359,6 +21359,13 @@
                         "title": "Default company",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "primary_contact_number": {
                         "type": [
                             "string",
@@ -21490,6 +21497,13 @@
                     "is_default": {
                         "title": "Default company",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -21599,6 +21613,13 @@
                         "title": "Default company",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -21647,6 +21668,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -21680,6 +21708,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -21707,6 +21742,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -21756,6 +21798,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -21788,6 +21837,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -21814,6 +21870,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -21894,6 +21957,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -21964,6 +22034,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -22021,6 +22098,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -22096,6 +22180,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -22152,6 +22243,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": []
@@ -22201,6 +22299,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -22298,6 +22403,13 @@
                             "type": "string"
                         }
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -22379,6 +22491,13 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -22454,6 +22573,13 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -22692,6 +22818,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "country_id": {
                         "type": "integer",
                         "readOnly": true
@@ -22740,6 +22873,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -22782,6 +22922,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -22951,6 +23098,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23097,6 +23251,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23241,6 +23402,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -23330,6 +23498,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "bank_id": {
                         "type": "integer",
@@ -23424,6 +23599,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23491,6 +23673,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -23541,6 +23730,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "bank_branch_id": {
                         "type": "integer",
                         "readOnly": true
@@ -23574,6 +23770,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23601,6 +23804,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -23684,6 +23894,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "bank_id": {
                         "type": "integer",
                         "readOnly": true
@@ -23764,6 +23981,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23825,6 +24049,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -23868,6 +24099,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23888,6 +24126,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23905,6 +24150,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -23948,6 +24200,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23968,6 +24227,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -23985,6 +24251,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24030,6 +24303,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24057,6 +24337,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24081,6 +24368,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24133,6 +24427,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24161,6 +24462,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24186,6 +24494,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24254,6 +24569,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "item_id": {
                         "type": "integer",
                         "readOnly": true
@@ -24301,6 +24623,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24342,6 +24671,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24401,6 +24737,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24439,6 +24782,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24474,6 +24824,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24545,6 +24902,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24595,6 +24959,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24642,6 +25013,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -24772,6 +25150,13 @@
                     "is_employee": {
                         "title": "Employee",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24875,6 +25260,13 @@
                     "is_employee": {
                         "title": "Employee",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "employee": {
                         "$ref": "#/components/schemas/PersonEmployeeTypesInput",
@@ -24980,6 +25372,13 @@
                         "title": "Employee",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -25065,6 +25464,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "person_id": {
                         "type": "integer",
                         "readOnly": true
@@ -25129,6 +25535,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": []
@@ -25187,6 +25600,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -25224,6 +25644,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "person_id": {
                         "type": "integer",
                         "readOnly": true
@@ -25260,6 +25687,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -25276,6 +25710,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -25465,6 +25906,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "person_id": {
                         "type": "integer",
@@ -25713,6 +26161,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -25884,6 +26339,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -26084,6 +26546,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "country_name": {
                         "type": [
@@ -26335,6 +26804,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -26514,6 +26990,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "minimum": 1
@@ -26556,6 +27039,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "person_id": {
                         "type": "integer",
                         "readOnly": true
@@ -26585,6 +27075,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -26601,6 +27098,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -26648,6 +27152,13 @@
                         "title": "Status",
                         "type": "boolean"
                     },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "person_company_id": {
                         "type": "integer",
                         "readOnly": true
@@ -26685,6 +27196,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -26709,6 +27227,13 @@
                     "status": {
                         "title": "Status",
                         "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",
@@ -26848,6 +27373,13 @@
                             "null"
                         ],
                         "maxLength": 5000
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -26971,6 +27503,13 @@
                             "null"
                         ],
                         "maxLength": 5000
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -27091,6 +27630,13 @@
                             "null"
                         ],
                         "maxLength": 5000
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "version": {
                         "type": "integer",

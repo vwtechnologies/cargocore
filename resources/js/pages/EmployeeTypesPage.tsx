@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +23,7 @@ import {
 interface EmployeeTypeFormData {
     name: string;
     status: boolean;
+    display_sequence: SequenceInput;
 }
 
 export function EmployeeTypesPage() {
@@ -37,6 +44,7 @@ export function EmployeeTypesPage() {
     const [formData, setFormData] = useState<EmployeeTypeFormData>({
         name: "",
         status: true,
+        display_sequence: "",
     });
 
     const nameInputRef = useRef<HTMLInputElement | null>(null);
@@ -123,12 +131,13 @@ export function EmployeeTypesPage() {
     // Sync form data with selected record
     useEffect(() => {
         if (!selectedEmployeeType && !isCreating && !isEditing) {
-            setFormData({ name: "", status: true });
+            setFormData({ name: "", status: true, display_sequence: "" });
         }
         if (selectedEmployeeType && !isCreating && !isEditing) {
             setFormData({
                 name: String(selectedEmployeeType.name || ""),
                 status: selectedEmployeeType.status !== false,
+                display_sequence: sequenceOf(selectedEmployeeType),
             });
         }
     }, [selectedEmployeeType, isCreating, isEditing]);
@@ -137,12 +146,17 @@ export function EmployeeTypesPage() {
     const isFormDirty = useMemo(() => {
         if (!isEditing && !isCreating) return false;
         if (isCreating) {
-            return formData.name.trim() !== "" || !formData.status;
+            return (
+                formData.name.trim() !== "" ||
+                !formData.status ||
+                formData.display_sequence !== ""
+            );
         }
         if (!selectedEmployeeType) return false;
         return (
             formData.name !== String(selectedEmployeeType.name || "") ||
-            formData.status !== (selectedEmployeeType.status !== false)
+            formData.status !== (selectedEmployeeType.status !== false) ||
+            formData.display_sequence !== sequenceOf(selectedEmployeeType)
         );
     }, [formData, selectedEmployeeType, isEditing, isCreating]);
 
@@ -171,6 +185,9 @@ export function EmployeeTypesPage() {
                     body: JSON.stringify({
                         name: formData.name.trim(),
                         status: formData.status,
+                        display_sequence: sequencePayload(
+                            formData.display_sequence,
+                        ),
                     }),
                 });
             } else {
@@ -183,6 +200,9 @@ export function EmployeeTypesPage() {
                         body: JSON.stringify({
                             name: formData.name.trim(),
                             status: formData.status,
+                            display_sequence: sequencePayload(
+                                formData.display_sequence,
+                            ),
                             version: editVersion.current,
                         }),
                     },
@@ -251,6 +271,7 @@ export function EmployeeTypesPage() {
             setFormData({
                 name: "",
                 status: true,
+                display_sequence: "",
             });
             setTimeout(() => {
                 if (nameInputRef.current) {
@@ -270,6 +291,7 @@ export function EmployeeTypesPage() {
         setFormData({
             name: String(selectedEmployeeType.name || ""),
             status: selectedEmployeeType.status !== false,
+            display_sequence: sequenceOf(selectedEmployeeType),
         });
         setTimeout(() => {
             if (nameInputRef.current) {
@@ -286,6 +308,7 @@ export function EmployeeTypesPage() {
             setFormData({
                 name: String(selectedEmployeeType.name || ""),
                 status: selectedEmployeeType.status !== false,
+                display_sequence: sequenceOf(selectedEmployeeType),
             });
         }
     };
@@ -491,6 +514,18 @@ export function EmployeeTypesPage() {
                                         />
                                     </div>
                                 </FieldGate>
+                                <DisplaySequenceField
+                                    entity="employee-types"
+                                    id="emp-display-sequence"
+                                    value={formData.display_sequence}
+                                    onChange={(display_sequence) =>
+                                        setFormData((current) => ({
+                                            ...current,
+                                            display_sequence,
+                                        }))
+                                    }
+                                    readOnly={!isEditing && !isCreating}
+                                />
                                 <FieldGate
                                     entity="employee-types"
                                     field="status"

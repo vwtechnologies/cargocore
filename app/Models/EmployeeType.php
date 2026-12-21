@@ -2,4 +2,9 @@
 
 namespace App\Models;
 
-class EmployeeType extends Record {}
+use App\Models\Concerns\HasDisplaySequence;
+
+class EmployeeType extends Record
+{
+    use HasDisplaySequence;
+}

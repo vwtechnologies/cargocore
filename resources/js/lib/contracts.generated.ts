@@ -47,6 +47,7 @@ export type Companies = {
     website?: string | null;
     status: boolean;
     is_default?: boolean;
+    display_sequence?: number | null;
     primary_contact_number?: string | null;
     primary_email?: string | null;
     primary_address?: string | null;
@@ -66,6 +67,7 @@ export type CompaniesInput = {
     website?: string | null;
     status?: boolean;
     is_default?: boolean;
+    display_sequence?: number | null;
 };
 export type CompaniesUpdate = {
     name: string;
@@ -82,6 +84,7 @@ export type CompaniesUpdate = {
     website?: string | null;
     status?: boolean;
     is_default?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type CompanyContacts = {
@@ -93,6 +96,7 @@ export type CompanyContacts = {
     number: string;
     is_primary?: boolean;
     status: boolean;
+    display_sequence?: number | null;
     company_id?: number;
 };
 export type CompanyContactsInput = {
@@ -100,12 +104,14 @@ export type CompanyContactsInput = {
     number: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type CompanyContactsUpdate = {
     title: string;
     number: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type CompanyEmails = {
@@ -117,6 +123,7 @@ export type CompanyEmails = {
     email: string;
     is_primary?: boolean;
     status: boolean;
+    display_sequence?: number | null;
     company_id?: number;
 };
 export type CompanyEmailsInput = {
@@ -124,12 +131,14 @@ export type CompanyEmailsInput = {
     email: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type CompanyEmailsUpdate = {
     title: string;
     email: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type CompanyAddresses = {
@@ -145,6 +154,7 @@ export type CompanyAddresses = {
     postal_code?: string | null;
     is_primary?: boolean;
     status: boolean;
+    display_sequence?: number | null;
     company_id?: number;
     name?: string | null;
 };
@@ -157,6 +167,7 @@ export type CompanyAddressesInput = {
     postal_code?: string | null;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type CompanyAddressesUpdate = {
     title: string;
@@ -167,6 +178,7 @@ export type CompanyAddressesUpdate = {
     postal_code?: string | null;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type CompanyOwners = {
@@ -180,6 +192,7 @@ export type CompanyOwners = {
     designation?: string | null;
     ownership_percentage?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     company_id?: number;
 };
 export type CompanyOwnersInput = {
@@ -189,6 +202,7 @@ export type CompanyOwnersInput = {
     designation?: string | null;
     ownership_percentage?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type CompanyOwnersUpdate = {
     person_id?: number | null;
@@ -197,6 +211,7 @@ export type CompanyOwnersUpdate = {
     designation?: string | null;
     ownership_percentage?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type SubCompanies = {
@@ -213,6 +228,7 @@ export type SubCompanies = {
     contact_numbers?: Array<string> | null;
     fax_numbers?: Array<string> | null;
     mobile_numbers?: Array<string> | null;
+    display_sequence?: number | null;
     company_id?: number;
 };
 export type SubCompaniesInput = {
@@ -225,6 +241,7 @@ export type SubCompaniesInput = {
     contact_numbers?: Array<string> | null;
     fax_numbers?: Array<string> | null;
     mobile_numbers?: Array<string> | null;
+    display_sequence?: number | null;
 };
 export type SubCompaniesUpdate = {
     code?: string | null;
@@ -236,6 +253,7 @@ export type SubCompaniesUpdate = {
     contact_numbers?: Array<string> | null;
     fax_numbers?: Array<string> | null;
     mobile_numbers?: Array<string> | null;
+    display_sequence?: number | null;
     version: number;
 };
 export type Countries = {
@@ -278,6 +296,7 @@ export type Cities = {
     short_name_1?: string | null;
     short_name_2?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     country_id?: number;
 };
 export type CitiesInput = {
@@ -286,6 +305,7 @@ export type CitiesInput = {
     short_name_1?: string | null;
     short_name_2?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type CitiesUpdate = {
     code?: string | null;
@@ -293,6 +313,7 @@ export type CitiesUpdate = {
     short_name_1?: string | null;
     short_name_2?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Banks = {
@@ -319,6 +340,7 @@ export type Banks = {
     trade_hub_email?: string | null;
     trade_hub_address?: string | null;
     status: boolean;
+    display_sequence?: number | null;
 };
 export type BanksInput = {
     name: string;
@@ -339,6 +361,7 @@ export type BanksInput = {
     trade_hub_email?: string | null;
     trade_hub_address?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type BanksUpdate = {
     name: string;
@@ -359,6 +382,7 @@ export type BanksUpdate = {
     trade_hub_email?: string | null;
     trade_hub_address?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Branches = {
@@ -376,6 +400,7 @@ export type Branches = {
     email?: string | null;
     portal_url?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     bank_id?: number;
     country_name?: string | null;
     city_name?: string | null;
@@ -391,6 +416,7 @@ export type BranchesInput = {
     email?: string | null;
     portal_url?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type BranchesUpdate = {
     name: string;
@@ -402,6 +428,7 @@ export type BranchesUpdate = {
     email?: string | null;
     portal_url?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type BranchContacts = {
@@ -413,6 +440,7 @@ export type BranchContacts = {
     number: string;
     is_primary?: boolean;
     status: boolean;
+    display_sequence?: number | null;
     bank_branch_id?: number;
 };
 export type BranchContactsInput = {
@@ -420,12 +448,14 @@ export type BranchContactsInput = {
     number: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type BranchContactsUpdate = {
     title: string;
     number: string;
     is_primary?: boolean;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Officers = {
@@ -441,6 +471,7 @@ export type Officers = {
     contact_number_3?: string | null;
     email?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     bank_id?: number;
     person_name?: string | null;
     branch_name?: string | null;
@@ -454,6 +485,7 @@ export type OfficersInput = {
     contact_number_3?: string | null;
     email?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type OfficersUpdate = {
     person_id: number;
@@ -464,6 +496,7 @@ export type OfficersUpdate = {
     contact_number_3?: string | null;
     email?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type EmployeeTypes = {
@@ -474,11 +507,17 @@ export type EmployeeTypes = {
     code?: string;
     name: string;
     status: boolean;
+    display_sequence?: number | null;
 };
-export type EmployeeTypesInput = { name: string; status?: boolean };
+export type EmployeeTypesInput = {
+    name: string;
+    status?: boolean;
+    display_sequence?: number | null;
+};
 export type EmployeeTypesUpdate = {
     name: string;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type BusinessTypes = {
@@ -489,11 +528,17 @@ export type BusinessTypes = {
     code?: string;
     name: string;
     status: boolean;
+    display_sequence?: number | null;
 };
-export type BusinessTypesInput = { name: string; status?: boolean };
+export type BusinessTypesInput = {
+    name: string;
+    status?: boolean;
+    display_sequence?: number | null;
+};
 export type BusinessTypesUpdate = {
     name: string;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Markas = {
@@ -504,16 +549,19 @@ export type Markas = {
     code: string;
     description: string;
     status: boolean;
+    display_sequence?: number | null;
 };
 export type MarkasInput = {
     code: string;
     description: string;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type MarkasUpdate = {
     code: string;
     description: string;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Items = {
@@ -525,16 +573,19 @@ export type Items = {
     name: string;
     description?: string | null;
     status: boolean;
+    display_sequence?: number | null;
 };
 export type ItemsInput = {
     name: string;
     description?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type ItemsUpdate = {
     name: string;
     description?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type SubItems = {
@@ -548,6 +599,7 @@ export type SubItems = {
     carry_rate?: string | null;
     mall_rate?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     item_id?: number;
 };
 export type SubItemsInput = {
@@ -556,6 +608,7 @@ export type SubItemsInput = {
     carry_rate?: string | null;
     mall_rate?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type SubItemsUpdate = {
     name: string;
@@ -563,6 +616,7 @@ export type SubItemsUpdate = {
     carry_rate?: string | null;
     mall_rate?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Godowns = {
@@ -576,6 +630,7 @@ export type Godowns = {
     city_id: number;
     address?: string | null;
     status: boolean;
+    display_sequence?: number | null;
 };
 export type GodownsInput = {
     name: string;
@@ -583,6 +638,7 @@ export type GodownsInput = {
     city_id: number;
     address?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type GodownsUpdate = {
     name: string;
@@ -590,6 +646,7 @@ export type GodownsUpdate = {
     city_id: number;
     address?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Ports = {
@@ -605,6 +662,7 @@ export type Ports = {
     godown_id?: number | null;
     transport_modes: Array<string>;
     status: boolean;
+    display_sequence?: number | null;
 };
 export type PortsInput = {
     name: string;
@@ -614,6 +672,7 @@ export type PortsInput = {
     godown_id?: number | null;
     transport_modes: Array<string>;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type PortsUpdate = {
     name: string;
@@ -623,6 +682,7 @@ export type PortsUpdate = {
     godown_id?: number | null;
     transport_modes: Array<string>;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type People = {
@@ -644,6 +704,7 @@ export type People = {
     comments?: string | null;
     status: boolean;
     is_employee?: boolean;
+    display_sequence?: number | null;
 };
 export type PeopleInput = {
     name: string;
@@ -659,6 +720,7 @@ export type PeopleInput = {
     comments?: string | null;
     status?: boolean;
     is_employee?: boolean;
+    display_sequence?: number | null;
     employee?: PersonEmployeeTypesInput;
 };
 export type PeopleUpdate = {
@@ -675,6 +737,7 @@ export type PeopleUpdate = {
     comments?: string | null;
     status?: boolean;
     is_employee?: boolean;
+    display_sequence?: number | null;
     version: number;
     employee?: PersonEmployeeTypesInput;
 };
@@ -690,6 +753,7 @@ export type Contacts = {
     other_number?: string | null;
     email?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     person_id?: number;
 };
 export type ContactsInput = {
@@ -700,6 +764,7 @@ export type ContactsInput = {
     other_number?: string | null;
     email?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type ContactsUpdate = {
     label?: string | null;
@@ -709,6 +774,7 @@ export type ContactsUpdate = {
     other_number?: string | null;
     email?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type PersonMarkas = {
@@ -718,14 +784,20 @@ export type PersonMarkas = {
     updated_at?: string;
     marka_id: number;
     status: boolean;
+    display_sequence?: number | null;
     person_id?: number;
     marka_code?: string | null;
     marka_description?: string | null;
 };
-export type PersonMarkasInput = { marka_id: number; status?: boolean };
+export type PersonMarkasInput = {
+    marka_id: number;
+    status?: boolean;
+    display_sequence?: number | null;
+};
 export type PersonMarkasUpdate = {
     marka_id: number;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Accounts = {
@@ -759,6 +831,7 @@ export type Accounts = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     person_id?: number;
     country_name?: string | null;
     city_name?: string | null;
@@ -798,6 +871,7 @@ export type AccountsInput = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type AccountsUpdate = {
     country_id: number;
@@ -826,6 +900,7 @@ export type AccountsUpdate = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type BankAccounts = {
@@ -860,6 +935,7 @@ export type BankAccounts = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     country_name?: string | null;
     city_name?: string | null;
     bank_name?: string | null;
@@ -899,6 +975,7 @@ export type BankAccountsInput = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type BankAccountsUpdate = {
     person_id?: number | null;
@@ -928,6 +1005,7 @@ export type BankAccountsUpdate = {
     opening_balance_date?: string | null;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Associations = {
@@ -937,13 +1015,19 @@ export type Associations = {
     updated_at?: string;
     company_id: number;
     status: boolean;
+    display_sequence?: number | null;
     person_id?: number;
     company_name?: string | null;
 };
-export type AssociationsInput = { company_id: number; status?: boolean };
+export type AssociationsInput = {
+    company_id: number;
+    status?: boolean;
+    display_sequence?: number | null;
+};
 export type AssociationsUpdate = {
     company_id: number;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Classifications = {
@@ -954,6 +1038,7 @@ export type Classifications = {
     business_type_id: number;
     opening_balance?: string | null;
     status: boolean;
+    display_sequence?: number | null;
     person_company_id?: number;
     business_type_name?: string | null;
 };
@@ -961,11 +1046,13 @@ export type ClassificationsInput = {
     business_type_id: number;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
 };
 export type ClassificationsUpdate = {
     business_type_id: number;
     opening_balance?: string | null;
     status?: boolean;
+    display_sequence?: number | null;
     version: number;
 };
 export type Cheques = {
@@ -991,6 +1078,7 @@ export type Cheques = {
     received_on?: string | null;
     deposit_account_id?: number | null;
     description?: string | null;
+    display_sequence?: number | null;
 };
 export type ChequesInput = {
     direction: string;
@@ -1010,6 +1098,7 @@ export type ChequesInput = {
     received_on?: string | null;
     deposit_account_id?: number | null;
     description?: string | null;
+    display_sequence?: number | null;
 };
 export type ChequesUpdate = {
     direction: string;
@@ -1029,6 +1118,7 @@ export type ChequesUpdate = {
     received_on?: string | null;
     deposit_account_id?: number | null;
     description?: string | null;
+    display_sequence?: number | null;
     version: number;
 };
 export type Navigation = {

@@ -1,4 +1,9 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { withoutLockedFields } from "../lib/fieldAccess";
 import {
     useEffect,
@@ -33,6 +38,7 @@ const empty = {
     status: true,
     is_employee: false,
     linked_person_ids: [] as number[],
+    display_sequence: "" as SequenceInput,
 };
 type EmployeeResponse = {
     data: (RecordData & { types: { id: number; name: string }[] }) | null;
@@ -167,6 +173,9 @@ export function PersonBasic({
                             gender: form.gender || null,
                             city_id: form.city_id || null,
                             linked_person_ids: form.linked_person_ids,
+                            display_sequence: sequencePayload(
+                                form.display_sequence as SequenceInput,
+                            ),
                             ...(form.city_id ? { place: null } : {}),
                             ...(creating ? {} : { version: snapshot!.version }),
                         }),
@@ -522,6 +531,18 @@ export function PersonBasic({
                                         />
                                     </div>
                                 </FieldGate>
+                                <DisplaySequenceField
+                                    entity="people"
+                                    id="person-display_sequence"
+                                    value={
+                                        form.display_sequence as SequenceInput
+                                    }
+                                    onChange={(next) =>
+                                        update("display_sequence", next)
+                                    }
+                                    readOnly={!canEdit}
+                                    errors={errors.display_sequence}
+                                />
                                 <FieldGate entity="people" field="status">
                                     <div className="company-toggle-row">
                                         <span className="company-toggle-label">

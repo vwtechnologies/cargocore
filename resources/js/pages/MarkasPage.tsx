@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    DisplaySequenceField,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { titleCaseLabel } from "../lib/labels";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -12,11 +18,17 @@ import { useDirty, useDirtyForm } from "../lib/dirty";
 import { useSession } from "../lib/session";
 import { ApiError, type PageResult, type RecordData } from "../lib/types";
 
-type Values = { code: string; description: string; status: boolean };
+type Values = {
+    code: string;
+    description: string;
+    status: boolean;
+    display_sequence: SequenceInput;
+};
 const values = (record?: RecordData): Values => ({
     code: String(record?.code ?? ""),
     description: String(record?.description ?? ""),
     status: record?.status !== false,
+    display_sequence: sequenceOf(record),
 });
 const columns = [
     { key: "code", label: "Marka Code" },
@@ -127,6 +139,9 @@ export function MarkasPage() {
                     method: mode === "create" ? "POST" : "PUT",
                     body: JSON.stringify({
                         ...form,
+                        display_sequence: sequencePayload(
+                            form.display_sequence,
+                        ),
                         code: form.code.trim(),
                         description: form.description.trim(),
                         ...(mode === "create"
@@ -399,6 +414,19 @@ export function MarkasPage() {
                                             </FieldGate>
                                         ),
                                     )}
+                                    <DisplaySequenceField
+                                        entity="markas"
+                                        id="marka-display-sequence"
+                                        value={form.display_sequence}
+                                        onChange={(display_sequence) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                display_sequence,
+                                            }))
+                                        }
+                                        readOnly={!editable}
+                                        errors={errors.display_sequence}
+                                    />
                                     <FieldGate entity="markas" field="status">
                                         <div className="company-toggle-row">
                                             <span className="company-toggle-label">

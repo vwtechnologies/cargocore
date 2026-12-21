@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** A warehouse in a city, linked to the companies and sub-companies that use it. */
 class Godown extends Record
 {
+    use HasDisplaySequence;
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

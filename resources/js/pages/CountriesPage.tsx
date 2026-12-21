@@ -1,4 +1,10 @@
 import { FieldGate } from "../components/FieldGate";
+import {
+    sequenceDetailColumn,
+    sequenceOf,
+    sequencePayload,
+    type SequenceInput,
+} from "../components/DisplaySequence";
 import { titleCaseLabel } from "../lib/labels";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -43,6 +49,7 @@ interface CityFormData {
     short_name_1: string;
     short_name_2: string;
     status: boolean;
+    display_sequence: SequenceInput;
 }
 
 const emptyCity = (): CityFormData => ({
@@ -50,6 +57,7 @@ const emptyCity = (): CityFormData => ({
     short_name_1: "",
     short_name_2: "",
     status: true,
+    display_sequence: "",
 });
 
 export function CountriesPage() {
@@ -427,6 +435,7 @@ export function CountriesPage() {
     ];
 
     const cityColumns: DetailColumn<CityFormData>[] = [
+        sequenceDetailColumn<CityFormData>(),
         ...(
             [
                 ["name", "City Name"],
@@ -755,6 +764,7 @@ export function CountriesPage() {
                                           record.short_name_2 ?? "",
                                       ),
                                       status: record.status !== false,
+                                      display_sequence: sequenceOf(record),
                                   }
                                 : emptyCity()
                         }
@@ -784,6 +794,9 @@ export function CountriesPage() {
                                         short_name_2:
                                             value.short_name_2.trim() || null,
                                         status: value.status,
+                                        display_sequence: sequencePayload(
+                                            value.display_sequence,
+                                        ),
                                         ...(record
                                             ? {
                                                   code: record.code,

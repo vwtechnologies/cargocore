@@ -26,6 +26,7 @@ import { PageActions } from "./PageActions";
 import { useDirectoryDialog } from "../lib/use-directory-dialog";
 import { ExportCsvButton, type ExportEntity } from "./ExportCsvButton";
 import { PendingChangeBanner, useWaitingChange } from "./PendingChangeBanner";
+import { sequenceCell } from "./DisplaySequence";
 
 export interface MasterColumn<T = RecordData> {
     key: string;
@@ -213,6 +214,7 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
     viewAllColumns,
     onSelectFromViewAll,
     exportEntity,
+    recordEntity,
 
     isDeleting = false,
     onCloseDelete,
@@ -267,8 +269,27 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
     const hidden = exportEntity
         ? hiddenKeys(session.fields, exportEntity)
         : new Set<string>();
+    /* Lists that users put in order lead with each record's display sequence. */
+    const entity = recordEntity ?? exportEntity;
+    const showSequence =
+        !!entity &&
+        !!session.entities[entity]?.fields.display_sequence &&
+        !hiddenKeys(session.fields, entity).has("display_sequence");
+    const withSequence = (list: MasterColumn<T>[]): MasterColumn<T>[] =>
+        showSequence &&
+        !list.some((column) => column.key === "display_sequence")
+            ? [
+                  {
+                      key: "display_sequence",
+                      label: "#",
+                      width: "70px",
+                      render: (item: T) => sequenceCell(item),
+                  },
+                  ...list,
+              ]
+            : list;
     const directoryColumns: MasterColumn<T>[] = [
-        ...(viewAllColumns ?? columns).filter(
+        ...withSequence(viewAllColumns ?? columns).filter(
             (column) => column.key !== "status" && !hidden.has(column.key),
         ),
         ...(hidden.has("status")
@@ -284,7 +305,7 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
               ]),
     ];
     const fullTableColumns: MasterColumn<T>[] = [
-        ...(tableColumns ?? viewAllColumns ?? columns).filter(
+        ...withSequence(tableColumns ?? viewAllColumns ?? columns).filter(
             (column) => column.key !== "status" && !hidden.has(column.key),
         ),
         ...(hidden.has("status")
@@ -305,10 +326,12 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
     ];
     const primaryTableColumn =
         fullTableColumns.find((column) => column.key === "name")?.key ??
-        fullTableColumns[0]?.key;
+        fullTableColumns.find((column) => column.key !== "display_sequence")
+            ?.key;
     const primaryDirectoryColumn =
         directoryColumns.find((column) => column.key === "name")?.key ??
-        directoryColumns[0]?.key;
+        directoryColumns.find((column) => column.key !== "display_sequence")
+            ?.key;
     // View All Modal State
     const [viewAllOpen, setViewAllOpen] = useState(false);
     const [viewAllSearch, setViewAllSearch] = useState("");

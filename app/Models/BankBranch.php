@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BankBranch extends Record
 {
+    use HasDisplaySequence;
+
+    /** Display sequences run within this column's record. */
+    public const DISPLAY_SEQUENCE_SCOPE = 'bank_id';
+
     public function bank(): BelongsTo
     {
         return $this->belongsTo(Bank::class);

@@ -186,14 +186,14 @@ export function ChequesPage() {
         queryKey: ["cheque-master", view, term, page],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/cheques?${params({ ...filters, search: term, page, per_page: 25, sort: "cheque_date", direction: "desc" })}`,
+                `/api/v1/cheques?${params({ ...filters, search: term, page, per_page: 25, sort: "display_sequence" })}`,
             ),
     });
     const directory = useQuery({
         queryKey: ["cheque-directory", view],
         queryFn: () =>
             managementApi<PageResult>(
-                `/api/v1/cheques?${params({ ...filters, per_page: 100, sort: "cheque_date", direction: "desc" })}`,
+                `/api/v1/cheques?${params({ ...filters, per_page: 100, sort: "display_sequence" })}`,
             ),
     });
     const alerts = useQuery({

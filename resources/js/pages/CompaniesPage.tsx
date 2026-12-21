@@ -44,6 +44,12 @@ import {
     emptyCompany,
     type CompanyFormData,
 } from "./CompanyProfile";
+import { sequenceCell, sequencePayload } from "../components/DisplaySequence";
+
+/** Sends an empty sequence as null so the server places the row last. */
+function subSequencePayload(value: string): number | null {
+    return value.trim() === "" ? null : Number(value);
+}
 
 interface SubCompanyRowData {
     id?: number;
@@ -51,6 +57,7 @@ interface SubCompanyRowData {
     name: string;
     address: string;
     phone: string;
+    sequence: string;
     version?: number;
 }
 
@@ -99,6 +106,7 @@ export function CompaniesPage() {
         name: "",
         address: "",
         phone: "",
+        sequence: "",
     });
     const [editingSubId, setEditingSubId] = useState<number | null>(null);
     const [editingSubData, setEditingSubData] =
@@ -383,6 +391,7 @@ export function CompaniesPage() {
                 ...data,
                 parent_company_id: data.parent_company_id || null,
                 website: data.website.trim() || null,
+                display_sequence: sequencePayload(data.display_sequence),
             };
             return api<{ data: RecordData }>("/api/v1/companies", {
                 method: "POST",
@@ -411,6 +420,7 @@ export function CompaniesPage() {
                 ...data,
                 parent_company_id: data.parent_company_id || null,
                 website: data.website.trim() || null,
+                display_sequence: sequencePayload(data.display_sequence),
                 version: editVersion.current,
             };
             return api<{ data: RecordData }>(
@@ -484,7 +494,8 @@ export function CompaniesPage() {
             current.code.trim() !== initial.code.trim() ||
             current.name.trim() !== initial.name.trim() ||
             current.address.trim() !== initial.address.trim() ||
-            current.phone.trim() !== initial.phone.trim()
+            current.phone.trim() !== initial.phone.trim() ||
+            current.sequence.trim() !== initial.sequence.trim()
         );
     };
 
@@ -493,7 +504,8 @@ export function CompaniesPage() {
             current.code.trim() !== "" ||
             current.name.trim() !== "" ||
             current.address.trim() !== "" ||
-            current.phone.trim() !== ""
+            current.phone.trim() !== "" ||
+            current.sequence.trim() !== ""
         );
     };
 
@@ -510,6 +522,7 @@ export function CompaniesPage() {
                         ? [data.phone.trim()]
                         : [],
                     status: true,
+                    display_sequence: subSequencePayload(data.sequence),
                 }),
             }),
         onSuccess: () => {
@@ -518,7 +531,13 @@ export function CompaniesPage() {
             });
             toast.success("Sub-company created successfully");
             setIsAddingSub(false);
-            setNewSubData({ code: "", name: "", address: "", phone: "" });
+            setNewSubData({
+                code: "",
+                name: "",
+                address: "",
+                phone: "",
+                sequence: "",
+            });
             setUnsavedPrompt(null);
         },
         onError: (err: Error) => {
@@ -542,6 +561,7 @@ export function CompaniesPage() {
                             : [],
                         version: data.version,
                         status: true,
+                        display_sequence: subSequencePayload(data.sequence),
                     }),
                 },
             ),
@@ -610,7 +630,13 @@ export function CompaniesPage() {
 
     const handleCancelNewSub = () => {
         setIsAddingSub(false);
-        setNewSubData({ code: "", name: "", address: "", phone: "" });
+        setNewSubData({
+            code: "",
+            name: "",
+            address: "",
+            phone: "",
+            sequence: "",
+        });
     };
 
     const handleCancelEditSub = (subId: number) => {
@@ -710,6 +736,7 @@ export function CompaniesPage() {
                 Array.isArray(sub.contact_numbers) && sub.contact_numbers.length
                     ? String(sub.contact_numbers[0])
                     : String(sub.contact_number || ""),
+            sequence: String(sub.display_sequence ?? ""),
             version: typeof sub.version === "number" ? sub.version : 1,
         };
         setInitialSubData(initial);
@@ -739,7 +766,13 @@ export function CompaniesPage() {
     const handleAddSubClick = () => {
         attemptNavigation(() => {
             setIsAddingSub(true);
-            setNewSubData({ code: "", name: "", address: "", phone: "" });
+            setNewSubData({
+                code: "",
+                name: "",
+                address: "",
+                phone: "",
+                sequence: "",
+            });
         });
     };
 
@@ -762,7 +795,13 @@ export function CompaniesPage() {
         }
         attemptNavigation(() => {
             setIsAddingSub(true);
-            setNewSubData({ code: "", name: "", address: "", phone: "" });
+            setNewSubData({
+                code: "",
+                name: "",
+                address: "",
+                phone: "",
+                sequence: "",
+            });
             focusColumn();
         });
     };
@@ -1288,16 +1327,17 @@ export function CompaniesPage() {
                                                     <tr>
                                                         {(
                                                             [
-                                                                ["Code", "15%"],
-                                                                ["Name", "25%"],
+                                                                ["Code", "13%"],
+                                                                ["Name", "23%"],
                                                                 [
                                                                     "Address",
-                                                                    "30%",
+                                                                    "27%",
                                                                 ],
                                                                 [
                                                                     "Phone",
-                                                                    "18%",
+                                                                    "15%",
                                                                 ],
+                                                                ["#", "10%"],
                                                             ] as const
                                                         ).map(
                                                             (
@@ -1492,6 +1532,42 @@ export function CompaniesPage() {
                                                                     }
                                                                 />
                                                             </td>
+                                                            <td>
+                                                                <input
+                                                                    type="number"
+                                                                    min={1}
+                                                                    className="city-inline-input"
+                                                                    placeholder="Last"
+                                                                    aria-label="Display sequence"
+                                                                    value={
+                                                                        newSubData.sequence
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        setNewSubData(
+                                                                            (
+                                                                                prev,
+                                                                            ) => ({
+                                                                                ...prev,
+                                                                                sequence:
+                                                                                    e
+                                                                                        .target
+                                                                                        .value,
+                                                                            }),
+                                                                        )
+                                                                    }
+                                                                    onKeyDown={(
+                                                                        e,
+                                                                    ) =>
+                                                                        handleSubInputKeyDown(
+                                                                            e,
+                                                                            -1,
+                                                                            true,
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </td>
                                                             <td className="actions-cell subcompany-inline-actions">
                                                                 <button
                                                                     type="button"
@@ -1540,7 +1616,7 @@ export function CompaniesPage() {
                                                     {subCompaniesQuery.isPending ? (
                                                         <tr>
                                                             <td
-                                                                colSpan={5}
+                                                                colSpan={6}
                                                                 className="table-loading-cell"
                                                             >
                                                                 <Loading />
@@ -1550,7 +1626,7 @@ export function CompaniesPage() {
                                                           0 && !isAddingSub ? (
                                                         <tr>
                                                             <td
-                                                                colSpan={5}
+                                                                colSpan={6}
                                                                 className="table-empty-cell"
                                                             >
                                                                 No sub-companies
@@ -1820,6 +1896,48 @@ export function CompaniesPage() {
                                                                                     }
                                                                                 />
                                                                             </td>
+                                                                            <td>
+                                                                                <input
+                                                                                    type="number"
+                                                                                    min={
+                                                                                        1
+                                                                                    }
+                                                                                    className="city-inline-input"
+                                                                                    placeholder="Last"
+                                                                                    aria-label="Display sequence"
+                                                                                    value={
+                                                                                        editingSubData?.sequence ??
+                                                                                        ""
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setEditingSubData(
+                                                                                            (
+                                                                                                prev,
+                                                                                            ) =>
+                                                                                                prev
+                                                                                                    ? {
+                                                                                                          ...prev,
+                                                                                                          sequence:
+                                                                                                              e
+                                                                                                                  .target
+                                                                                                                  .value,
+                                                                                                      }
+                                                                                                    : null,
+                                                                                        )
+                                                                                    }
+                                                                                    onKeyDown={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        handleSubInputKeyDown(
+                                                                                            e,
+                                                                                            index,
+                                                                                            false,
+                                                                                        )
+                                                                                    }
+                                                                                />
+                                                                            </td>
                                                                             <td className="actions-cell subcompany-inline-actions">
                                                                                 <button
                                                                                     type="button"
@@ -1950,6 +2068,12 @@ export function CompaniesPage() {
                                                                         >
                                                                             {phoneVal ||
                                                                                 "—"}
+                                                                        </td>
+                                                                        <td className="sequence-cell">
+                                                                            {String(
+                                                                                sub.display_sequence ??
+                                                                                    "—",
+                                                                            )}
                                                                         </td>
                                                                         <td className="actions-cell">
                                                                             <RecordStatusAction
@@ -2107,6 +2231,7 @@ export function CompaniesPage() {
                         <table className="view-all-table record-table">
                             <thead>
                                 <tr>
+                                    <th>#</th>
                                     <th>Code</th>
                                     <th>Company Name</th>
                                     <th>NTN / Tax No.</th>
@@ -2121,7 +2246,7 @@ export function CompaniesPage() {
                                 companies.length === 0 ? (
                                     <tr className="view-all-empty-row">
                                         <td
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="table-loading-cell"
                                         >
                                             <Loading />
@@ -2130,7 +2255,7 @@ export function CompaniesPage() {
                                 ) : companies.length === 0 ? (
                                     <tr className="view-all-empty-row">
                                         <td
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="table-empty-cell"
                                         >
                                             No companies found
@@ -2146,6 +2271,9 @@ export function CompaniesPage() {
                                             className={`view-all-row${idx === activeRow ? " record-row-highlight" : ""}`}
                                             onClick={() => openCompany(c)}
                                         >
+                                            <td data-label="#">
+                                                {sequenceCell(c)}
+                                            </td>
                                             <td data-label="Code">
                                                 {String(
                                                     c.short_name ||
@@ -2411,6 +2539,7 @@ export function CompaniesPage() {
                             <table className="view-all-table">
                                 <thead>
                                     <tr>
+                                        <th>#</th>
                                         <th>Code</th>
                                         <th>Company Name</th>
                                         <th>NTN / Tax No.</th>
@@ -2425,7 +2554,7 @@ export function CompaniesPage() {
                                     allCompanies.length === 0 ? (
                                         <tr className="view-all-empty-row">
                                             <td
-                                                colSpan={7}
+                                                colSpan={8}
                                                 style={{
                                                     textAlign: "center",
                                                     padding: "40px",
@@ -2437,7 +2566,7 @@ export function CompaniesPage() {
                                     ) : filteredCompanies.length === 0 ? (
                                         <tr className="view-all-empty-row">
                                             <td
-                                                colSpan={7}
+                                                colSpan={8}
                                                 style={{
                                                     textAlign: "center",
                                                     padding: "40px",
@@ -2474,6 +2603,9 @@ export function CompaniesPage() {
                                                         setHighlightedIndex(idx)
                                                     }
                                                 >
+                                                    <td data-label="#">
+                                                        {sequenceCell(comp)}
+                                                    </td>
                                                     <td
                                                         data-label="CODE"
                                                         style={{
