@@ -29,6 +29,7 @@ const empty = {
     name: "",
     father_husband_name: "",
     cnic: "",
+    passport_number: "",
     date_of_birth: "",
     gender: "",
     city_id: null as unknown,
@@ -169,6 +170,8 @@ export function PersonBasic({
                                 : {}),
                             name: String(form.name).trim(),
                             cnic: form.cnic || null,
+                            passport_number:
+                                String(form.passport_number).trim() || null,
                             date_of_birth: form.date_of_birth || null,
                             gender: form.gender || null,
                             city_id: form.city_id || null,
@@ -259,6 +262,7 @@ export function PersonBasic({
         ["name", "Full Name"],
         ["father_husband_name", "Father / Husband Name"],
         ["cnic", "CNIC"],
+        ["passport_number", "Passport Number"],
         ["date_of_birth", "Date Of Birth"],
         ["gender", "Gender"],
         ["city_id", "Place"],
@@ -401,7 +405,10 @@ export function PersonBasic({
                                                         key === "cnic"
                                                             ? 15
                                                             : key === "ntn" ||
-                                                                key === "strn"
+                                                                key ===
+                                                                    "strn" ||
+                                                                key ===
+                                                                    "passport_number"
                                                               ? 50
                                                               : 255
                                                     }

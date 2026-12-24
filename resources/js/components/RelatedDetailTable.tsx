@@ -37,6 +37,7 @@ const inlineAccountFields = new Set([
     "iban",
     "account_title",
     "account_type",
+    "currency",
     "company_id",
     "company_address_id",
     "status",

@@ -25,6 +25,11 @@ class Company extends Record
         return $this->hasMany(CompanyAddress::class);
     }
 
+    public function owners(): HasMany
+    {
+        return $this->hasMany(CompanyOwner::class);
+    }
+
     public function parentCompany(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_company_id');

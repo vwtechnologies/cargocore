@@ -58,6 +58,7 @@ const groups = [
             ["employee-types", "Employee Type"],
             ["markas", "Marka"],
             ["ports", "Ports"],
+            ["trade-parties", "Trade Parties"],
             ["people", "Person Information"],
             [
                 "associations",

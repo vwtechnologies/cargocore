@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\PendingChangeController;
 use App\Http\Controllers\Api\PersonCompanyRoleController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\SessionController;
+use App\Http\Controllers\Api\TradePartyController;
 use App\Http\Middleware\EnsureAccountReady;
 use App\Http\Middleware\HoldForAuthorization;
 use App\Modules\Appearance\Appearance;
@@ -61,6 +62,7 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class, HoldForAuthorizati
     Route::get('ledgers/people/{person}', [LedgerController::class, 'companies'])->whereNumber('person');
     Route::get('ledgers/people/{person}/companies/{company}', [LedgerController::class, 'show'])->whereNumber(['person', 'company']);
     Route::get('ledgers/entry-options/people/{person}', [LedgerController::class, 'entryOptions'])->whereNumber('person');
+    Route::get('trade-parties/companies/{company}', [TradePartyController::class, 'company'])->whereNumber('company');
     Route::get('godowns/{godown}/stock', [GodownStockController::class, 'show'])->whereNumber('godown');
     Route::post('godowns/{godown}/stock-movements', [GodownStockController::class, 'store'])->whereNumber('godown');
     Route::get('ledgers/bank-accounts', [LedgerVoucherController::class, 'bankAccounts']);

@@ -10372,7 +10372,9 @@ fieldset.field {
 .cheque-split-line {
     display: grid;
     position: relative;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    grid-template-columns:
+        minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 0.8fr)
+        minmax(0, 1fr);
     gap: 8px;
     align-items: start;
     margin: 0;
@@ -10455,4 +10457,72 @@ fieldset.field {
 }
 .bank-reconcile-through .date-input > input[type="text"] {
     width: 100%;
+}
+/* Trade parties: a colour per party type, the type checkboxes in one row, and the company details the party takes from Companies. */
+.category-badge.trade-party-type.exporter {
+    --category: #0b6e99;
+}
+.category-badge.trade-party-type.consignee {
+    --category: #8a5a00;
+}
+.category-badge.trade-party-type.beneficiary {
+    --category: #6b3fa0;
+}
+.category-badge.trade-party-type.client {
+    --category: #087a4d;
+}
+.person-portal-companies.trade-party-types {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.trade-party-company {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle);
+}
+.trade-party-company .table-toolbar {
+    margin-bottom: 10px;
+}
+.trade-party-company-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+.trade-party-company .company-card-title,
+.trade-party-bank-accounts .company-card-title {
+    color: var(--ink);
+    font-size: var(--text-md);
+}
+.trade-party-company > .muted {
+    margin: 0 0 12px;
+}
+.trade-party-company-grid + .trade-party-company-grid {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.trade-party-company-grid dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 650;
+    text-transform: uppercase;
+}
+.trade-party-company-grid dd {
+    margin: 3px 0 0;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+.trade-party-company h4 {
+    margin: 16px 0 8px;
+    font-size: var(--text-sm);
+}
+.trade-party-bank-accounts {
+    margin-top: 16px;
+}
+@media (max-width: 720px) {
+    .person-portal-companies.trade-party-types {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

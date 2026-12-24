@@ -13,6 +13,7 @@ use App\Models\Person;
 use App\Models\PersonBankAccount;
 use App\Models\Port;
 use App\Models\SubItem;
+use App\Models\TradeParty;
 use App\Models\User;
 use App\Modules\Access\FieldAccess;
 use Closure;
@@ -29,7 +30,7 @@ use Illuminate\Database\Eloquent\Model;
 class RecordExport
 {
     /** Lists that can be exported, in the order they appear in the menu. */
-    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns', 'ports'];
+    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns', 'ports', 'trade-parties'];
 
     /**
      * @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
@@ -48,6 +49,7 @@ class RecordExport
             'items' => self::items(),
             'godowns' => self::godowns(),
             'ports' => self::ports(),
+            'trade-parties' => self::tradeParties(),
             default => abort(404, 'This list cannot be exported.'),
         };
     }
@@ -183,11 +185,11 @@ class RecordExport
         return [
             'modules' => ['person-accounts'],
             'filename' => 'bank-accounts',
-            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
-            'columns' => self::prefixed('bank-accounts', [['account_title'], ['short_title'], ['account_number'], ['iban'], ['account_type'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], array_keys($categories), ['person_id'], ['company_id'], ['account_holder_name'], ['account_holder_cnic'], ['authorized_signatory_name'], ['authorized_signatory_cnic'], ['address'], ['mobile_number'], ['opening_balance_date'], ['opening_balance'], ['status']]),
+            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'A/C Currency', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
+            'columns' => self::prefixed('bank-accounts', [['account_title'], ['short_title'], ['account_number'], ['iban'], ['account_type'], ['currency'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], array_keys($categories), ['person_id'], ['company_id'], ['account_holder_name'], ['account_holder_cnic'], ['authorized_signatory_name'], ['authorized_signatory_cnic'], ['address'], ['mobile_number'], ['opening_balance_date'], ['opening_balance'], ['status']]),
             'query' => PersonBankAccount::query()->with(['branch.bank:id,name', 'branch.city.country:id,name', 'person:id,name', 'company:id,name'])->orderBy('account_title')->orderBy('id'),
             'rows' => fn (PersonBankAccount $account): array => [[
-                $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type,
+                $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type, $account->currency,
                 $account->branch?->bank?->name, $account->branch?->name, $account->branch?->city?->name, $account->branch?->city?->country?->name,
                 implode(', ', array_values(array_filter($categories, fn (string $label, string $flag): bool => (bool) $account->getAttribute($flag), ARRAY_FILTER_USE_BOTH))),
                 $account->person?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->authorized_signatory_name, $account->authorized_signatory_cnic, $account->address, $account->mobile_number,
@@ -277,16 +279,38 @@ class RecordExport
     }
 
     /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function tradeParties(): array
+    {
+        return [
+            'modules' => ['trade-parties'],
+            'filename' => 'trade-parties',
+            'headings' => ['Party Code', 'Company Name', 'Party Type', 'Address', 'Country', 'City', 'Postal Code', 'Telephone', 'Fax', 'Email', 'NTN', 'STRN', 'Owner', 'Owner CNIC', 'Owner Passport', 'Status'],
+            'columns' => self::prefixed('trade-parties', [[], ['company_id'], ['party_types'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['company_id'], ['status']]),
+            'query' => TradeParty::query()->with(TradeParty::DETAIL_RELATIONS)->orderBy(Company::select('name')->whereColumn('companies.id', 'trade_parties.company_id'))->orderBy('id'),
+            'rows' => function (TradeParty $party): array {
+                $company = $party->company ? RecordService::tradePartyCompany($party->company) : [];
+                $owner = $company['owners'][0] ?? [];
+
+                return [[
+                    $party->code, $company['name'] ?? null, implode(', ', $party->party_types ?? []), $company['address'] ?? null, $company['country_name'] ?? null, $company['city_name'] ?? null, $company['postal_code'] ?? null,
+                    $company['contact_number'] ?? null, $company['fax_number'] ?? null, $company['email'] ?? null, $company['ntn'] ?? null, $company['strn'] ?? null,
+                    $owner['name'] ?? null, $owner['cnic'] ?? null, $owner['passport_number'] ?? null, self::status($party),
+                ]];
+            },
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
     private static function people(): array
     {
         return [
             'modules' => ['people'],
             'filename' => 'people',
-            'headings' => ['Code', 'Full Name', 'Father / Husband Name', 'CNIC', 'Date of Birth', 'Gender', 'NTN', 'STRN', 'Place', 'Employee', 'Status'],
-            'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['cnic'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
+            'headings' => ['Code', 'Full Name', 'Father / Husband Name', 'CNIC', 'Passport Number', 'Date of Birth', 'Gender', 'NTN', 'STRN', 'Place', 'Employee', 'Status'],
+            'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['cnic'], ['passport_number'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
             'query' => Person::query()->with('city:id,name')->orderBy('name')->orderBy('id'),
             'rows' => fn (Person $person): array => [[
-                $person->code, $person->name, $person->father_husband_name, $person->cnic, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
+                $person->code, $person->name, $person->father_husband_name, $person->cnic, $person->passport_number, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
                 $person->city?->name ?? $person->place, (bool) $person->is_employee, self::status($person),
             ]],
         ];

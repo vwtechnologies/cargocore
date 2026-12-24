@@ -26,6 +26,7 @@ class EntityRegistry
             'authorized_signatory_name' => ['label' => 'Authorized signatory', 'max' => 255], 'authorized_signatory_cnic' => ['label' => 'Authorized signatory CNIC', 'max' => 13],
             'address' => ['label' => 'Account address', 'type' => 'textarea', 'max' => 5000], 'mobile_number' => ['label' => 'Account mobile number', 'max' => 50],
             'account_type' => ['label' => 'Account type', 'type' => 'combobox', 'options' => ['Current', 'Savings', 'Foreign Currency', 'Other'], 'max' => 50],
+            'currency' => ['label' => 'A/C currency', 'type' => 'combobox', 'options' => ['PKR', 'USD', 'AED', 'EUR', 'GBP', 'CNY'], 'max' => 10],
             'is_cheque' => ['label' => 'Cheque', 'type' => 'boolean', 'default' => false], 'is_beneficiary' => ['label' => 'Beneficiary', 'type' => 'boolean', 'default' => false], 'is_employee' => ['label' => 'Employee', 'type' => 'boolean', 'default' => false],
             'is_company' => ['label' => 'Company', 'type' => 'boolean', 'default' => false], 'is_our_account' => ['label' => 'Our account', 'type' => 'boolean', 'default' => false], 'is_other' => ['label' => 'Other', 'type' => 'boolean', 'default' => false],
             'company_id' => $ref('Legal Account Company', 'companies', false), 'company_address_id' => $ref('Company Address', 'company-addresses', false) + ['depends' => 'company_id'],
@@ -100,9 +101,12 @@ class EntityRegistry
                 'city_id' => $ref('Port city', 'cities') + ['depends' => 'country_id'], 'godown_id' => $ref('Closest godown', 'godowns', false),
                 'transport_modes' => ['label' => 'Goods come by', 'type' => 'list', 'required' => true, 'options' => Models\Port::TRANSPORT_MODES], 'status' => $status,
             ]),
+            'trade-parties' => $def('Trade Parties', Models\TradeParty::class, 'trade-parties', 'TRP', [
+                'company_id' => $ref('Company', 'companies'), 'party_types' => ['label' => 'Party type', 'type' => 'list', 'required' => true, 'options' => Models\TradeParty::PARTY_TYPES], 'status' => $status,
+            ]),
             'people' => $def('People', Models\Person::class, 'people', 'PER', [
                 'name' => ['label' => 'Full name', 'required' => true, 'max' => 255], 'father_husband_name' => ['label' => 'Father / husband name', 'max' => 255],
-                'cnic' => ['label' => 'CNIC', 'max' => 13, 'unique' => true], 'date_of_birth' => ['label' => 'Date of birth', 'type' => 'date'], 'gender' => ['label' => 'Gender', 'type' => 'combobox', 'options' => ['Male', 'Female', 'Other', 'Prefer Not to Say'], 'max' => 50],
+                'cnic' => ['label' => 'CNIC', 'max' => 13, 'unique' => true], 'passport_number' => ['label' => 'Passport number', 'max' => 50], 'date_of_birth' => ['label' => 'Date of birth', 'type' => 'date'], 'gender' => ['label' => 'Gender', 'type' => 'combobox', 'options' => ['Male', 'Female', 'Other', 'Prefer Not to Say'], 'max' => 50],
                 'ntn' => ['label' => 'NTN', 'max' => 50], 'strn' => ['label' => 'STRN', 'max' => 50], 'city_id' => $ref('Place (city)', 'cities', false), 'joining_date' => ['label' => 'Joining date', 'type' => 'date'], 'place' => ['label' => 'Place', 'max' => 255], 'comments' => ['label' => 'Comments', 'type' => 'textarea', 'max' => 10000], 'status' => $status, 'is_employee' => ['label' => 'Employee', 'type' => 'boolean', 'default' => false],
             ]),
             'contacts' => $def('Contacts', Models\PersonContact::class, 'people', null, [

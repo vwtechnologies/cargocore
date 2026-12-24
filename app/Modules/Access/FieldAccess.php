@@ -40,7 +40,8 @@ class FieldAccess
 
     /** Values worked out from a field, which are hidden with it. Names of selected records ({x}_id → {x}_name) are added automatically. */
     private const DERIVED = [
-        'bank-accounts' => ['bank_branch_id' => ['branch_name', 'branch_code', 'bank_code'], 'company_address_id' => ['company_address_title', 'company_address']],
+        'trade-parties' => ['company_id' => ['company', 'country_name', 'telephone', 'owner_name']],
+        'bank-accounts' => ['bank_branch_id' => ['branch_name', 'branch_code', 'bank_code', 'swift_code'], 'company_address_id' => ['company_address_title', 'company_address']],
         'officers' => ['bank_branch_id' => ['branch_name']],
         'person-markas' => ['marka_id' => ['marka_code', 'marka_description']],
     ];

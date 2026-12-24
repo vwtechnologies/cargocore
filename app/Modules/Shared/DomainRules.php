@@ -18,6 +18,7 @@ use App\Models\PersonMarka;
 use App\Models\Record;
 use App\Models\SubCompany;
 use App\Models\SubItem;
+use App\Models\TradeParty;
 use App\Models\User;
 use App\Modules\Access\Access;
 use App\Modules\Cheques\ChequeRules;
@@ -42,6 +43,14 @@ class DomainRules
             }
             if ((int) City::findOrFail($data['city_id'])->country_id !== (int) $data['country_id']) {
                 self::fail('city_id', 'Select a city in the port\'s country.');
+            }
+        }
+        if ($entity === 'trade-parties' && ! empty($data['company_id'])) {
+            if ((int) $data['company_id'] !== (int) $record?->getAttribute('company_id') && ! Company::whereKey($data['company_id'])->where('status', true)->exists()) {
+                self::fail('company_id', 'Select an active company.');
+            }
+            if (TradeParty::where('company_id', $data['company_id'])->whereKeyNot($record?->getKey() ?? 0)->exists()) {
+                self::fail('company_id', 'This company is already a trade party.');
             }
         }
         if ($entity === 'companies' && ! empty($data['parent_company_id'])) {
@@ -251,7 +260,7 @@ class DomainRules
             self::fail('record', 'Select a replacement default before deleting this record.');
         }
         $references = [
-            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id']],
+            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id'], ['trade_parties', 'company_id']],
             'sub-companies' => [['godown_sub_company', 'sub_company_id'], ['stock_movements', 'sub_company_id']],
             'godowns' => [['stock_movements', 'godown_id'], ['ports', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
             'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],

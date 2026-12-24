@@ -12,6 +12,7 @@ export type ExportEntity =
     | "items"
     | "godowns"
     | "ports"
+    | "trade-parties"
     | "people";
 
 /** Downloads the whole list, inactive records included, as a CSV that opens in Excel. */

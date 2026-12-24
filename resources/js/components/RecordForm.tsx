@@ -180,6 +180,7 @@ export function RecordForm({
                         "account_title",
                         "short_title",
                         "account_type",
+                        "currency",
                         "person_id",
                         "account_holder_name",
                         "account_holder_cnic",

@@ -47,6 +47,7 @@ export const formTitles: Record<string, string> = {
     items: "Items",
     godowns: "Godowns",
     ports: "Ports",
+    "trade-parties": "Trade Parties",
     users: "User Management",
     roles: "System Roles & Permissions",
     audit: "Audit History",
@@ -76,6 +77,7 @@ export const pageForms: Record<string, string[]> = {
     items: ["items"],
     godowns: ["godowns"],
     ports: ["ports"],
+    "trade-parties": ["trade-parties"],
     audit: ["audit"],
     appearance: ["appearance"],
 };

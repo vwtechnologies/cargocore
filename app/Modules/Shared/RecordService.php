@@ -4,6 +4,9 @@ namespace App\Modules\Shared;
 
 use App\Models\Bank;
 use App\Models\Company;
+use App\Models\CompanyContact;
+use App\Models\CompanyEmail;
+use App\Models\CompanyOwner;
 use App\Models\EmployeeProfile;
 use App\Models\Godown;
 use App\Models\Person;
@@ -12,11 +15,13 @@ use App\Models\PersonCompany;
 use App\Models\PersonContact;
 use App\Models\Record;
 use App\Models\SubCompany;
+use App\Models\TradeParty;
 use App\Modules\Access\Access;
 use App\Modules\Access\FieldAccess;
 use App\Modules\Cheques\ChequeAlerts;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -114,6 +119,15 @@ class RecordService
             $data['city_name'] = $record->city?->name;
             $data['godown_name'] = $record->godown?->name;
         }
+        if ($entity === 'trade-parties') {
+            $record->loadMissing(TradeParty::DETAIL_RELATIONS);
+            $company = $record->company ? self::tradePartyCompany($record->company) : null;
+            $data['company'] = $company;
+            $data['company_name'] = $company['name'] ?? null;
+            $data['country_name'] = $company['country_name'] ?? null;
+            $data['telephone'] = $company['contact_number'] ?? null;
+            $data['owner_name'] = $company['owners'][0]['name'] ?? null;
+        }
         if ($entity === 'banks') {
             $record->loadMissing('country');
             $data['country_name'] = $record->country?->name;
@@ -140,7 +154,7 @@ class RecordService
             $data['company_address'] = $record->companyAddress ? trim($record->companyAddress->address_line_1.' '.$record->companyAddress->address_line_2) : null;
             $data['person_name'] = $record->person?->displayName();
             $branch = $record->branch;
-            $data += ['bank_id' => $branch?->bank_id, 'country_id' => $branch?->city?->country_id, 'city_id' => $branch?->city_id, 'country_name' => $branch?->city?->country?->name, 'bank_name' => $branch?->bank?->name, 'bank_code' => $branch?->bank?->bank_code, 'city_name' => $branch?->city?->name, 'branch_name' => $branch?->name, 'branch_code' => $branch?->branch_code];
+            $data += ['bank_id' => $branch?->bank_id, 'country_id' => $branch?->city?->country_id, 'city_id' => $branch?->city_id, 'country_name' => $branch?->city?->country?->name, 'bank_name' => $branch?->bank?->name, 'bank_code' => $branch?->bank?->bank_code, 'swift_code' => $branch?->bank?->swift_code, 'city_name' => $branch?->city?->name, 'branch_name' => $branch?->name, 'branch_code' => $branch?->branch_code];
         }
         if ($entity === 'cheques') {
             $data += ChequeAlerts::describe($record);
@@ -157,6 +171,63 @@ class RecordService
         }
 
         return FieldAccess::strip(request()->user(), $entity, $data);
+    }
+
+    /**
+     * A trade party's company as forms that use the party (such as the IFI form) fill it in: the company's details,
+     * its primary address, its active contact numbers and emails, and its active owners with their details from
+     * People (in display order). Company, owner and people fields hidden from the user stay hidden.
+     *
+     * @return array{id: int, code: ?string, name: ?string, short_name: ?string, type: ?string, ntn: ?string, strn: ?string, weboc_id: ?string, psw_id: ?string, website: ?string, address: ?string, country_name: ?string, city_name: ?string, postal_code: ?string, contact_number: ?string, fax_number: ?string, email: ?string, contacts: list<array{title: string, number: string}>, emails: list<array{title: string, email: string}>, owners: list<array{person_id: ?int, name: ?string, designation: ?string, ownership_percentage: ?string, cnic: ?string, passport_number: ?string, mobile: ?string, email: ?string}>, status: bool}
+     */
+    public static function tradePartyCompany(Company $company): array
+    {
+        $user = request()->user();
+        $inOrder = fn (Collection $items): Collection => $items->where('status', true)->sortBy([['is_primary', 'desc'], ['display_sequence', 'asc'], ['id', 'asc']])->values();
+        $address = $inOrder($company->addresses)->first();
+        $contacts = $inOrder($company->contacts);
+        $emails = $inOrder($company->emails);
+        $hiddenCompany = FieldAccess::hiddenKeys($user, 'companies');
+        $hiddenOwner = FieldAccess::hiddenKeys($user, 'company-owners');
+        $hiddenPerson = FieldAccess::hiddenKeys($user, 'people');
+        $details = [
+            'id' => $company->id, 'code' => $company->code, 'name' => $company->name, 'short_name' => $company->short_name, 'type' => $company->type,
+            'ntn' => $company->ntn, 'strn' => $company->strn, 'weboc_id' => $company->weboc_id, 'psw_id' => $company->psw_id, 'website' => $company->website,
+            'address' => filled($company->address) ? $company->address : ($address ? trim($address->address_line_1.' '.$address->address_line_2) : null),
+            'country_name' => $address?->country?->name, 'city_name' => $address?->city?->name, 'postal_code' => $address?->postal_code,
+            'contact_number' => filled($company->contact_number) ? $company->contact_number : $contacts->first()?->number,
+            'fax_number' => $company->fax_number, 'email' => $emails->first()?->email,
+            'contacts' => $contacts->map(fn (CompanyContact $contact): array => ['title' => $contact->title, 'number' => $contact->number])->all(),
+            'emails' => $emails->map(fn (CompanyEmail $email): array => ['title' => $email->title, 'email' => $email->email])->all(),
+            'status' => (bool) $company->status,
+        ];
+        foreach (['code', 'name', 'short_name', 'type', 'ntn', 'strn', 'weboc_id', 'psw_id', 'website', 'address', 'contact_number', 'fax_number'] as $key) {
+            if (in_array($key, $hiddenCompany, true)) {
+                $details[$key] = null;
+            }
+        }
+        $details['owners'] = $company->owners->where('status', true)->sortBy([['display_sequence', 'asc'], ['id', 'asc']])->values()->map(function (CompanyOwner $owner) use ($hiddenOwner, $hiddenPerson): array {
+            $person = $owner->person;
+            $personContacts = $person?->contacts->where('status', true)->sortBy([['display_sequence', 'asc'], ['id', 'asc']]) ?? collect();
+            $details = [
+                'person_id' => $owner->person_id,
+                'name' => $person && ! in_array('name', $hiddenPerson, true) ? $person->name : $owner->name,
+                'designation' => $owner->designation, 'ownership_percentage' => $owner->ownership_percentage,
+                'cnic' => $person && ! in_array('cnic', $hiddenPerson, true) ? ($person->cnic ?? $owner->cnic) : $owner->cnic,
+                'passport_number' => in_array('passport_number', $hiddenPerson, true) ? null : $person?->passport_number,
+                'mobile' => $personContacts->first(fn (PersonContact $contact): bool => filled($contact->mobile))?->mobile,
+                'email' => $personContacts->first(fn (PersonContact $contact): bool => filled($contact->email))?->email,
+            ];
+            foreach (['person_id', 'name', 'designation', 'ownership_percentage', 'cnic'] as $key) {
+                if (in_array($key, $hiddenOwner, true)) {
+                    $details[$key] = null;
+                }
+            }
+
+            return $details;
+        })->all();
+
+        return $details;
     }
 
     public function save(Request $request, string $entity, ?int $id, array $parent): Record

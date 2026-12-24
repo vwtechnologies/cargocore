@@ -13079,6 +13079,563 @@
                 }
             }
         },
+        "/trade-parties": {
+            "parameters": [],
+            "get": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "summary": "Search Trade Parties",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "position_of",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated records",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/TradeParties"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PageMeta"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "navigation": {
+                                                    "$ref": "#/components/schemas/Navigation"
+                                                }
+                                            },
+                                            "required": [
+                                                "navigation"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "summary": "Create Trade Parties",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TradePartiesInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TradeParties"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trade-parties/{id}": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "integer"
+                    }
+                }
+            ],
+            "get": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TradeParties"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TradePartiesUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TradeParties"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "version"
+                                ],
+                                "properties": {
+                                    "version": {
+                                        "type": "integer"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "trade-parties"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TradePartiesUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Record",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TradeParties"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found or outside scope",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version or reference conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/people": {
             "parameters": [],
             "get": {
@@ -25035,6 +25592,156 @@
                     "version"
                 ]
             },
+            "TradeParties": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "company_id": {
+                        "title": "Company",
+                        "type": "integer"
+                    },
+                    "party_types": {
+                        "title": "Party type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "status": {
+                        "title": "Status",
+                        "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "company_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
+                    },
+                    "country_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
+                    },
+                    "telephone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
+                    },
+                    "owner_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "version",
+                    "status",
+                    "company_id",
+                    "party_types"
+                ]
+            },
+            "TradePartiesInput": {
+                "type": "object",
+                "properties": {
+                    "company_id": {
+                        "title": "Company",
+                        "type": "integer"
+                    },
+                    "party_types": {
+                        "title": "Party type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "status": {
+                        "title": "Status",
+                        "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "company_id",
+                    "party_types"
+                ]
+            },
+            "TradePartiesUpdate": {
+                "type": "object",
+                "properties": {
+                    "company_id": {
+                        "title": "Company",
+                        "type": "integer"
+                    },
+                    "party_types": {
+                        "title": "Party type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "status": {
+                        "title": "Status",
+                        "type": "boolean"
+                    },
+                    "display_sequence": {
+                        "title": "Display sequence",
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "company_id",
+                    "party_types",
+                    "version"
+                ]
+            },
             "People": {
                 "type": "object",
                 "properties": {
@@ -25079,6 +25786,14 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "passport_number": {
+                        "title": "Passport number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
                     },
                     "date_of_birth": {
                         "title": "Date of birth",
@@ -25190,6 +25905,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "passport_number": {
+                        "title": "Passport number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "date_of_birth": {
                         "title": "Date of birth",
                         "type": [
@@ -25300,6 +26023,14 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "passport_number": {
+                        "title": "Passport number",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
                     },
                     "date_of_birth": {
                         "title": "Date of birth",
@@ -25849,6 +26580,14 @@
                         ],
                         "maxLength": 50
                     },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
+                    },
                     "is_cheque": {
                         "title": "Cheque",
                         "type": "boolean"
@@ -25987,6 +26726,13 @@
                             "null"
                         ],
                         "readOnly": true
+                    },
+                    "swift_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -26103,6 +26849,14 @@
                             "null"
                         ],
                         "maxLength": 50
+                    },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
                     },
                     "is_cheque": {
                         "title": "Cheque",
@@ -26281,6 +27035,14 @@
                             "null"
                         ],
                         "maxLength": 50
+                    },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
                     },
                     "is_cheque": {
                         "title": "Cheque",
@@ -26489,6 +27251,14 @@
                         ],
                         "maxLength": 50
                     },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
+                    },
                     "is_cheque": {
                         "title": "Cheque",
                         "type": "boolean"
@@ -26623,6 +27393,13 @@
                             "null"
                         ],
                         "readOnly": true
+                    },
+                    "swift_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -26746,6 +27523,14 @@
                             "null"
                         ],
                         "maxLength": 50
+                    },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
                     },
                     "is_cheque": {
                         "title": "Cheque",
@@ -26931,6 +27716,14 @@
                             "null"
                         ],
                         "maxLength": 50
+                    },
+                    "currency": {
+                        "title": "A/C currency",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
                     },
                     "is_cheque": {
                         "title": "Cheque",
@@ -27824,6 +28617,13 @@
                                 "ports.authorize_self",
                                 "ports.input_authorized",
                                 "ports.authorize_others",
+                                "trade-parties.view",
+                                "trade-parties.create",
+                                "trade-parties.update",
+                                "trade-parties.delete",
+                                "trade-parties.authorize_self",
+                                "trade-parties.input_authorized",
+                                "trade-parties.authorize_others",
                                 "people.view",
                                 "people.create",
                                 "people.update",
@@ -28216,6 +29016,13 @@
                                 "ports.authorize_self",
                                 "ports.input_authorized",
                                 "ports.authorize_others",
+                                "trade-parties.view",
+                                "trade-parties.create",
+                                "trade-parties.update",
+                                "trade-parties.delete",
+                                "trade-parties.authorize_self",
+                                "trade-parties.input_authorized",
+                                "trade-parties.authorize_others",
                                 "people.view",
                                 "people.create",
                                 "people.update",

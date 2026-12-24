@@ -24,6 +24,7 @@ import {
     Tag,
     Tags,
     Anchor,
+    Handshake,
     BookOpen,
     Users,
     History,
@@ -108,6 +109,12 @@ const navigationGroups = [
             },
             { label: "Marka", path: "/markas", icon: Tags, module: "markas" },
             { label: "Ports", path: "/ports", icon: Anchor, module: "ports" },
+            {
+                label: "Trade Parties",
+                path: "/trade-parties",
+                icon: Handshake,
+                module: "trade-parties",
+            },
         ],
     },
     {

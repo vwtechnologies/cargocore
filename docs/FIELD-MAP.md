@@ -156,9 +156,15 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Ports | Status | `ports.status` | boolean |
 | Ports | Display sequence | `ports.display_sequence` | number |
 | Ports | Generated business code | `ports.code` | Read-only header |
+| Trade Parties | Company | `trade_parties.company_id` | reference |
+| Trade Parties | Party type | `trade_parties.party_types` | list |
+| Trade Parties | Status | `trade_parties.status` | boolean |
+| Trade Parties | Display sequence | `trade_parties.display_sequence` | number |
+| Trade Parties | Generated business code | `trade_parties.code` | Read-only header |
 | People | Full name | `people.name` | text |
 | People | Father / husband name | `people.father_husband_name` | text |
 | People | CNIC | `people.cnic` | text |
+| People | Passport number | `people.passport_number` | text |
 | People | Date of birth | `people.date_of_birth` | date |
 | People | Gender | `people.gender` | combobox |
 | People | NTN | `people.ntn` | text |
@@ -197,6 +203,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
+| Bank accounts | A/C currency | `person_bank_accounts.currency` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |
 | Bank accounts | Beneficiary | `person_bank_accounts.is_beneficiary` | boolean |
 | Bank accounts | Employee | `person_bank_accounts.is_employee` | boolean |
@@ -225,6 +232,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
+| Bank accounts | A/C currency | `person_bank_accounts.currency` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |
 | Bank accounts | Beneficiary | `person_bank_accounts.is_beneficiary` | boolean |
 | Bank accounts | Employee | `person_bank_accounts.is_employee` | boolean |

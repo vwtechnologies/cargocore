@@ -23,6 +23,7 @@ import {
     faBuildingColumns,
     faCalendarDays,
     faAnchor,
+    faHandshake,
     faPlane,
     faShip,
     faTruck,
@@ -120,6 +121,7 @@ export const BriefcaseBusiness = makeIcon(faBriefcase);
 export const Building2 = makeIcon(faBuilding);
 export const CalendarDays = makeIcon(faCalendarDays);
 export const Anchor = makeIcon(faAnchor);
+export const Handshake = makeIcon(faHandshake);
 export const Plane = makeIcon(faPlane);
 export const Ship = makeIcon(faShip);
 export const Truck = makeIcon(faTruck);
