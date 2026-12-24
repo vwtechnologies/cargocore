@@ -97,8 +97,8 @@ class EntityRegistry
                 'city_id' => $ref('City', 'cities') + ['depends' => 'country_id'], 'address' => ['label' => 'Godown address', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
             ]),
             'ports' => $def('Ports', Models\Port::class, 'ports', 'PRT', [
-                'name' => ['label' => 'Port name', 'required' => true, 'max' => 255], 'country_id' => $ref('Port between', 'countries'), 'other_country_id' => $ref('And country', 'countries'),
-                'city_id' => $ref('Port city', 'cities') + ['depends' => 'country_id'], 'godown_id' => $ref('Closest godown', 'godowns', false),
+                'name' => ['label' => 'Port name', 'required' => true, 'max' => 255], 'country_id' => $ref('From country', 'countries'), 'other_country_id' => $ref('To country', 'countries'),
+                'city_id' => $ref('Port city', 'cities') + ['depends' => 'other_country_id'], 'godown_id' => $ref('Closest godown', 'godowns', false),
                 'transport_modes' => ['label' => 'Goods come by', 'type' => 'list', 'required' => true, 'options' => Models\Port::TRANSPORT_MODES], 'status' => $status,
             ]),
             'trade-parties' => $def('Trade Parties', Models\TradeParty::class, 'trade-parties', 'TRP', [

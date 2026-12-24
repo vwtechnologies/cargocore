@@ -268,7 +268,7 @@ class RecordExport
         return [
             'modules' => ['ports'],
             'filename' => 'ports',
-            'headings' => ['Port Code', 'Port Name', 'Port Between', 'And Country', 'Port City', 'Closest Godown', 'Goods Come By', 'Status'],
+            'headings' => ['Port Code', 'Port Name', 'From Country', 'To Country', 'Port City', 'Closest Godown', 'Goods Come By', 'Status'],
             'columns' => [[], ['ports.name'], ['ports.country_id'], ['ports.other_country_id'], ['ports.city_id'], ['ports.godown_id'], ['ports.transport_modes'], ['ports.status']],
             'query' => Port::query()->with(['country:id,name', 'otherCountry:id,name', 'city:id,name', 'godown:id,name'])->orderBy('name')->orderBy('id'),
             'rows' => fn (Port $port): array => [[

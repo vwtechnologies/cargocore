@@ -61,11 +61,11 @@ const values = (record?: RecordData): Values => ({
     status: record?.status !== false,
     display_sequence: sequenceOf(record),
 });
-/** "Pakistan ↔ China", or whichever side is known. */
+/** "China → Pakistan" (from → to), or whichever side is known. */
 const between = (record: RecordData): string =>
     [record.country_name, record.other_country_name]
         .filter(Boolean)
-        .join(" ↔ ");
+        .join(" → ");
 /** "Land, Sea" in the order the modes are offered. */
 const modeNames = (record: RecordData): string => {
     const chosen = Array.isArray(record.transport_modes)
@@ -81,15 +81,15 @@ const known = (id: unknown, name: unknown): Record<number, string> =>
 const columns = [
     { key: "code", label: "Port Code" },
     { key: "name", label: "Port Name" },
-    { key: "between", label: "Port Between" },
+    { key: "between", label: "From → To" },
     { key: "city_name", label: "Port City" },
     { key: "godown_name", label: "Closest Godown" },
     { key: "transport_modes", label: "Goods Come By" },
 ];
 
 /**
- * Ports: where goods cross between two countries. Each port is in a city of its first country, has the godown closest
- * to it, and says how goods come through it (by land, air or sea), so goods received there can name the way they came.
+ * Ports: where goods cross from one country to another. Each port is in a city of the To country, has the godown
+ * closest to it, and says how goods come through it (by land, air or sea), so goods received there can name the way they came.
  */
 export function PortsPage() {
     const { id } = useParams();
@@ -451,14 +451,14 @@ export function PortsPage() {
                                     >
                                         <div className="company-field">
                                             <label htmlFor="port-country">
-                                                Port Between{" "}
+                                                From Country{" "}
                                                 <span className="required-star">
                                                     *
                                                 </span>
                                             </label>
                                             <ReferenceSelect
                                                 id="port-country"
-                                                label="Port between"
+                                                label="From country"
                                                 entity="countries"
                                                 showCode={false}
                                                 readOnly={!editable}
@@ -473,11 +473,6 @@ export function PortsPage() {
                                                         country_id: value
                                                             ? Number(value)
                                                             : null,
-                                                        city_id:
-                                                            Number(value) ===
-                                                            current.country_id
-                                                                ? current.city_id
-                                                                : null,
                                                     }))
                                                 }
                                             />
@@ -492,14 +487,14 @@ export function PortsPage() {
                                     >
                                         <div className="company-field">
                                             <label htmlFor="port-other-country">
-                                                And Country{" "}
+                                                To Country{" "}
                                                 <span className="required-star">
                                                     *
                                                 </span>
                                             </label>
                                             <ReferenceSelect
                                                 id="port-other-country"
-                                                label="And country"
+                                                label="To country"
                                                 entity="countries"
                                                 showCode={false}
                                                 readOnly={!editable}
@@ -519,6 +514,11 @@ export function PortsPage() {
                                                         other_country_id: value
                                                             ? Number(value)
                                                             : null,
+                                                        city_id:
+                                                            Number(value) ===
+                                                            current.other_country_id
+                                                                ? current.city_id
+                                                                : null,
                                                     }))
                                                 }
                                             />
@@ -544,10 +544,12 @@ export function PortsPage() {
                                                 showCode={false}
                                                 readOnly={!editable}
                                                 disabled={
-                                                    editable && !form.country_id
+                                                    editable &&
+                                                    !form.other_country_id
                                                 }
                                                 filters={{
-                                                    country_id: form.country_id,
+                                                    country_id:
+                                                        form.other_country_id,
                                                 }}
                                                 value={form.city_id}
                                                 knownNames={known(

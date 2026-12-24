@@ -148,8 +148,8 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Godowns | Display sequence | `godowns.display_sequence` | number |
 | Godowns | Generated business code | `godowns.code` | Read-only header |
 | Ports | Port name | `ports.name` | text |
-| Ports | Port between | `ports.country_id` | reference |
-| Ports | And country | `ports.other_country_id` | reference |
+| Ports | From country | `ports.country_id` | reference |
+| Ports | To country | `ports.other_country_id` | reference |
 | Ports | Port city | `ports.city_id` | reference |
 | Ports | Closest godown | `ports.godown_id` | reference |
 | Ports | Goods come by | `ports.transport_modes` | list |

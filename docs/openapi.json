@@ -25431,11 +25431,11 @@
                         "maxLength": 255
                     },
                     "country_id": {
-                        "title": "Port between",
+                        "title": "From country",
                         "type": "integer"
                     },
                     "other_country_id": {
-                        "title": "And country",
+                        "title": "To country",
                         "type": "integer"
                     },
                     "city_id": {
@@ -25488,11 +25488,11 @@
                         "maxLength": 255
                     },
                     "country_id": {
-                        "title": "Port between",
+                        "title": "From country",
                         "type": "integer"
                     },
                     "other_country_id": {
-                        "title": "And country",
+                        "title": "To country",
                         "type": "integer"
                     },
                     "city_id": {
@@ -25542,11 +25542,11 @@
                         "maxLength": 255
                     },
                     "country_id": {
-                        "title": "Port between",
+                        "title": "From country",
                         "type": "integer"
                     },
                     "other_country_id": {
-                        "title": "And country",
+                        "title": "To country",
                         "type": "integer"
                     },
                     "city_id": {

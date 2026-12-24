@@ -39,10 +39,10 @@ class DomainRules
         }
         if ($entity === 'ports') {
             if ((int) $data['other_country_id'] === (int) $data['country_id']) {
-                self::fail('other_country_id', 'Select a different country for the other side of the port.');
+                self::fail('other_country_id', 'The To country must be different from the From country.');
             }
-            if ((int) City::findOrFail($data['city_id'])->country_id !== (int) $data['country_id']) {
-                self::fail('city_id', 'Select a city in the port\'s country.');
+            if ((int) City::findOrFail($data['city_id'])->country_id !== (int) $data['other_country_id']) {
+                self::fail('city_id', 'Select a city in the To country.');
             }
         }
         if ($entity === 'trade-parties' && ! empty($data['company_id'])) {

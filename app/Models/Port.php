@@ -6,9 +6,9 @@ use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A port between two countries (`country_id` and `other_country_id`), in a city of the first country, with the
- * godown closest to it. `transport_modes` lists how goods come through it (Land, Air and/or Sea), so goods received
- * at the port can say which way they came.
+ * A port between two countries: goods come from `country_id` (From) to `other_country_id` (To), and the port is in a
+ * city of the To country, with the godown closest to it. `transport_modes` lists how goods come through it (Land, Air
+ * and/or Sea), so goods received at the port can say which way they came.
  */
 class Port extends Record
 {

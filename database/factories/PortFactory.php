@@ -19,8 +19,8 @@ class PortFactory extends Factory
 
         return [
             'name' => $city->name.' Port',
-            'country_id' => $city->country_id,
-            'other_country_id' => Country::factory(),
+            'country_id' => Country::factory(),
+            'other_country_id' => $city->country_id,
             'city_id' => $city->id,
             'transport_modes' => ['Land'],
         ];
