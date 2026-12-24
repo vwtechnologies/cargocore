@@ -51,11 +51,6 @@ class EntityRegistry
             'company-owners' => $def('Owners / Representatives', Models\CompanyOwner::class, 'companies', null, [
                 'person_id' => $ref('Person', 'people', false), 'name' => ['label' => 'Name', 'max' => 255], 'cnic' => ['label' => 'CNIC', 'max' => 13], 'designation' => ['label' => 'Designation', 'max' => 255], 'ownership_percentage' => ['label' => 'Ownership %', 'type' => 'money'], 'status' => $status,
             ], ['entity' => 'companies', 'key' => 'company_id']),
-            'sub-companies' => $def('Sub-companies', Models\SubCompany::class, 'companies', 'SUB', [
-                'code' => ['label' => 'Sub-company code', 'max' => 50, 'unique' => true],
-                'name' => $name, 'is_default' => ['label' => 'Default sub-company', 'type' => 'boolean'], 'status' => $status, 'address' => $address, 'website' => $website,
-                'contact_numbers' => ['label' => 'Contact numbers', 'type' => 'list'], 'fax_numbers' => ['label' => 'Fax numbers', 'type' => 'list'], 'mobile_numbers' => ['label' => 'Mobile numbers', 'type' => 'list'],
-            ], ['entity' => 'companies', 'key' => 'company_id']),
             'countries' => $def('Countries', Models\Country::class, 'geography', 'CTY', [
                 'name' => $name + ['unique' => true], 'short_name' => ['label' => 'Short name', 'max' => 20], 'currency' => ['label' => 'Currency', 'max' => 20], 'dial_code' => ['label' => 'Dial code', 'max' => 20], 'display_sequence' => ['label' => 'Display order', 'type' => 'number', 'default' => 1, 'min' => 1], 'status' => $status,
             ]),
@@ -129,7 +124,7 @@ class EntityRegistry
                 'person_bank_account_id' => $ref('Cheque account', 'bank-accounts', false), 'account_title' => ['label' => 'Account title', 'max' => 255], 'account_number' => ['label' => 'Account number', 'max' => 100],
                 'cheque_number' => ['label' => 'Cheque number', 'required' => true, 'max' => 50], 'amount' => ['label' => 'Cheque amount', 'type' => 'money', 'required' => true], 'cheque_date' => ['label' => 'Cheque date', 'type' => 'date', 'required' => true],
                 'crossing' => ['label' => 'Crossed / open', 'type' => 'combobox', 'options' => Models\Cheque::CROSSINGS, 'required' => true, 'max' => 20, 'default' => 'Crossed'],
-                'clearing_type' => ['label' => 'Clearing / same bank', 'type' => 'combobox', 'options' => Models\Cheque::CLEARING_TYPES, 'max' => 20],
+                'clearing_type' => ['label' => 'Clearing / online', 'type' => 'combobox', 'options' => Models\Cheque::CLEARING_TYPES, 'max' => 20],
                 'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications', false),
                 'received_on' => ['label' => 'Received / issued on', 'type' => 'date'], 'deposit_account_id' => $ref('Deposit into', 'bank-accounts', false), 'description' => ['label' => 'Description', 'type' => 'textarea', 'max' => 5000],
             ]),

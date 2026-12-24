@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasDisplaySequence;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * A cheque the company received from a party or issued to one. It is only a record until it clears: clearing posts
@@ -14,8 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *   can bounce (and be deposited again), be returned to the party, or be cancelled.
  * - An issued cheque is drawn on one of our accounts (`person_bank_account_id`). It is Issued, then Presented by the
  *   payee, then Cleared. It can bounce, be stopped or be cancelled.
- * - The clearing type says whether the money goes through inter-bank clearing (the cheque's bank differs from the
- *   bank it is deposited into, so it takes about a working day) or moves within the same bank.
+ * - The clearing type says whether the money goes through inter-bank clearing (about a working day) or moves Online
+ *   within the same bank. Once deposited it follows the account the cheque went into. Until then it follows our
+ *   accounts: Online while one of our active accounts is at the cheque's bank (any branch), otherwise Clearing, so it
+ *   changes by itself as our accounts are added, made inactive or deleted.
  */
 class Cheque extends Record
 {
@@ -25,7 +29,7 @@ class Cheque extends Record
 
     public const CROSSINGS = ['Crossed', 'Open'];
 
-    public const CLEARING_TYPES = ['Clearing', 'Same bank'];
+    public const CLEARING_TYPES = ['Clearing', 'Online'];
 
     /** Every stage, with its label. */
     public const STAGES = [
@@ -70,8 +74,8 @@ class Cheque extends Record
     }
 
     /**
-     * Whether a cheque from one bank goes through clearing when deposited into an account at another.
-     * Null when either bank is unknown.
+     * Whether a cheque from one bank goes through clearing when deposited into an account at another, or moves
+     * Online within the same bank. Null when either bank is unknown.
      */
     public static function clearingTypeFor(?int $chequeBankId, ?PersonBankAccount $account): ?string
     {
@@ -80,7 +84,40 @@ class Cheque extends Record
             return null;
         }
 
-        return (int) $accountBankId === $chequeBankId ? 'Same bank' : 'Clearing';
+        return (int) $accountBankId === $chequeBankId ? 'Online' : 'Clearing';
+    }
+
+    /** Online when one of our active accounts is at the bank (any branch), otherwise Clearing. */
+    public static function clearingTypeAtBank(?int $bankId): ?string
+    {
+        if ($bankId === null) {
+            return null;
+        }
+
+        return PersonBankAccount::query()->where('is_our_account', true)->where('status', true)
+            ->whereHas('branch', fn (Builder $branch): Builder => $branch->where('bank_id', $bankId))->exists() ? 'Online' : 'Clearing';
+    }
+
+    /** Whether the cheque is received and not yet in one of our accounts, so its clearing type still follows our accounts. */
+    public function followsOurAccounts(): bool
+    {
+        return $this->direction === 'Received' && in_array($this->stage, ['in_hand', 'bounced'], true);
+    }
+
+    /** The clearing type as it stands now: what our accounts at the cheque's bank give until it is deposited, then what the deposit fixed. */
+    public function currentClearingType(): ?string
+    {
+        return $this->followsOurAccounts() ? self::clearingTypeAtBank($this->bank_id === null ? null : (int) $this->bank_id) : $this->clearing_type;
+    }
+
+    /** Narrows a cheque query to cheques whose bank has one of our active accounts (or, with false, has none). */
+    public static function whereOurAccountAtBank(Builder $query, bool $present = true): Builder
+    {
+        return $query->{$present ? 'whereExists' : 'whereNotExists'}(fn (QueryBuilder $account): QueryBuilder => $account->selectRaw('1')
+            ->from('person_bank_accounts')->join('bank_branches', 'bank_branches.id', '=', 'person_bank_accounts.bank_branch_id')
+            ->whereColumn('bank_branches.bank_id', 'cheques.bank_id')->whereNull('bank_branches.deleted_at')
+            ->where('person_bank_accounts.is_our_account', true)->where('person_bank_accounts.status', true)
+            ->whereNull('person_bank_accounts.deleted_at'));
     }
 
     /** Whether the cheque is shared between several party lines. */

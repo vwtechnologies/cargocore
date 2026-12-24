@@ -6,7 +6,6 @@ use App\Models\City;
 use App\Models\Company;
 use App\Models\Godown;
 use App\Models\Item;
-use App\Models\SubCompany;
 use App\Models\SubItem;
 use App\Models\UserFieldPermission;
 use Tests\ErpTestCase;
@@ -29,32 +28,29 @@ class ItemAndGodownTest extends ErpTestCase
         $this->assertDatabaseHas('audit_events', ['entity' => 'items', 'action' => 'update', 'record_id' => $item['id']]);
     }
 
-    public function test_godowns_have_a_city_and_address_and_link_companies_and_their_sub_companies(): void
+    public function test_godowns_have_a_city_and_address_and_link_companies_including_sub_companies(): void
     {
         $this->administrator();
         $city = City::factory()->create(['name' => 'Karachi']);
         $alpha = Company::factory()->create(['name' => 'Alpha Cargo']);
         $beta = Company::factory()->create(['name' => 'Beta Freight']);
-        $alphaPort = SubCompany::factory()->create(['company_id' => $alpha->id, 'name' => 'Alpha Port']);
+        $alphaPort = Company::factory()->create(['parent_company_id' => $alpha->id, 'name' => 'Alpha Port']);
 
         $godown = $this->createRecord('godowns', [
             'name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'address' => 'Plot 4, Port Qasim',
-            'company_ids' => [$alpha->id, $beta->id], 'sub_company_ids' => [$alphaPort->id],
+            'company_ids' => [$alpha->id, $beta->id, $alphaPort->id],
         ]);
 
         $this->assertStringStartsWith('GDN-', $godown['code']);
         $data = $this->getJson('/api/v1/godowns/'.$godown['id'])->assertOk()->json('data');
         $this->assertSame('Karachi', $data['city_name']);
         $this->assertSame($city->country_id, $data['country_id']);
-        $this->assertSame(['Alpha Cargo', 'Beta Freight'], array_column($data['companies'], 'name'));
-        $this->assertSame([$alphaPort->id], $data['sub_company_ids']);
-        $this->assertSame('Alpha Cargo', $data['sub_companies'][0]['company_name']);
+        $this->assertSame(['Alpha Cargo', 'Alpha Port', 'Beta Freight'], array_column($data['companies'], 'name'));
+        $this->assertArrayNotHasKey('sub_company_ids', $data);
         $this->getJson('/api/v1/godowns?search=Karachi')->assertOk()->assertJsonCount(1, 'data');
 
-        $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'company_ids' => [$beta->id], 'sub_company_ids' => [$alphaPort->id], 'version' => 1])
-            ->assertUnprocessable()->assertJsonValidationErrors('sub_company_ids');
-        $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'company_ids' => [$beta->id], 'sub_company_ids' => [], 'version' => 1])
-            ->assertOk()->assertJsonPath('data.company_ids', [$beta->id])->assertJsonPath('data.sub_company_ids', []);
+        $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'company_ids' => [$beta->id], 'version' => 1])
+            ->assertOk()->assertJsonPath('data.company_ids', [$beta->id]);
         $this->putJson('/api/v1/godowns/'.$godown['id'], ['name' => 'Port Qasim Godown', 'country_id' => $city->country_id, 'city_id' => $city->id, 'address' => 'Plot 5, Port Qasim', 'version' => 2])
             ->assertOk()->assertJsonPath('data.address', 'Plot 5, Port Qasim')->assertJsonPath('data.company_ids', [$beta->id]);
         $this->postJson('/api/v1/godowns', ['name' => 'No City'])->assertUnprocessable()->assertJsonValidationErrors(['country_id', 'city_id']);
@@ -70,17 +66,15 @@ class ItemAndGodownTest extends ErpTestCase
         $this->administrator();
         $godown = Godown::factory()->create();
         $kept = Company::factory()->create();
-        $keptSub = SubCompany::factory()->create(['company_id' => $kept->id]);
         $godown->companies()->attach($kept->id);
-        $godown->subCompanies()->attach($keptSub->id);
         $kept->update(['status' => false]);
         $closed = Company::factory()->create(['status' => false]);
         $payload = ['name' => $godown->name, 'country_id' => $godown->city->country_id, 'city_id' => $godown->city_id, 'version' => 1];
 
-        $this->putJson('/api/v1/godowns/'.$godown->id, $payload + ['company_ids' => [$kept->id, $closed->id], 'sub_company_ids' => [$keptSub->id]])
+        $this->putJson('/api/v1/godowns/'.$godown->id, $payload + ['company_ids' => [$kept->id, $closed->id]])
             ->assertUnprocessable()->assertJsonValidationErrors('company_ids');
-        $this->putJson('/api/v1/godowns/'.$godown->id, $payload + ['company_ids' => [$kept->id], 'sub_company_ids' => [$keptSub->id]])
-            ->assertOk()->assertJsonPath('data.companies.0.status', false)->assertJsonPath('data.sub_company_ids', [$keptSub->id]);
+        $this->putJson('/api/v1/godowns/'.$godown->id, $payload + ['company_ids' => [$kept->id]])
+            ->assertOk()->assertJsonPath('data.companies.0.status', false)->assertJsonPath('data.company_ids', [$kept->id]);
     }
 
     public function test_items_and_godowns_need_their_own_permissions(): void

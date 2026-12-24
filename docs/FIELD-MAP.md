@@ -46,17 +46,6 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Owners / Representatives | Ownership % | `company_owners.ownership_percentage` | money |
 | Owners / Representatives | Status | `company_owners.status` | boolean |
 | Owners / Representatives | Display sequence | `company_owners.display_sequence` | number |
-| Sub-companies | Sub-company code | `sub_companies.code` | text |
-| Sub-companies | Name | `sub_companies.name` | text |
-| Sub-companies | Default sub-company | `sub_companies.is_default` | boolean |
-| Sub-companies | Status | `sub_companies.status` | boolean |
-| Sub-companies | Address | `sub_companies.address` | textarea |
-| Sub-companies | Website | `sub_companies.website` | url |
-| Sub-companies | Contact numbers | `sub_companies.contact_numbers` | list |
-| Sub-companies | Fax numbers | `sub_companies.fax_numbers` | list |
-| Sub-companies | Mobile numbers | `sub_companies.mobile_numbers` | list |
-| Sub-companies | Display sequence | `sub_companies.display_sequence` | number |
-| Sub-companies | Generated business code | `sub_companies.code` | Read-only header |
 | Countries | Name | `countries.name` | text |
 | Countries | Short name | `countries.short_name` | text |
 | Countries | Currency | `countries.currency` | text |
@@ -263,7 +252,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Cheques | Cheque amount | `cheques.amount` | money |
 | Cheques | Cheque date | `cheques.cheque_date` | date |
 | Cheques | Crossed / open | `cheques.crossing` | combobox |
-| Cheques | Clearing / same bank | `cheques.clearing_type` | combobox |
+| Cheques | Clearing / online | `cheques.clearing_type` | combobox |
 | Cheques | Party | `cheques.party_person_id` | reference |
 | Cheques | Khata | `cheques.person_classification_id` | reference |
 | Cheques | Received / issued on | `cheques.received_on` | date |

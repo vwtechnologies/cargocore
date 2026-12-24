@@ -32,7 +32,7 @@ class SuperAdminVisibilityTest extends ErpTestCase
         $paths['countries/'.$country['id'].'/cities'] = $city = $this->createRecord('countries/'.$country['id'].'/cities', ['name' => 'Owner-created city']);
         $paths['banks/'.$bank['id'].'/branches'] = $this->createRecord('banks/'.$bank['id'].'/branches', ['name' => 'Owner-created branch', 'country_id' => $country['id'], 'city_id' => $city['id']]);
         $paths['banks/'.$bank['id'].'/officers'] = $this->createRecord('banks/'.$bank['id'].'/officers', ['person_id' => $person['id'], 'designation' => 'Officer']);
-        $paths['companies/'.$company['id'].'/sub-companies'] = $this->createRecord('companies/'.$company['id'].'/sub-companies', ['name' => 'Owner-created sub-company']);
+        $paths['sub-company'] = $this->createRecord('companies', ['name' => 'Owner-created sub-company', 'parent_company_id' => $company['id']]);
         $paths['people/'.$person['id'].'/contacts'] = $this->createRecord('people/'.$person['id'].'/contacts', ['phone' => '051-5551234']);
         $paths['people/'.$person['id'].'/person-markas'] = $this->createRecord('people/'.$person['id'].'/person-markas', ['marka_id' => $marka['id']]);
         $paths['people/'.$person['id'].'/associations'] = $association = $this->createRecord('people/'.$person['id'].'/associations', ['company_id' => $company['id']]);
@@ -41,7 +41,7 @@ class SuperAdminVisibilityTest extends ErpTestCase
         $admin->companies()->attach($company['id']);
         $this->actingAs($admin);
         foreach ($paths as $path => $record) {
-            $this->getJson('/api/v1/'.$path.'/'.$record['id'].'?context=management')->assertOk()->assertJsonPath('data.id', $record['id']);
+            $this->getJson('/api/v1/'.($path === 'sub-company' ? 'companies' : $path).'/'.$record['id'].'?context=management')->assertOk()->assertJsonPath('data.id', $record['id']);
         }
         $this->getJson('/api/v1/audit')->assertForbidden();
         $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonCount(0, 'recent_activity');

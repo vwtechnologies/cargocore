@@ -166,10 +166,11 @@ class ChequeTest extends ErpTestCase
         $this->administrator();
         $this->books();
         $cheque = $this->enter();
+        $this->assertSame(['Online', 'Online'], [$cheque['clearing_type'], Cheque::find($cheque['id'])->clearing_type]);
         $this->getJson($this->ledgerUrl())->assertOk()->assertJsonPath('data.summary.total_credit', '0.00');
 
         $sameBank = $this->enter(['cheque_number' => '100300']);
-        $this->step($sameBank, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.clearing_type', 'Same bank')->assertJsonPath('data.expected_on', '2026-12-18');
+        $this->step($sameBank, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.clearing_type', 'Online')->assertJsonPath('data.expected_on', '2026-12-18');
         $this->step($cheque, 'deposit', ['deposit_account_id' => $this->partyAccount->id])->assertUnprocessable()->assertJsonValidationErrors('deposit_account_id');
         $deposited = $this->step($cheque, 'deposit', ['deposit_account_id' => $this->ourUbl->id])->assertOk()
             ->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Clearing')->assertJsonPath('data.expected_on', '2026-12-21')
@@ -252,31 +253,68 @@ class ChequeTest extends ErpTestCase
             ->assertJsonPath('data.stage', 'bounced')->assertJsonPath('data.stage_note', 'Insufficient funds')->assertJsonPath('data.actions', ['deposit', 'return', 'cancel'])->json('data');
         $returned = $this->step($bounced, 'return')->assertOk()->assertJsonPath('data.stage', 'returned')->json('data');
         $bounced = $this->step($returned, 'undo')->assertOk()->assertJsonPath('data.stage', 'bounced')->json('data');
-        $this->step($bounced, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Same bank');
+        $this->step($bounced, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Online');
         $this->step($bounced, 'teleport')->assertNotFound();
     }
 
-    public function test_alerts_show_cheques_due_today_clearing_tomorrow_overdue_awaiting_clearing_and_expiring(): void
+    public function test_alerts_show_cheques_due_today_clearing_a_working_day_ahead_overdue_awaiting_clearing_and_expiring(): void
     {
         $this->administrator();
         $this->books();
         $hbl = ['bank_id' => $this->hbl->id, 'country_id' => $this->country->id];
+        $mcb = ['bank_id' => Bank::factory()->create(['name' => 'MCB', 'country_id' => $this->country->id])->id, 'country_id' => $this->country->id];
         Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-18']);
-        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19']);
-        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19', 'clearing_type' => 'Same bank']);
+        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-21']);
+        Cheque::factory()->create([...$mcb, 'cheque_date' => '2026-12-19']);
+        Cheque::factory()->create([...$mcb, 'cheque_date' => '2026-12-21', 'clearing_type' => 'Online']);
+        Cheque::factory()->create([...$mcb, 'cheque_date' => '2026-12-22']);
         Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10']);
         Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-06-25']);
         Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10', 'stage' => 'deposited', 'deposited_on' => '2026-12-15', 'deposit_account_id' => $this->ourUbl->id]);
         Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-10', 'stage' => 'deposited', 'deposited_on' => '2026-12-17']);
-        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-19', 'direction' => 'Issued', 'stage' => 'issued']);
-        Cheque::factory()->create([...$hbl, 'cheque_date' => '2026-12-18', 'status' => false]);
+        Cheque::factory()->create([...$mcb, 'cheque_date' => '2026-12-19', 'direction' => 'Issued', 'stage' => 'issued']);
+        Cheque::factory()->create([...$mcb, 'cheque_date' => '2026-12-19', 'status' => false]);
 
-        $groups = $this->getJson('/api/v1/cheques/alerts')->assertOk()->assertJsonPath('data.total', 6)->json('data.groups');
-        $this->assertSame(['due_today' => 1, 'clearing_tomorrow' => 1, 'overdue' => 2, 'awaiting_clearing' => 1, 'expiring' => 1, 'issued_due' => 1], array_map(fn (array $group): int => $group['count'], $groups));
-        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonPath('cheque_alerts.total', 6);
+        $groups = $this->getJson('/api/v1/cheques/alerts')->assertOk()->assertJsonPath('data.total', 7)->json('data.groups');
+        $this->assertSame(['due_today' => 1, 'clearing_tomorrow' => 2, 'overdue' => 2, 'awaiting_clearing' => 1, 'expiring' => 1, 'issued_due' => 1], array_map(fn (array $group): int => $group['count'], $groups));
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonPath('cheque_alerts.total', 7);
+        $clearing = $this->getJson('/api/v1/cheques?view=clearing_tomorrow')->assertOk()->json('data');
+        $this->assertSame([['2026-12-19', 'Clearing', ['clearing_tomorrow']], ['2026-12-21', 'Clearing', ['clearing_tomorrow']]], collect($clearing)->sortBy('cheque_date')
+            ->map(fn (array $cheque): array => [$cheque['cheque_date'], $cheque['clearing_type'], $cheque['alerts']])->values()->all());
         $overdue = $this->getJson('/api/v1/cheques?view=overdue')->assertOk()->assertJsonCount(2, 'data')->json('data');
         $this->assertSame([['overdue'], ['overdue', 'expiring']], collect($overdue)->sortBy('cheque_date', descending: true)->pluck('alerts')->values()->all());
         $this->getJson('/api/v1/cheques?view=nonsense')->assertUnprocessable();
+
+        $this->travelTo('2026-12-21 09:00:00');
+        $this->assertSame(['2026-12-22'], collect($this->getJson('/api/v1/cheques?view=clearing_tomorrow')->assertOk()->json('data'))->pluck('cheque_date')->all());
+        $this->assertSame(['2026-12-21'], collect($this->getJson('/api/v1/cheques?view=due_today')->assertOk()->json('data'))->pluck('cheque_date')->sort()->unique()->values()->all());
+    }
+
+    public function test_a_cheque_in_hand_turns_online_and_back_as_our_accounts_at_its_bank_come_and_go(): void
+    {
+        $this->administrator();
+        $this->books();
+        $mcbBank = Bank::factory()->create(['name' => 'MCB', 'country_id' => $this->country->id]);
+        $mcbBranch = BankBranch::factory()->create(['bank_id' => $mcbBank->id, 'city_id' => $this->ourHbl->branch->city_id]);
+        $otherBranch = BankBranch::factory()->create(['bank_id' => $mcbBank->id, 'city_id' => $this->ourHbl->branch->city_id]);
+        $cheque = Cheque::factory()->create(['bank_id' => $mcbBank->id, 'bank_branch_id' => $mcbBranch->id, 'country_id' => $this->country->id, 'cheque_date' => '2026-12-21']);
+        $deposited = Cheque::factory()->create(['bank_id' => $mcbBank->id, 'country_id' => $this->country->id, 'cheque_date' => '2026-12-10', 'stage' => 'deposited', 'deposited_on' => '2026-12-10', 'deposit_account_id' => $this->ourUbl->id, 'clearing_type' => 'Clearing']);
+        $state = fn (): array => [$this->getJson("/api/v1/cheques/{$cheque->id}")->assertOk()->json('data.clearing_type'), $this->getJson('/api/v1/cheques?view=clearing_tomorrow')->assertOk()->json('data.*.id')];
+        $this->assertSame(['Clearing', [$cheque->id]], $state());
+
+        PersonBankAccount::factory()->create(['person_id' => $this->party->id, 'bank_branch_id' => $mcbBranch->id, 'is_cheque' => true]);
+        $this->assertSame(['Clearing', [$cheque->id]], $state(), 'A personal account at the bank does not count.');
+
+        $ours = PersonBankAccount::factory()->create(['person_id' => $this->owner->id, 'bank_branch_id' => $otherBranch->id, 'is_our_account' => true]);
+        $this->assertSame(['Online', []], $state(), 'Any branch of the bank counts.');
+        $this->getJson("/api/v1/cheques/{$deposited->id}")->assertOk()->assertJsonPath('data.clearing_type', 'Clearing');
+
+        $ours->update(['status' => false]);
+        $this->assertSame(['Clearing', [$cheque->id]], $state());
+        $ours->update(['status' => true]);
+        $this->assertSame(['Online', []], $state());
+        $ours->delete();
+        $this->assertSame(['Clearing', [$cheque->id]], $state());
     }
 
     public function test_steps_need_cheque_and_ledger_rights_and_wait_for_authorization_like_any_save(): void

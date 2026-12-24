@@ -69,7 +69,6 @@ const columnsByEntity: Record<string, string[]> = {
     markas: ["code", "description", "status"],
     "employee-types": ["name", "status"],
     "business-types": ["code", "name", "status"],
-    "sub-companies": ["name", "code", "is_default", "status"],
     cities: ["code", "name", "short_name_1", "status"],
     branches: ["name", "city_name", "branch_code", "status"],
     officers: ["person_name", "designation", "branch_name", "status"],

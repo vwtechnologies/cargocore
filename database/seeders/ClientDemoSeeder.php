@@ -21,7 +21,6 @@ use App\Models\PersonCompany;
 use App\Models\PersonContact;
 use App\Models\PersonMarka;
 use App\Models\Role;
-use App\Models\SubCompany;
 use App\Models\User;
 use App\Modules\Shared\EntityRegistry;
 use Illuminate\Database\Eloquent\Builder;
@@ -84,7 +83,6 @@ class ClientDemoSeeder extends Seeder
             foreach ([['CARGOCORE LOGISTICS (PVT) LTD', 'CCL', true], ['UNITED TRADE EXPRESS', 'UTE', true], ['SKYLINK CARGO SERVICES', 'SKY', true], ['ARCHIVED FREIGHT COMPANY', 'AFC', false]] as $index => [$name, $short, $active]) {
                 $company = Company::create(['code' => $short, 'name' => $name, 'short_name' => $short, 'is_default' => $index === 0, 'status' => $active, 'address' => 'DEMO BUSINESS DISTRICT, '.$cities[$index % 3]->name, 'contact_number' => '+92 51 555'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT), 'website' => 'HTTPS://EXAMPLE.TEST']);
                 $companies[] = $company;
-                SubCompany::create(['code' => 'SUB-CLIENT-'.($index + 1), 'company_id' => $company->id, 'name' => $short.' MAIN OFFICE', 'is_default' => true, 'status' => $active, 'address' => $company->address, 'contact_numbers' => [$company->contact_number]]);
             }
             $branches = [];
             $banks = [];

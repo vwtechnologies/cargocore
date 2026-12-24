@@ -13,7 +13,6 @@ class VisibleRecords
         $query->where($query->getModel()->qualifyColumn('status'), true);
         $required = match ($entity) {
             'company-contacts', 'company-emails', 'company-addresses', 'company-owners' => ['company' => 'companies'],
-            'sub-companies' => ['company' => 'companies'],
             'cities' => ['country' => 'countries'],
             'sub-items' => ['item' => 'items'],
             'branches' => ['bank' => 'banks', 'city' => 'cities'],

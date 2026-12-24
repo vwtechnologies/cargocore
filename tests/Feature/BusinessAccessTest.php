@@ -7,7 +7,6 @@ use App\Models\Company;
 use App\Models\Permission;
 use App\Models\Person;
 use App\Models\Role;
-use App\Models\SubCompany;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UserRoleSeeder;
@@ -33,16 +32,16 @@ class BusinessAccessTest extends ErpTestCase
     {
         $owner = $this->administrator();
         $companies = Company::factory()->count(2)->create();
-        $child = SubCompany::factory()->create(['company_id' => $companies[1]->id]);
+        $child = Company::factory()->create(['parent_company_id' => $companies[1]->id]);
         $person = Person::factory()->create();
         $owner->update(['person_id' => $person->id]);
         $role = Role::where('name', 'USER')->firstOrFail();
         $this->assertEqualsCanonicalizing(UserRoleSeeder::permissions(), $role->permissions->pluck('name')->all());
         $user = User::factory()->create(['role_id' => $role->id]);
         $this->actingAs($user);
-        $this->getJson('/api/v1/session')->assertOk()->assertJsonCount(2, 'companies')->assertJsonCount(0, 'portal_companies');
-        $this->getJson('/api/v1/companies?context=management')->assertOk()->assertJsonCount(2, 'data');
-        $this->getJson('/api/v1/companies/'.$companies[1]->id.'/sub-companies')->assertOk()->assertJsonPath('data.0.id', $child->id);
+        $this->getJson('/api/v1/session')->assertOk()->assertJsonCount(3, 'companies')->assertJsonCount(0, 'portal_companies');
+        $this->getJson('/api/v1/companies?context=management')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/v1/companies?parent_company_id='.$companies[1]->id)->assertOk()->assertJsonPath('data.0.id', $child->id);
         $this->getJson('/api/v1/people/'.$person->id)->assertOk();
         foreach (['companies', 'countries', 'banks'] as $entity) {
             $this->getJson('/api/v1/'.$entity.'?context=management')->assertOk();

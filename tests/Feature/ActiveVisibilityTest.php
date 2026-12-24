@@ -15,7 +15,6 @@ use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\PersonContact;
 use App\Models\Role;
-use App\Models\SubCompany;
 use App\Models\User;
 use Tests\ErpTestCase;
 
@@ -92,14 +91,13 @@ class ActiveVisibilityTest extends ErpTestCase
         $this->administrator();
         $person = Person::factory()->create();
         $company = Company::factory()->create();
-        $subCompany = SubCompany::factory()->create(['company_id' => $company->id]);
         $association = PersonCompany::factory()->create(['person_id' => $person->id, 'company_id' => $company->id]);
         $type = BusinessType::where('name', 'Customer')->firstOrFail();
         $classification = PersonClassification::factory()->create(['person_company_id' => $association->id, 'business_type_id' => $type->id]);
         $contact = PersonContact::factory()->create(['person_id' => $person->id]);
         $this->getJson('/api/v1/people?business_type_id='.$type->id)->assertOk()->assertJsonPath('data.0.id', $person->id);
         $this->putJson('/api/v1/companies/'.$company->id, ['name' => $company->name, 'status' => false, 'version' => $company->fresh()->version])->assertOk();
-        foreach (['sub-companies' => $subCompany, 'associations' => $association, 'classifications' => $classification] as $entity => $record) {
+        foreach (['associations' => $association, 'classifications' => $classification] as $entity => $record) {
             $this->getJson('/api/v1/'.$entity.'?id='.$record->id)->assertOk()->assertJsonCount(0, 'data');
         }
         $this->getJson('/api/v1/people?business_type_id='.$type->id)->assertOk()->assertJsonCount(0, 'data');

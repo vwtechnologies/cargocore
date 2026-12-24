@@ -24,11 +24,6 @@ class StockMovement extends Record
         return $this->belongsTo(Company::class);
     }
 
-    public function subCompany(): BelongsTo
-    {
-        return $this->belongsTo(SubCompany::class);
-    }
-
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);

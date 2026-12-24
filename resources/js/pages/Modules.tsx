@@ -293,13 +293,6 @@ export function ModulePage() {
                                         ))}
                                     </div>
                                 )}
-                                {entity === "companies" && (
-                                    <ChildSection
-                                        entity="sub-companies"
-                                        parent={parent}
-                                        title="Sub-Companies"
-                                    />
-                                )}
                                 {entity === "countries" && (
                                     <ChildSection
                                         entity="cities"

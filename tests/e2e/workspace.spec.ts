@@ -24,29 +24,31 @@ test("company and sub-company workflow preserves linked details", async ({
         .getByRole("button", { name: "Browser Test Company", exact: true })
         .click();
     await expect(
-        page.getByRole("heading", { name: "Sub-companies", exact: true }),
+        page.getByRole("heading", { name: "Sub-Companies", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Add sub-company" }).click();
+    const subDialog = page.getByRole("dialog", { name: "New company" });
+    await expect(
+        subDialog.getByRole("heading", { name: "New Sub-Company" }),
+    ).toBeVisible();
+    await subDialog
+        .getByRole("textbox", { name: "Name", exact: true })
+        .fill("Browser Branch");
+    await subDialog.getByRole("button", { name: "Save record" }).click();
+    await expect(subDialog).not.toBeVisible();
+    await expect(
+        page.getByRole("heading", { name: "Browser Branch", exact: true }),
     ).toBeVisible();
     await page
-        .getByRole("columnheader", {
-            name: "Add sub-company: NAME",
-            exact: true,
-        })
+        .getByRole("button", { name: "Sub-company of Browser Test Company" })
         .click();
-    const newRow = page.locator(".subcompany-row-inline-editing");
-    await newRow.getByPlaceholder("Sub-company Name *").fill("Browser Branch");
-    await newRow.getByPlaceholder("Address").fill("Warehouse 12");
-    await newRow.getByPlaceholder("Phone / Contact").fill("051-5551212");
-    await newRow.getByRole("button", { name: "Save changes" }).click();
-    await expect(newRow).not.toBeVisible();
     await expect(
-        page.getByText("Browser Branch", { exact: true }),
+        page.getByRole("button", { name: "Browser Branch", exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("Warehouse 12", { exact: true })).toBeVisible();
     await page.reload();
     await expect(
-        page.getByText("Browser Branch", { exact: true }),
+        page.getByRole("button", { name: "Browser Branch", exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("051-5551212", { exact: true })).toBeVisible();
 });
 test("country selection reveals its city master and saves an inline edit", async ({
     page,

@@ -12,8 +12,7 @@ import { DateInput } from "./DateInput";
 type StockNames = {
     company_id: number;
     company_name: string | null;
-    sub_company_id: number | null;
-    sub_company_name: string | null;
+    parent_company_name: string | null;
     item_id: number;
     item_name: string | null;
     item_code: string | null;
@@ -53,8 +52,11 @@ function quantity(value: string): string {
     return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
 }
 
+/** A sub-company shows under its parent: "Parent · Sub-company". */
 function owner(row: StockNames): string {
-    return [row.company_name, row.sub_company_name].filter(Boolean).join(" · ");
+    return [row.parent_company_name, row.company_name]
+        .filter(Boolean)
+        .join(" · ");
 }
 
 function goods(row: StockNames): string {
@@ -62,8 +64,8 @@ function goods(row: StockNames): string {
 }
 
 /**
- * The stock kept in one godown: what each company (and sub-company) holds of each item, and the latest movements.
- * Stocking in links the company and sub-company to the godown; their link is removed once their stock runs out, and
+ * The stock kept in one godown: what each company (a sub-company is a company too) holds of each item, and the
+ * latest movements. Stocking in links the company to the godown; the link is removed once its stock runs out, and
  * the movement history stays.
  */
 export function GodownStock({ godownId }: { godownId: number }) {
@@ -126,7 +128,7 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Company · Sub-Company</th>
+                                            <th>Company</th>
                                             <th>Item · Sub-Item</th>
                                             <th className="numeric">Held</th>
                                             <th>Last Movement</th>
@@ -138,7 +140,7 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                     <tbody>
                                         {data.balances.map((row) => (
                                             <tr
-                                                key={`${row.company_id}-${row.sub_company_id}-${row.item_id}-${row.sub_item_id}`}
+                                                key={`${row.company_id}-${row.item_id}-${row.sub_item_id}`}
                                             >
                                                 <td>{owner(row)}</td>
                                                 <td>{goods(row)}</td>
@@ -189,7 +191,7 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                         <tr>
                                             <th>Date</th>
                                             <th>Movement</th>
-                                            <th>Company · Sub-Company</th>
+                                            <th>Company</th>
                                             <th>Item · Sub-Item</th>
                                             <th className="numeric">
                                                 Quantity
@@ -276,9 +278,6 @@ function StockMovementForm({
     const [companyId, setCompanyId] = useState<number | null>(
         from?.company_id ?? null,
     );
-    const [subCompanyId, setSubCompanyId] = useState<number | null>(
-        from?.sub_company_id ?? null,
-    );
     const [itemId, setItemId] = useState<number | null>(from?.item_id ?? null);
     const [subItemId, setSubItemId] = useState<number | null>(
         from?.sub_item_id ?? null,
@@ -290,14 +289,6 @@ function StockMovementForm({
     const [notes, setNotes] = useState("");
     const [errors, setErrors] = useState<Record<string, string[]>>({});
 
-    const subCompanies = useQuery({
-        queryKey: ["godown-sub-companies", companyId],
-        queryFn: () =>
-            api<PageResult>(
-                `/api/v1/companies/${companyId}/sub-companies?${params({ status: 1, context: "lookup", per_page: 100 })}`,
-            ),
-        enabled: stockIn && companyId !== null,
-    });
     const subItems = useQuery({
         queryKey: ["godown-sub-items", itemId],
         queryFn: () =>
@@ -312,7 +303,6 @@ function StockMovementForm({
         setHeldIndex(index);
         const row = index === null ? null : balances[index];
         setCompanyId(row?.company_id ?? null);
-        setSubCompanyId(row?.sub_company_id ?? null);
         setItemId(row?.item_id ?? null);
         setSubItemId(row?.sub_item_id ?? null);
     }
@@ -338,7 +328,6 @@ function StockMovementForm({
                     movement_date: date,
                     direction,
                     company_id: companyId,
-                    sub_company_id: subCompanyId,
                     item_id: itemId,
                     sub_item_id: subItemId,
                     quantity: amount.trim(),
@@ -376,7 +365,7 @@ function StockMovementForm({
             title={stockIn ? "Stock In" : "Stock Out"}
             description={
                 stockIn
-                    ? "Goods received into this godown. The company and sub-company are linked to the godown."
+                    ? "Goods received into this godown. The company is linked to the godown."
                     : "Goods taken out of this godown. Once a company's stock here runs out, its link to the godown is removed."
             }
         >
@@ -405,43 +394,9 @@ function StockMovementForm({
                                         setCompanyId(
                                             next ? Number(next) : null,
                                         );
-                                        setSubCompanyId(null);
                                     }}
                                 />
                                 {fieldError("company_id")}
-                            </div>
-                            <div className="field">
-                                <label htmlFor="stock-sub-company">
-                                    Sub-Company
-                                </label>
-                                <OptionSelect
-                                    id="stock-sub-company"
-                                    label="Sub-company"
-                                    placeholder={
-                                        companyId === null
-                                            ? "Select the company first"
-                                            : subCompanies.isPending
-                                              ? "Loading…"
-                                              : subCompanies.data?.data.length
-                                                ? "Optional"
-                                                : "No active sub-company"
-                                    }
-                                    searchPlaceholder="Search sub-companies…"
-                                    disabled={
-                                        companyId === null ||
-                                        !subCompanies.data?.data.length
-                                    }
-                                    clearable
-                                    value={subCompanyId}
-                                    options={(
-                                        subCompanies.data?.data ?? []
-                                    ).map((row) => ({
-                                        value: Number(row.id),
-                                        label: String(row.name ?? "—"),
-                                    }))}
-                                    onChange={setSubCompanyId}
-                                />
-                                {fieldError("sub_company_id")}
                             </div>
                             <div className="field">
                                 <label htmlFor="stock-item">

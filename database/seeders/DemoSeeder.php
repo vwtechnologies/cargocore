@@ -16,7 +16,6 @@ use App\Models\Person;
 use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\PersonContact;
-use App\Models\SubCompany;
 use App\Modules\Shared\Audit;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -116,18 +115,15 @@ class DemoSeeder extends Seeder
                 if (! isset($companies[$compIndex])) {
                     continue;
                 }
-                foreach ($subNames as $j => $name) {
-                    SubCompany::firstOrCreate(
-                        ['code' => 'SUB-DEMO-'.$subCount],
+                foreach ($subNames as $name) {
+                    Company::firstOrCreate(
+                        ['code' => 'COM-SUB-DEMO-'.$subCount],
                         [
                             'name' => $name,
-                            'company_id' => $companies[$compIndex]->id,
-                            'is_default' => $j === 0,
+                            'parent_company_id' => $companies[$compIndex]->id,
                             'status' => true,
                             'address' => $companies[$compIndex]->address,
-                            'contact_numbers' => [$companies[$compIndex]->contact_number ?? '051-5551212'],
-                            'fax_numbers' => [],
-                            'mobile_numbers' => [],
+                            'contact_number' => $companies[$compIndex]->contact_number ?? '051-5551212',
                         ]
                     );
                     $subCount++;

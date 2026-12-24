@@ -47,7 +47,7 @@ const columns = [
     { key: "companies", label: "Companies" },
 ];
 
-/** Godowns: where goods are kept, with their location. Companies and sub-companies are linked by the stock kept there. */
+/** Godowns: where goods are kept, with their location. Companies (sub-companies included) are linked by the stock kept there. */
 export function GodownsPage() {
     const { id } = useParams();
     const { pathname } = useLocation();
@@ -319,7 +319,7 @@ export function GodownsPage() {
             onCloseDelete={() => setDeleting(false)}
             onConfirmDelete={() => remove.mutate()}
             deleteTitle="Delete Godown?"
-            deleteDescription={`Are you sure you want to delete ${snapshot?.name ?? "this godown"}? Its links to companies and sub-companies are removed too. To keep its history, deactivate it instead.`}
+            deleteDescription={`Are you sure you want to delete ${snapshot?.name ?? "this godown"}? Its links to companies are removed too. To keep its history, deactivate it instead.`}
             isDeletingBusy={remove.isPending}
         >
             {list.error ? (

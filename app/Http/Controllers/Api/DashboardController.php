@@ -24,7 +24,7 @@ class DashboardController extends Controller
 
         return ['counts' => $counts, 'recent_people' => $r->user()->permits('people.view') ? VisibleRecords::apply(Access::query('people', $r->user()), 'people')->latest()->limit(5)->get(['id', 'code', 'name', 'status', 'created_at']) : [],
             'recent_activity' => $r->user()->permits('audit.view') ? AuditLog::query($r->user())->latest()->limit(6)->get()->map(fn (AuditEvent $event) => AuditLog::serialize($event, $r->user())) : [],
-            'companies' => $r->user()->permits('companies.view') ? VisibleRecords::apply(Access::query('companies', $r->user()), 'companies')->withCount(['subCompanies' => fn (Builder $children) => VisibleRecords::apply($children, 'sub-companies')])->orderBy('name')->limit(6)->get(['id', 'name', 'short_name', 'status', 'is_default']) : [],
+            'companies' => $r->user()->permits('companies.view') ? VisibleRecords::apply(Access::query('companies', $r->user()), 'companies')->withCount(['childCompanies as sub_companies_count' => fn (Builder $children) => VisibleRecords::apply($children, 'companies')])->orderBy('name')->limit(6)->get(['id', 'name', 'short_name', 'status', 'is_default']) : [],
             'cheque_alerts' => ChequeAlerts::summary($r->user())];
     }
 

@@ -534,7 +534,8 @@ export function RecordForm({
                                                                 !!field.readonly ||
                                                                 (key ===
                                                                     "clearing_type" &&
-                                                                    !!chequeClearing)
+                                                                    isCheque &&
+                                                                    !isIssuedCheque)
                                                             }
                                                             onChange={(v) => {
                                                                 setValue(
@@ -628,7 +629,16 @@ export function RecordForm({
                                                             "deposit_account_id" && (
                                                             <ClearingHint
                                                                 type={
-                                                                    chequeClearing
+                                                                    chequeClearing ??
+                                                                    (isIssuedCheque
+                                                                        ? null
+                                                                        : ((values.clearing_type as
+                                                                              | string
+                                                                              | null) ??
+                                                                          null))
+                                                                }
+                                                                deposited={
+                                                                    !!chequeClearing
                                                                 }
                                                             />
                                                         )}

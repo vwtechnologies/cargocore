@@ -16,7 +16,8 @@ use App\Modules\Shared\DomainRules;
  * - The khata is optional (the cheque may be split between other parties' khatas), but must be one of the party's.
  * - The amount can't drop below what the split lines already add up to.
  * - An issued cheque is drawn on one of our accounts. A received cheque may name one of our accounts to deposit it
- *   into; the clearing type then follows from the two banks.
+ *   into; the clearing type then follows from the two banks. Without one it is Online when one of our active
+ *   accounts is at the cheque's bank, otherwise Clearing.
  * - The same cheque (bank, account number, cheque number) can't be entered twice in the same direction.
  * - Once deposited, the account it went into is fixed; once cleared, the amount, party and khata are fixed too,
  *   because the khata entry depends on them. Undo the step on the cheque to change them.
@@ -41,7 +42,7 @@ class ChequeRules
             }
         }
         if (! empty($data['clearing_type']) && ! in_array($data['clearing_type'], Cheque::CLEARING_TYPES, true)) {
-            DomainRules::fail('clearing_type', 'Select Clearing or Same bank.');
+            DomainRules::fail('clearing_type', 'Select Clearing or Online.');
         }
         if (bccomp((string) $data['amount'], '0', 2) <= 0) {
             DomainRules::fail('amount', 'Enter an amount greater than zero.');
@@ -82,6 +83,8 @@ class ChequeRules
                 DomainRules::fail('deposit_account_id', 'Select one of our own accounts.');
             }
             $data['clearing_type'] = Cheque::clearingTypeFor($bank->id, $deposit) ?? ($data['clearing_type'] ?? null);
+        } else {
+            $data['clearing_type'] = Cheque::clearingTypeAtBank($bank->id);
         }
 
         $duplicate = Cheque::query()->whereKeyNot($cheque?->id ?? 0)->where('direction', $data['direction'])->where('bank_id', $bank->id)

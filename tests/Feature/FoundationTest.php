@@ -20,13 +20,17 @@ class FoundationTest extends ErpTestCase
         $this->administrator();
         $first = $this->createRecord('companies', ['name' => 'North Trading', 'status' => true]);
         $this->assertTrue($first['is_default']);
-        $child = $this->createRecord('companies/'.$first['id'].'/sub-companies', ['name' => 'North Warehouse', 'status' => true, 'is_default' => true, 'contact_numbers' => ['051-5551000', '051-5551001'], 'mobile_numbers' => ['0300-1111111']]);
+        $child = $this->createRecord('companies', ['name' => 'North Warehouse', 'status' => true, 'parent_company_id' => $first['id'], 'ntn' => '1234567-8']);
+        $this->assertFalse($child['is_default']);
+        $this->assertSame($first['name'], $child['parent_company_name']);
         $second = $this->createRecord('companies', ['name' => 'South Trading', 'status' => true, 'is_default' => true]);
         $this->assertDatabaseHas('companies', ['id' => $first['id'], 'is_default' => false, 'version' => 2]);
         $this->putJson('/api/v1/companies/'.$first['id'], ['name' => 'Stale', 'version' => 1])->assertConflict();
         $this->putJson('/api/v1/companies/'.$second['id'], ['name' => 'South Trading', 'status' => false, 'version' => 1])->assertUnprocessable()->assertJsonValidationErrors('is_default');
-        $this->getJson('/api/v1/companies/'.$first['id'].'/sub-companies')->assertOk()->assertJsonPath('data.0.contact_numbers.1', '051-5551001');
-        $this->getJson('/api/v1/companies/'.$second['id'].'/sub-companies/'.$child['id'])->assertNotFound();
+        $this->getJson('/api/v1/companies?parent_company_id='.$first['id'])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $child['id'])->assertJsonPath('data.0.ntn', '1234567-8');
+        $this->getJson('/api/v1/companies?parent_company_id='.$second['id'])->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/companies?main_only=1')->assertOk()->assertJsonCount(2, 'data');
+        $this->putJson('/api/v1/companies/'.$first['id'], ['name' => 'North Trading', 'parent_company_id' => $child['id'], 'version' => 2])->assertUnprocessable()->assertJsonValidationErrors('parent_company_id');
         $this->deleteJson('/api/v1/companies/'.$first['id'], ['version' => 2])->assertUnprocessable()->assertJsonValidationErrors('record');
         $this->assertDatabaseHas('audit_events', ['entity' => 'companies', 'action' => 'create', 'record_id' => $first['id']]);
     }

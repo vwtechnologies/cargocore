@@ -6,6 +6,7 @@ use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** One of our companies. A company with a parent company is that company's sub-company. */
 class Company extends Record
 {
     use HasDisplaySequence;
@@ -35,9 +36,10 @@ class Company extends Record
         return $this->belongsTo(self::class, 'parent_company_id');
     }
 
-    public function subCompanies(): HasMany
+    /** The companies under this one: its sub-companies, each a full company of its own. */
+    public function childCompanies(): HasMany
     {
-        return $this->hasMany(SubCompany::class);
+        return $this->hasMany(self::class, 'parent_company_id');
     }
 
     public function people(): HasMany

@@ -16,7 +16,6 @@ use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\PersonMarka;
 use App\Models\Record;
-use App\Models\SubCompany;
 use App\Models\SubItem;
 use App\Models\TradeParty;
 use App\Models\User;
@@ -121,30 +120,27 @@ class DomainRules
                 $data['type_number'] = ((int) DB::table('employee_types')->max('type_number')) + 1;
             }
         }
-        if ($entity === 'companies' || $entity === 'sub-companies') {
+        if ($entity === 'companies') {
             if (($data['is_default'] ?? false) && ! ($data['status'] ?? true)) {
                 self::fail('is_default', 'A default record must be active.');
             }
             if ($record?->is_default && (! ($data['status'] ?? $record->status) || (array_key_exists('is_default', $data) && ! $data['is_default']))) {
                 self::fail('is_default', 'Select another active default before changing this record.');
             }
-            if ($entity === 'companies' && ! Company::exists()) {
+            if (! Company::exists()) {
                 $data['is_default'] = true;
                 if (! ($data['status'] ?? true)) {
                     self::fail('status', 'The first company must be active.');
                 }
             }
             if ($data['is_default'] ?? false) {
-                $query = $entity === 'companies' ? Company::query() : SubCompany::where('company_id', $data['company_id']);
-                foreach ($query->where('is_default', true)->where('id', '!=', $record?->id ?? 0)->lockForUpdate()->get() as $old) {
-                    if ($entity === 'companies') {
-                        Access::company($user, $old->id);
-                    }
+                foreach (Company::query()->where('is_default', true)->where('id', '!=', $record?->id ?? 0)->lockForUpdate()->get() as $old) {
+                    Access::company($user, $old->id);
                     $before = $old->toArray();
                     $old->is_default = false;
                     $old->version++;
                     $old->save();
-                    Audit::record('update', $entity, $old->id, $before, $old->toArray(), $entity === 'companies' ? $old->id : $old->company_id, $old->name);
+                    Audit::record('update', $entity, $old->id, $before, $old->toArray(), $old->id, $old->name);
                 }
             }
         }
@@ -260,8 +256,7 @@ class DomainRules
             self::fail('record', 'Select a replacement default before deleting this record.');
         }
         $references = [
-            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['sub_companies', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id'], ['trade_parties', 'company_id']],
-            'sub-companies' => [['godown_sub_company', 'sub_company_id'], ['stock_movements', 'sub_company_id']],
+            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id'], ['trade_parties', 'company_id']],
             'godowns' => [['stock_movements', 'godown_id'], ['ports', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
             'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],
             'bank-accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],

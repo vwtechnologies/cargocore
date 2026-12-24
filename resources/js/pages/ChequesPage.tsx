@@ -54,7 +54,7 @@ export const chequeViews = [
     ["issued", "Issued"],
     ["waiting", "In Hand"],
     ["due_today", "Due Today"],
-    ["clearing_tomorrow", "Clearing Tomorrow"],
+    ["clearing_tomorrow", "Clearing Next Working Day"],
     ["overdue", "Overdue"],
     ["awaiting_clearing", "Awaiting Clearing"],
     ["expiring", "Expiring"],
@@ -612,7 +612,7 @@ function ChequeCard({
         ["Amount", money(record.amount)],
         ["Cheque Date", record.cheque_date],
         ["Crossed / Open", record.crossing],
-        ["Clearing / Same Bank", record.clearing_type],
+        ["Clearing / Online", record.clearing_type],
         [record.direction === "Issued" ? "Payee" : "Party", record.party_name],
         ["Khata", record.khata_name],
         [

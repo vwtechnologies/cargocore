@@ -112,27 +112,39 @@ export function ChequeKhataSelect({
     );
 }
 
-/** Whether a cheque goes through clearing or moves within the same bank, from the cheque's bank and the account it goes into. */
+/** Whether a cheque goes through clearing or moves Online within the same bank, from the cheque's bank and the account it goes into. */
 export function clearingTypeFor(
     chequeBankId: unknown,
     account: RecordData | null | undefined,
-): "Clearing" | "Same bank" | null {
+): "Clearing" | "Online" | null {
     if (!chequeBankId || !account?.bank_id) return null;
     return Number(account.bank_id) === Number(chequeBankId)
-        ? "Same bank"
+        ? "Online"
         : "Clearing";
 }
 
-/** The note under "Deposit into" saying how the money will arrive. */
-export function ClearingHint({ type }: { type: string | null }) {
+/**
+ * The note under "Deposit into" saying how the money will arrive. Before a deposit account is chosen the type comes
+ * from our accounts: Online when one of our active accounts is at the cheque's bank.
+ */
+export function ClearingHint({
+    type,
+    deposited,
+}: {
+    type: string | null;
+    deposited: boolean;
+}) {
     if (!type) return null;
+    const online = type === "Online";
     return (
-        <p
-            className={`cheque-clearing-hint ${type === "Same bank" ? "same" : "clearing"}`}
-        >
-            {type === "Same bank"
-                ? "Same bank: the money moves the same day."
-                : "This cheque will go through clearing: expect the money about 1 working day after deposit."}
+        <p className={`cheque-clearing-hint ${online ? "same" : "clearing"}`}>
+            {deposited
+                ? online
+                    ? "Online: the money moves the same day."
+                    : "This cheque will go through clearing: expect the money about 1 working day after deposit."
+                : online
+                  ? "Online: one of our accounts is at this bank. It shows in Due Cheques on its date."
+                  : "Clearing: none of our accounts is at this bank. It shows in Due Cheques one working day before its date."}
         </p>
     );
 }

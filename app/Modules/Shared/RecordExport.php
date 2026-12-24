@@ -252,12 +252,12 @@ class RecordExport
         return [
             'modules' => ['godowns'],
             'filename' => 'godowns',
-            'headings' => ['Godown Code', 'Godown Name', 'Country', 'City', 'Address', 'Companies', 'Sub-companies', 'Status'],
+            'headings' => ['Godown Code', 'Godown Name', 'Country', 'City', 'Address', 'Companies', 'Status'],
             'columns' => [[], ['godowns.name'], ['godowns.city_id'], ['godowns.city_id'], ['godowns.address'], [], [], ['godowns.status']],
-            'query' => Godown::query()->with(['city.country:id,name', 'companies:id,name', 'subCompanies:id,name'])->orderBy('name')->orderBy('id'),
+            'query' => Godown::query()->with(['city.country:id,name', 'companies:id,name'])->orderBy('name')->orderBy('id'),
             'rows' => fn (Godown $godown): array => [[
                 $godown->code, $godown->name, $godown->city?->country?->name, $godown->city?->name, $godown->address,
-                $godown->companies->pluck('name')->implode(', '), $godown->subCompanies->pluck('name')->implode(', '), self::status($godown),
+                $godown->companies->pluck('name')->implode(', '), self::status($godown),
             ]],
         ];
     }

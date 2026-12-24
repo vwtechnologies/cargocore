@@ -3831,6 +3831,31 @@ body {
     white-space: nowrap;
 }
 
+.company-parent-link {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: var(--text-sm);
+    color: var(--brand);
+    cursor: pointer;
+    text-align: left;
+}
+
+.company-parent-link:hover {
+    text-decoration: underline;
+}
+
+.company-main-only {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
 .company-list-footer {
     display: flex;
     align-items: center;

@@ -38,6 +38,7 @@ const inlineAccountFields = new Set([
     "account_title",
     "account_type",
     "currency",
+    "is_our_account",
     "company_id",
     "company_address_id",
     "status",
@@ -157,6 +158,12 @@ export function RelatedDetailTable({
                 ) : (
                     "—"
                 )
+            ) : key === "is_our_account" ? (
+                value[key] ? (
+                    <Badge active label="Our Account" />
+                ) : (
+                    "—"
+                )
             ) : field.type === "boolean" ? (
                 <Badge active={!!value[key]} />
             ) : field.type === "reference" ? (
@@ -193,11 +200,13 @@ export function RelatedDetailTable({
                         )}
                     </span>
                 );
-            if (key === "is_primary")
+            if (key === "is_primary" || key === "is_our_account")
                 return (
                     <input
                         type="checkbox"
-                        aria-label="Primary"
+                        aria-label={
+                            key === "is_primary" ? "Primary" : "Our Account"
+                        }
                         checked={!!value[key]}
                         onChange={(event) => change(key, event.target.checked)}
                     />

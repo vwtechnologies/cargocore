@@ -211,7 +211,7 @@ class Reverts
 
             return [...$keys, ...match ($entity) {
                 'people' => ['linked_person_ids'],
-                'godowns' => ['company_ids', 'sub_company_ids'],
+                'godowns' => ['company_ids'],
                 default => [],
             }];
         }
@@ -287,7 +287,6 @@ class Reverts
         }
         if ($entity === 'godowns') {
             $values['company_ids'] = $record->companies()->pluck('companies.id')->all();
-            $values['sub_company_ids'] = $record->subCompanies()->pluck('sub_companies.id')->all();
         }
 
         return $values;
@@ -349,7 +348,7 @@ class Reverts
         }
         $serialized = $this->records->serialize($entity, $record);
         $input = collect($definition['fields'])->map(fn (array $field, string $key): mixed => $serialized[$key] ?? null)->all();
-        $input = [...$input, ...array_intersect_key($this->recordValues($entity, $record), array_flip(['linked_person_ids', 'company_ids', 'sub_company_ids']))];
+        $input = [...$input, ...array_intersect_key($this->recordValues($entity, $record), array_flip(['linked_person_ids', 'company_ids']))];
         $this->records->save($this->request($user, 'PUT', [...$input, ...$before, 'version' => $record->version]), $entity, $id, $parent);
     }
 

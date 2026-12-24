@@ -15,9 +15,11 @@ use Illuminate\Database\Eloquent\Builder;
  * Cheques that need someone to act, worked out from the cheques themselves each time they are asked for, so nothing
  * has to run on a schedule.
  *
- * - due_today: received cheques waiting to be deposited, dated today.
- * - clearing_tomorrow: received cheques dated tomorrow that will go through clearing (or whose clearing isn't known
- *   yet). Depositing today means the money arrives on the cheque's date.
+ * - due_today: received cheques waiting to be deposited, dated today. Online cheques (one of our active accounts is
+ *   at the cheque's bank) only show from their date.
+ * - clearing_tomorrow: received cheques that will go through clearing (none of our active accounts is at the
+ *   cheque's bank), shown one working day before their date: on a Friday, cheques dated Saturday to Monday.
+ *   Depositing that day means the money arrives on the cheque's date.
  * - overdue: received cheques past their date and still not deposited.
  * - awaiting_clearing: cheques deposited or presented two or more days ago that haven't cleared.
  * - expiring: cheques waiting to be deposited or presented whose validity (six months from the cheque date) ends
@@ -67,8 +69,8 @@ class ChequeAlerts
             'bounced' => $query->where('stage', 'bounced'),
             'cleared' => $query->where('stage', 'cleared'),
             'due_today' => $waiting($received($query))->whereDate('cheque_date', $today),
-            'clearing_tomorrow' => $waiting($received($query))->whereDate('cheque_date', $today->addDay())
-                ->where(fn (Builder $type) => $type->whereNull('clearing_type')->orWhere('clearing_type', 'Clearing')),
+            'clearing_tomorrow' => Cheque::whereOurAccountAtBank($query->whereIn('stage', ['in_hand', 'bounced'])->where('direction', 'Received'), false)
+                ->whereDate('cheque_date', '>', $today)->whereDate('cheque_date', '<=', self::nextWorkingDay($today)),
             'overdue' => $waiting($received($query))->whereDate('cheque_date', '<', $today),
             'awaiting_clearing' => $query->whereIn('stage', ['deposited', 'presented'])->whereDate('deposited_on', '<=', $today->subDays(self::CLEARING_DAYS)),
             'expiring' => $waiting($query)->whereDate('cheque_date', '<=', $today->addDays(self::EXPIRY_WARNING_DAYS)->subMonthsNoOverflow(Cheque::VALID_MONTHS))
@@ -117,7 +119,8 @@ class ChequeAlerts
         $validTill = $date?->addMonthsNoOverflow(Cheque::VALID_MONTHS);
         $groups = [
             'due_today' => $receivedWaiting && $date->equalTo($today),
-            'clearing_tomorrow' => $receivedWaiting && $date->equalTo($today->addDay()) && $cheque->clearing_type !== 'Same bank',
+            'clearing_tomorrow' => $receivedWaiting && $cheque->followsOurAccounts() && $date->greaterThan($today)
+                && $date->lessThanOrEqualTo(self::nextWorkingDay($today)) && $cheque->currentClearingType() === 'Clearing',
             'overdue' => $receivedWaiting && $date->lessThan($today),
             'awaiting_clearing' => $sent && $cheque->deposited_on !== null && CarbonImmutable::parse($cheque->deposited_on)->lessThanOrEqualTo($today->subDays(self::CLEARING_DAYS)),
             'expiring' => $waiting && $validTill !== null && $validTill->greaterThan($today) && $validTill->lessThanOrEqualTo($today->addDays(self::EXPIRY_WARNING_DAYS)),
@@ -127,21 +130,28 @@ class ChequeAlerts
         return array_keys(array_filter($groups));
     }
 
-    /** The day the money from a deposited cheque is expected: the same day within a bank, the next working day through clearing. */
+    /** The day the money from a deposited cheque is expected: the same day when Online, the next working day through clearing. */
     public static function expectedOn(Cheque $cheque): ?string
     {
         if ($cheque->deposited_on === null || ! in_array($cheque->stage, ['deposited', 'presented'], true)) {
             return null;
         }
         $day = CarbonImmutable::parse($cheque->deposited_on);
-        if ($cheque->clearing_type === 'Same bank') {
+        if ($cheque->clearing_type === 'Online') {
             return $day->toDateString();
         }
+
+        return self::nextWorkingDay($day)->toDateString();
+    }
+
+    /** The first weekday after the given day. */
+    private static function nextWorkingDay(CarbonImmutable $day): CarbonImmutable
+    {
         do {
             $day = $day->addDay();
         } while ($day->isWeekend());
 
-        return $day->toDateString();
+        return $day;
     }
 
     /**
