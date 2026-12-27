@@ -6,6 +6,9 @@ import {
 import { useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { RecordForm } from "../components/RecordForm";
+import { Modal } from "../components/ui";
+import { Plus } from "../components/icons";
 import { ReferenceSelect } from "../components/ReferenceSelect";
 import { RelatedDetailTable } from "../components/RelatedDetailTable";
 import {
@@ -51,10 +54,31 @@ const tabs = [
     ["banking", "Bank Accounts"],
 ] as const;
 
-/** Read-only list of the company's accounts from the unified bank account register. */
-function CompanyBankAccounts({ company }: { company: number }) {
+/**
+ * The company's accounts from the unified bank account register. New ones are made here with the company already
+ * filled in, and a title opens the account for editing, so a sub-company's account is entered on the company itself.
+ */
+function CompanyBankAccounts({
+    company,
+    companyName,
+}: {
+    company: number;
+    companyName: string;
+}) {
     const { session } = useSession();
     const canOpen = session.permissions.includes("person-accounts.view");
+    const capabilities = session.entities["bank-accounts"].capabilities;
+    const [editing, setEditing] = useState<RecordData | "new" | null>(null);
+    const [dirty, setDirty] = useState(false);
+    const close = () => {
+        if (
+            dirty &&
+            !window.confirm("Discard the changes to this bank account?")
+        )
+            return;
+        setDirty(false);
+        setEditing(null);
+    };
     const accounts = useQuery({
         queryKey: ["company-bank-accounts", company],
         queryFn: () =>
@@ -70,11 +94,25 @@ function CompanyBankAccounts({ company }: { company: number }) {
         >
             <div className="table-toolbar">
                 <h3 className="company-card-title">Bank Accounts</h3>
-                {canOpen && (
-                    <Link className="btn secondary small" to="/bank-accounts">
-                        Open Bank Accounts
-                    </Link>
-                )}
+                <div className="company-card-actions">
+                    {canOpen && (
+                        <Link
+                            className="btn secondary small"
+                            to="/bank-accounts"
+                        >
+                            Open Bank Accounts
+                        </Link>
+                    )}
+                    {capabilities.create && (
+                        <button
+                            type="button"
+                            className="btn primary small"
+                            onClick={() => setEditing("new")}
+                        >
+                            <Plus size={14} /> New Bank Account
+                        </button>
+                    )}
+                </div>
             </div>
             {accounts.isLoading ? (
                 <p className="muted">Loading bank accounts…</p>
@@ -103,11 +141,23 @@ function CompanyBankAccounts({ company }: { company: number }) {
                             {rows.map((account) => (
                                 <tr key={account.id}>
                                     <td>
-                                        <Link
-                                            to={`/bank-accounts/${account.id}`}
-                                        >
-                                            {display(account.account_title)}
-                                        </Link>
+                                        {capabilities.update ? (
+                                            <button
+                                                type="button"
+                                                className="company-row-btn"
+                                                onClick={() =>
+                                                    setEditing(account)
+                                                }
+                                            >
+                                                {display(account.account_title)}
+                                            </button>
+                                        ) : (
+                                            <Link
+                                                to={`/bank-accounts/${account.id}`}
+                                            >
+                                                {display(account.account_title)}
+                                            </Link>
+                                        )}
                                     </td>
                                     <td>
                                         {display(account.bank_name)}
@@ -152,6 +202,39 @@ function CompanyBankAccounts({ company }: { company: number }) {
                     </table>
                 </div>
             )}
+            <Modal
+                open={editing !== null}
+                onClose={close}
+                wide
+                title={
+                    editing === "new"
+                        ? "New Bank Account"
+                        : display(editing?.account_title) || "Bank Account"
+                }
+            >
+                {editing !== null && (
+                    // Keys typed in the account form stay inside it, away from the company form's shortcuts.
+                    <div onKeyDown={(event) => event.stopPropagation()}>
+                        <RecordForm
+                            key={editing === "new" ? "new" : String(editing.id)}
+                            entity="bank-accounts"
+                            record={editing === "new" ? undefined : editing}
+                            defaults={{
+                                company_id: company,
+                                is_company: true,
+                                account_title: companyName,
+                            }}
+                            allowCreatePerson={false}
+                            onDirty={setDirty}
+                            onDone={(saved) => {
+                                setDirty(false);
+                                setEditing(null);
+                                if (saved) void accounts.refetch();
+                            }}
+                        />
+                    </div>
+                )}
+            </Modal>
         </section>
     );
 }
@@ -449,7 +532,10 @@ export function CompanyProfile({
                 >
                     {company ? (
                         tab === "banking" && (
-                            <CompanyBankAccounts company={company} />
+                            <CompanyBankAccounts
+                                company={company}
+                                companyName={value.name}
+                            />
                         )
                     ) : (
                         <p className="notice">

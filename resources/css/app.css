@@ -4196,6 +4196,12 @@ body {
     padding: 0;
 }
 
+.subcompany-card-body > .muted,
+.subcompany-card-body > .loading {
+    margin: 0;
+    padding: 16px 22px;
+}
+
 .subcompany-card-body .subcompany-table th {
     padding: 10px 22px;
     background: var(--surface-subtle);
