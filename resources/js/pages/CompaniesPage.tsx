@@ -191,8 +191,11 @@ export function CompaniesPage() {
         setIsCreating(false);
     }, [id]);
 
-    /** Starts a new company; a parent id opens it as that company's sub-company. */
-    const handleStartCreate = (parentCompanyId?: number) => {
+    /** Starts a new company; a parent id opens it as that company's group or linked company. */
+    const handleStartCreate = (
+        parentCompanyId?: number,
+        parentLink: "group" | "linked" = "group",
+    ) => {
         if (!session.entities.companies.capabilities.create) return;
         if (guard.dirty) {
             toast.error(
@@ -205,6 +208,7 @@ export function CompaniesPage() {
         const next = {
             ...emptyCompany,
             parent_company_id: parentCompanyId ?? null,
+            parent_link: parentCompanyId ? parentLink : "",
         };
         initialCompanyForm.current = next;
         setFormData(next);
@@ -738,7 +742,10 @@ export function CompaniesPage() {
                                         <h2 className="company-card-title">
                                             {isCreating
                                                 ? formData.parent_company_id
-                                                    ? "New Sub-Company"
+                                                    ? formData.parent_link ===
+                                                      "linked"
+                                                        ? "New Linked Company"
+                                                        : "New Group Company"
                                                     : "New Company"
                                                 : String(
                                                       selectedCompany?.name ??
@@ -756,7 +763,10 @@ export function CompaniesPage() {
                                                         } as RecordData)
                                                     }
                                                 >
-                                                    Sub-company of{" "}
+                                                    {selectedCompany.parent_link ===
+                                                    "linked"
+                                                        ? "Linked company of"
+                                                        : "Group company of"}{" "}
                                                     {String(
                                                         selectedCompany.parent_company_name ??
                                                             "parent company",
@@ -772,6 +782,18 @@ export function CompaniesPage() {
                                             gap: "10px",
                                         }}
                                     >
+                                        {!isCreating &&
+                                            selectedCompany &&
+                                            session.permissions.includes(
+                                                "ledgers.view",
+                                            ) && (
+                                                <Link
+                                                    to={`/company-ledger/${selectedCompany.id}`}
+                                                    className="company-ledger-link"
+                                                >
+                                                    Ledger
+                                                </Link>
+                                            )}
                                         {isCreating ? (
                                             <span className="company-editing-badge">
                                                 <Plus size={13} /> Creating
@@ -848,25 +870,52 @@ export function CompaniesPage() {
                                             </h3>
                                         </div>
 
-                                        <button
-                                            type="button"
-                                            className="btn-subcompany-add"
-                                            aria-label="Add sub-company"
-                                            onClick={() =>
-                                                handleStartCreate(
-                                                    Number(selectedCompany.id),
-                                                )
-                                            }
-                                            disabled={
-                                                !companyCapabilities.create ||
-                                                !selectedCompany.status ||
-                                                isEditing ||
-                                                isSaving
-                                            }
-                                        >
-                                            <Plus size={15} />
-                                            <span>Add Sub-Company</span>
-                                        </button>
+                                        <div className="subcompany-actions">
+                                            <button
+                                                type="button"
+                                                className="btn-subcompany-add"
+                                                aria-label="Add Group Company"
+                                                onClick={() =>
+                                                    handleStartCreate(
+                                                        Number(
+                                                            selectedCompany.id,
+                                                        ),
+                                                        "group",
+                                                    )
+                                                }
+                                                disabled={
+                                                    !companyCapabilities.create ||
+                                                    !selectedCompany.status ||
+                                                    isEditing ||
+                                                    isSaving
+                                                }
+                                            >
+                                                <Plus size={15} />
+                                                <span>Add Group Company</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-subcompany-add"
+                                                aria-label="Add Linked Company"
+                                                onClick={() =>
+                                                    handleStartCreate(
+                                                        Number(
+                                                            selectedCompany.id,
+                                                        ),
+                                                        "linked",
+                                                    )
+                                                }
+                                                disabled={
+                                                    !companyCapabilities.create ||
+                                                    !selectedCompany.status ||
+                                                    isEditing ||
+                                                    isSaving
+                                                }
+                                            >
+                                                <Plus size={15} />
+                                                <span>Add Linked Company</span>
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div className="company-card-body subcompany-card-body">
@@ -874,9 +923,10 @@ export function CompaniesPage() {
                                             <Loading />
                                         ) : childCompanies.length === 0 ? (
                                             <p className="muted">
-                                                No sub-companies yet. Add one to
-                                                give it its own profile,
-                                                contacts and bank accounts.
+                                                No sub-companies yet. A group
+                                                company adds up into this
+                                                company's totals; a linked
+                                                company keeps its own books.
                                             </p>
                                         ) : (
                                             <div className="subcompany-table-container">
@@ -890,6 +940,7 @@ export function CompaniesPage() {
                                                                 NTN / Tax No.
                                                             </th>
                                                             <th>Phone</th>
+                                                            <th>Link</th>
                                                             <th>Status</th>
                                                         </tr>
                                                     </thead>
@@ -949,6 +1000,13 @@ export function CompaniesPage() {
                                                                             child.primary_contact_number ||
                                                                                 "—",
                                                                         )}
+                                                                    </td>
+                                                                    <td data-label="Link">
+                                                                        <ParentLinkBadge
+                                                                            link={
+                                                                                child.parent_link
+                                                                            }
+                                                                        />
                                                                     </td>
                                                                     <td data-label="Status">
                                                                         <span
@@ -1147,6 +1205,14 @@ export function CompaniesPage() {
                                                 {String(
                                                     c.parent_company_name ||
                                                         "—",
+                                                )}
+                                                {!!c.parent_company_id && (
+                                                    <>
+                                                        {" "}
+                                                        <ParentLinkBadge
+                                                            link={c.parent_link}
+                                                        />
+                                                    </>
                                                 )}
                                             </td>
                                             <td data-label="NTN / Tax No.">
@@ -1480,5 +1546,22 @@ export function CompaniesPage() {
                 </div>
             )}
         </div>
+    );
+}
+
+/** Whether a sub-company adds up into its parent (group) or keeps separate books (linked). */
+function ParentLinkBadge({ link }: { link: unknown }) {
+    const linked = link === "linked";
+    return (
+        <span
+            className={`company-link-badge ${linked ? "linked" : "group"}`}
+            title={
+                linked
+                    ? "Separate books: counts for the parent only when money is paid to it"
+                    : "Adds up into the parent company's totals"
+            }
+        >
+            {linked ? "Linked" : "Group"}
+        </span>
     );
 }

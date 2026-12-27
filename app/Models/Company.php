@@ -6,10 +6,22 @@ use App\Models\Concerns\HasDisplaySequence;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** One of our companies. A company with a parent company is that company's sub-company. */
+/**
+ * One of our companies. A company with a parent company is that company's sub-company: a group company, whose ledger
+ * rolls up into the parent, or a linked company, which keeps separate books.
+ */
 class Company extends Record
 {
     use HasDisplaySequence;
+
+    /** A group company's ledger rolls up into its parent company's totals. */
+    public const GROUP = 'group';
+
+    /** A linked company keeps separate books; its money counts for the parent only once transferred to it. */
+    public const LINKED = 'linked';
+
+    /** @var list<string> */
+    public const PARENT_LINKS = [self::GROUP, self::LINKED];
 
     public function contacts(): HasMany
     {

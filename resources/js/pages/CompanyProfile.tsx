@@ -24,6 +24,7 @@ export const emptyCompany = {
     short_name: "",
     type: "",
     parent_company_id: null as unknown,
+    parent_link: "" as string,
     ntn: "",
     strn: "",
     weboc_id: "",
@@ -423,6 +424,34 @@ export function CompanyProfile({
                             />
                         </div>
                     </FieldGate>
+                    {!!value.parent_company_id && (
+                        <FieldGate entity="companies" field="parent_link">
+                            <div className="company-field">
+                                <label htmlFor="company-parent-link">
+                                    Link to Parent
+                                </label>
+                                <select
+                                    id="company-parent-link"
+                                    aria-label="Link to Parent"
+                                    disabled={!editable || busy}
+                                    value={value.parent_link || "group"}
+                                    onChange={(event) =>
+                                        change(
+                                            "parent_link",
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="group">
+                                        Group company – adds up into the parent
+                                    </option>
+                                    <option value="linked">
+                                        Linked company – separate books
+                                    </option>
+                                </select>
+                            </div>
+                        </FieldGate>
+                    )}
                     <DisplaySequenceField
                         entity="companies"
                         id="company-display_sequence"

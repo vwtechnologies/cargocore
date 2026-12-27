@@ -22,6 +22,7 @@ import { BankAccountsPage } from "./pages/BankAccountsPage";
 import { BankStatementsPage } from "./pages/BankStatementsPage";
 import { ChequesPage } from "./pages/ChequesPage";
 import { LedgersPage } from "./pages/LedgersPage";
+import { CompanyLedgerPage } from "./pages/CompanyLedgerPage";
 import { EmployeeTypesPage } from "./pages/EmployeeTypesPage";
 import { BusinessTypesPage } from "./pages/BusinessTypesPage";
 import { MarkasPage } from "./pages/MarkasPage";
@@ -190,6 +191,14 @@ const router = createBrowserRouter([
                 element: (
                     <PermissionPage permission="cheques.view">
                         <ChequesPage />
+                    </PermissionPage>
+                ),
+            },
+            {
+                path: "company-ledger/:id?",
+                element: (
+                    <PermissionPage permission="ledgers.view">
+                        <CompanyLedgerPage />
                     </PermissionPage>
                 ),
             },

@@ -10557,3 +10557,38 @@ fieldset.field {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* Bank account lists inside a company or trade party: dark title on the light toolbar, actions on the right. */
+.company-bank-accounts .table-toolbar {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+.company-bank-accounts .table-toolbar .company-card-title {
+    color: var(--ink);
+}
+.company-bank-accounts .table-toolbar .company-card-actions {
+    margin-left: auto;
+}
+
+/* Group or linked sub-companies, and the company ledger that rolls group companies up into their parent. */
+.subcompany-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.company-link-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--text-xs, 11px); font-weight: 600; border: 1px solid var(--line-strong); white-space: nowrap; }
+.company-link-badge.group { color: var(--brand); background: var(--surface-muted); }
+.company-link-badge.linked { color: var(--muted); background: var(--surface-subtle); border-style: dashed; }
+.company-ledger-link { font-size: var(--text-sm); font-weight: 600; color: var(--brand); text-decoration: none; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 8px; }
+.company-ledger-link:hover { background: var(--surface-muted); }
+.company-ledger-note { margin: 0; padding: 12px 18px; color: var(--muted); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
+.company-ledger-table td.numeric, .company-ledger-table th.numeric { text-align: right; white-space: nowrap; }
+.company-ledger-name { display: inline-flex; align-items: center; gap: 8px; }
+.company-ledger-name a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.company-ledger-name a:hover { text-decoration: underline; }
+.company-ledger-main td { background: var(--surface-subtle); }
+.company-ledger-linked td { color: var(--muted); }
+.company-ledger-linked .company-ledger-name a { color: var(--muted); font-weight: 500; }
+.company-ledger-total th, .company-ledger-total td { border-top: 2px solid var(--line-strong); font-weight: 700; text-align: right; }
+.company-ledger-total th { text-align: left; }
+.company-ledger-include { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.company-ledger-pages { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 16px; font-size: var(--text-sm); }
+.negative-amount { color: var(--danger); }
+.godown-stock-value-row th { text-align: right; font-weight: 600; color: var(--muted); }
+.godown-stock-value-row td { font-weight: 700; }

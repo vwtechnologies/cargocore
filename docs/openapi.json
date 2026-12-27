@@ -21039,6 +21039,14 @@
                             "null"
                         ]
                     },
+                    "parent_link": {
+                        "title": "Link to Parent",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
+                    },
                     "ntn": {
                         "title": "NTN",
                         "type": [
@@ -21178,6 +21186,14 @@
                             "null"
                         ]
                     },
+                    "parent_link": {
+                        "title": "Link to Parent",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
+                    },
                     "ntn": {
                         "title": "NTN",
                         "type": [
@@ -21292,6 +21308,14 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "parent_link": {
+                        "title": "Link to Parent",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10
                     },
                     "ntn": {
                         "title": "NTN",

@@ -135,6 +135,12 @@ const navigationGroups = [
                 module: "ledgers",
             },
             {
+                label: "Company Ledger",
+                path: "/company-ledger",
+                icon: Building2,
+                module: "ledgers",
+            },
+            {
                 label: "Cheques",
                 path: "/cheques",
                 icon: Wallet,

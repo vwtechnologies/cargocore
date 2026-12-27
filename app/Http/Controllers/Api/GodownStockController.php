@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Godown;
 use App\Models\StockMovement;
 use App\Modules\Access\Access;
+use App\Modules\BankStatements\AccountBalance;
 use App\Modules\Shared\Audit;
 use App\Modules\Shared\DomainRules;
 use App\Modules\Shared\VisibleRecords;
@@ -45,12 +46,15 @@ class GodownStockController extends Controller
             'item_id' => ['required', 'integer', 'min:1'],
             'sub_item_id' => ['nullable', 'integer', 'min:1'],
             'quantity' => ['required', 'decimal:0,3', 'gt:0', 'max:999999999999.999'],
+            'unit_cost' => ['nullable', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'company_id.required' => 'Select the company the stock belongs to.',
             'item_id.required' => 'Select the item.',
             'quantity.gt' => 'Enter a quantity greater than zero.',
             'quantity.decimal' => 'Enter the quantity with at most three decimal places.',
+            'unit_cost.decimal' => 'Enter the rate with at most two decimal places.',
+            'unit_cost.min' => 'The rate cannot be negative.',
         ]);
         $stockIn = $data['direction'] === 'in';
         $active = fn (string $entity) => $stockIn ? VisibleRecords::apply(Access::query($entity, $user), $entity) : Access::query($entity, $user);
@@ -79,12 +83,13 @@ class GodownStockController extends Controller
                 'sub_item_id' => $subItem?->id,
                 'direction' => $data['direction'],
                 'quantity' => $this->quantity($quantity),
+                'unit_cost' => $stockIn && isset($data['unit_cost']) && $data['unit_cost'] !== '' ? AccountBalance::amount(AccountBalance::cents($data['unit_cost'])) : null,
                 'notes' => trim((string) ($data['notes'] ?? '')) === '' ? null : trim($data['notes']),
                 'created_by' => $user->id,
             ]);
             $links = $this->syncLinks($record, $company->id);
             Audit::record('create', 'stock-movements', $movement->id, [], collect($movement->toArray())->only([
-                'movement_date', 'godown_id', 'company_id', 'item_id', 'sub_item_id', 'direction', 'quantity', 'notes',
+                'movement_date', 'godown_id', 'company_id', 'item_id', 'sub_item_id', 'direction', 'quantity', 'unit_cost', 'notes',
             ])->all() + $links, $company->id, $record->name);
         });
 
@@ -141,13 +146,30 @@ class GodownStockController extends Controller
     }
 
     /**
+     * The average rate paid for the stock held, over the stock that came in with a rate, and the value of the
+     * quantity held at that rate; both are null when no stock came in with a rate.
+     *
+     * @return array{average_cost: ?string, value: ?string}
+     */
+    private function valuation(int $heldMilli, string|int|float|null $averageCost): array
+    {
+        if ($averageCost === null) {
+            return ['average_cost' => null, 'value' => null];
+        }
+        $rate = AccountBalance::cents($averageCost);
+
+        return ['average_cost' => AccountBalance::amount($rate), 'value' => AccountBalance::amount((int) round($heldMilli * $rate / 1000))];
+    }
+
+    /**
      * @return array{balances: list<array<string, mixed>>, movements: list<array<string, mixed>>, can_move: bool}
      */
     private function payload(Godown $godown, Request $request): array
     {
         $balances = StockMovement::query()->where('godown_id', $godown->id)
             ->groupBy('company_id', 'item_id', 'sub_item_id')
-            ->get(['company_id', 'item_id', 'sub_item_id', DB::raw("SUM(CASE WHEN direction = 'in' THEN quantity ELSE -quantity END) AS held"), DB::raw('MAX(movement_date) AS last_movement')])
+            ->get(['company_id', 'item_id', 'sub_item_id', DB::raw("SUM(CASE WHEN direction = 'in' THEN quantity ELSE -quantity END) AS held"), DB::raw('MAX(movement_date) AS last_movement'),
+                DB::raw("ROUND(SUM(CASE WHEN direction = 'in' AND unit_cost IS NOT NULL THEN quantity * unit_cost ELSE 0 END) / NULLIF(SUM(CASE WHEN direction = 'in' AND unit_cost IS NOT NULL THEN quantity ELSE 0 END), 0), 2) AS average_cost")])
             ->filter(fn (StockMovement $row): bool => $this->milli($row->getAttribute('held')) !== 0)
             ->load(['company:id,name,parent_company_id', 'company.parentCompany:id,name', 'item:id,code,name', 'subItem:id,name'])
             ->sortBy(fn (StockMovement $row): string => mb_strtolower(($row->company?->parentCompany?->name ?? '').'|'.($row->company?->name ?? '').'|'.($row->item?->name ?? '').'|'.($row->subItem?->name ?? '')))
@@ -170,6 +192,7 @@ class GodownStockController extends Controller
         return [
             'balances' => $balances->map(fn (StockMovement $row): array => $names($row) + [
                 'quantity' => $this->quantity($this->milli($row->getAttribute('held'))),
+                ...$this->valuation($this->milli($row->getAttribute('held')), $row->getAttribute('average_cost')),
                 'last_movement' => $row->getAttribute('last_movement') ? substr((string) $row->getAttribute('last_movement'), 0, 10) : null,
             ])->all(),
             'movements' => $movements->map(fn (StockMovement $row): array => $names($row) + [
@@ -177,6 +200,7 @@ class GodownStockController extends Controller
                 'movement_date' => $row->movement_date->format('Y-m-d'),
                 'direction' => $row->direction,
                 'quantity' => $this->quantity($this->milli($row->quantity)),
+                'unit_cost' => $row->unit_cost === null ? null : AccountBalance::amount(AccountBalance::cents($row->unit_cost)),
                 'notes' => $row->notes,
                 'entered_by' => $row->creator?->name,
                 'entered_at' => $row->created_at?->toIso8601String(),

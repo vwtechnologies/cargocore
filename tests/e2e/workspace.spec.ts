@@ -26,10 +26,10 @@ test("company and sub-company workflow preserves linked details", async ({
     await expect(
         page.getByRole("heading", { name: "Sub-Companies", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Add sub-company" }).click();
+    await page.getByRole("button", { name: "Add Group Company" }).click();
     const subDialog = page.getByRole("dialog", { name: "New company" });
     await expect(
-        subDialog.getByRole("heading", { name: "New Sub-Company" }),
+        subDialog.getByRole("heading", { name: "New Group Company" }),
     ).toBeVisible();
     await subDialog
         .getByRole("textbox", { name: "Name", exact: true })
@@ -40,7 +40,7 @@ test("company and sub-company workflow preserves linked details", async ({
         page.getByRole("heading", { name: "Browser Branch", exact: true }),
     ).toBeVisible();
     await page
-        .getByRole("button", { name: "Sub-company of Browser Test Company" })
+        .getByRole("button", { name: "Group company of Browser Test Company" })
         .click();
     await expect(
         page.getByRole("button", { name: "Browser Branch", exact: true }),

@@ -8,6 +8,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Companies | Short name | `companies.short_name` | text |
 | Companies | Type | `companies.type` | combobox |
 | Companies | Parent Company | `companies.parent_company_id` | reference |
+| Companies | Link to Parent | `companies.parent_link` | combobox |
 | Companies | NTN | `companies.ntn` | text |
 | Companies | STRN | `companies.strn` | text |
 | Companies | WeBOC ID | `companies.weboc_id` | text |

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
-import { api, dateTime, formatDate, params } from "../lib/api";
+import { api, dateTime, formatDate, money, params } from "../lib/api";
 import { ApiError, type PageResult } from "../lib/types";
 import { ErrorState, Modal, Spinner } from "./ui";
 import { ReferenceSelect } from "./ReferenceSelect";
@@ -20,13 +20,19 @@ type StockNames = {
     sub_item_name: string | null;
 };
 
-type Balance = StockNames & { quantity: string; last_movement: string | null };
+type Balance = StockNames & {
+    quantity: string;
+    last_movement: string | null;
+    average_cost: string | null;
+    value: string | null;
+};
 
 type Movement = StockNames & {
     id: number;
     movement_date: string;
     direction: "in" | "out";
     quantity: string;
+    unit_cost: string | null;
     notes: string | null;
     entered_by: string | null;
     entered_at: string | null;
@@ -59,6 +65,34 @@ function owner(row: StockNames): string {
         .join(" · ");
 }
 
+/**
+ * The value of each company's stock with a rate, in cents summed so totals never pick up rounding errors, as
+ * [company, "1234.50"] pairs.
+ */
+function companyStockValues(balances: Balance[]): [string, string][] {
+    const totals = new Map<string, bigint>();
+    for (const row of balances) {
+        if (row.value === null) continue;
+        const [whole, fraction = ""] = row.value.replace("-", "").split(".");
+        const cents =
+            BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+        const name = owner(row);
+        totals.set(
+            name,
+            (totals.get(name) ?? 0n) +
+                (row.value.startsWith("-") ? -cents : cents),
+        );
+    }
+    return [...totals].map(([name, cents]) => {
+        const negative = cents < 0n;
+        const size = negative ? -cents : cents;
+        return [
+            name,
+            `${negative ? "-" : ""}${size / 100n}.${String(size % 100n).padStart(2, "0")}`,
+        ];
+    });
+}
+
 function goods(row: StockNames): string {
     return [row.item_name, row.sub_item_name].filter(Boolean).join(" · ");
 }
@@ -79,6 +113,7 @@ export function GodownStock({ godownId }: { godownId: number }) {
             api<{ data: Stock }>(`/api/v1/godowns/${godownId}/stock`),
     });
     const data = stock.data?.data;
+    const companyValues = companyStockValues(data?.balances ?? []);
 
     return (
         <section className="company-card godown-stock-card" aria-label="Stock">
@@ -131,6 +166,10 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                             <th>Company</th>
                                             <th>Item · Sub-Item</th>
                                             <th className="numeric">Held</th>
+                                            <th className="numeric">
+                                                Avg Rate
+                                            </th>
+                                            <th className="numeric">Value</th>
                                             <th>Last Movement</th>
                                             {data.can_move && (
                                                 <th aria-label="Actions" />
@@ -146,6 +185,12 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                                 <td>{goods(row)}</td>
                                                 <td className="numeric">
                                                     {quantity(row.quantity)}
+                                                </td>
+                                                <td className="numeric">
+                                                    {money(row.average_cost)}
+                                                </td>
+                                                <td className="numeric">
+                                                    {money(row.value)}
                                                 </td>
                                                 <td>
                                                     {row.last_movement
@@ -174,6 +219,35 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                             </tr>
                                         ))}
                                     </tbody>
+                                    {companyValues.length > 0 && (
+                                        <tfoot>
+                                            {companyValues.map(
+                                                ([name, value]) => (
+                                                    <tr
+                                                        key={name}
+                                                        className="godown-stock-value-row"
+                                                    >
+                                                        <th
+                                                            scope="row"
+                                                            colSpan={4}
+                                                        >
+                                                            {name} · stock value
+                                                        </th>
+                                                        <td className="numeric">
+                                                            {money(value)}
+                                                        </td>
+                                                        <td
+                                                            colSpan={
+                                                                data.can_move
+                                                                    ? 2
+                                                                    : 1
+                                                            }
+                                                        />
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tfoot>
+                                    )}
                                 </table>
                             </div>
                         )}
@@ -196,6 +270,7 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                             <th className="numeric">
                                                 Quantity
                                             </th>
+                                            <th className="numeric">Rate</th>
                                             <th>Notes</th>
                                             <th>Entered</th>
                                         </tr>
@@ -224,6 +299,9 @@ export function GodownStock({ godownId }: { godownId: number }) {
                                                         ? "−"
                                                         : ""}
                                                     {quantity(row.quantity)}
+                                                </td>
+                                                <td className="numeric">
+                                                    {money(row.unit_cost)}
                                                 </td>
                                                 <td>{row.notes || "—"}</td>
                                                 <td>
@@ -286,6 +364,7 @@ function StockMovementForm({
         from ? balances.indexOf(from) : null,
     );
     const [amount, setAmount] = useState("");
+    const [rate, setRate] = useState("");
     const [notes, setNotes] = useState("");
     const [errors, setErrors] = useState<Record<string, string[]>>({});
 
@@ -331,6 +410,7 @@ function StockMovementForm({
                     item_id: itemId,
                     sub_item_id: subItemId,
                     quantity: amount.trim(),
+                    unit_cost: stockIn && rate.trim() ? rate.trim() : null,
                     notes: notes.trim() || null,
                 }),
             }),
@@ -488,6 +568,27 @@ function StockMovementForm({
                         />
                         {fieldError("quantity")}
                     </div>
+                    {stockIn && (
+                        <div className="field">
+                            <label htmlFor="stock-rate">Rate per unit</label>
+                            <input
+                                id="stock-rate"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="Optional, e.g. 70"
+                                value={rate}
+                                onChange={(event) =>
+                                    setRate(
+                                        event.target.value.replace(
+                                            /[^\d.]/g,
+                                            "",
+                                        ),
+                                    )
+                                }
+                            />
+                            {fieldError("unit_cost")}
+                        </div>
+                    )}
                     <div className="field">
                         <label htmlFor="stock-date">
                             Date <span className="required">*</span>

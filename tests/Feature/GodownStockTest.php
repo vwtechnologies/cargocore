@@ -69,4 +69,28 @@ class GodownStockTest extends ErpTestCase
             ->assertJsonPath('data.balances.0.quantity', '100')
             ->assertJsonPath('data.can_move', false);
     }
+
+    public function test_stock_in_keeps_a_rate_and_balances_show_each_companys_average_cost_and_value(): void
+    {
+        $this->administrator();
+        $godown = Godown::factory()->create();
+        $maaf = Company::factory()->create(['name' => 'Maaf']);
+        $hooper = Company::factory()->create(['name' => 'Hooper']);
+        $item = Item::factory()->create(['name' => 'Tea']);
+        $url = "/api/v1/godowns/{$godown->id}/stock-movements";
+
+        $this->postJson($url, $this->movement($maaf, $item, ['unit_cost' => '70']))->assertCreated();
+        $this->postJson($url, $this->movement($maaf, $item, ['quantity' => '50', 'unit_cost' => '73.5']))->assertCreated();
+        $this->postJson($url, $this->movement($hooper, $item, ['unit_cost' => '71']))->assertCreated();
+        $this->postJson($url, $this->movement($hooper, $item, ['direction' => 'out', 'quantity' => '40', 'unit_cost' => '99']))->assertCreated()
+            ->assertJsonPath('data.movements.0.unit_cost', null);
+        $this->postJson($url, $this->movement($maaf, $item, ['unit_cost' => '-1']))->assertUnprocessable()->assertJsonValidationErrors('unit_cost');
+
+        $balances = array_column($this->getJson("/api/v1/godowns/{$godown->id}/stock")->assertOk()->json('data.balances'), null, 'company_name');
+        $this->assertSame('71.17', $balances['Maaf']['average_cost']);
+        $this->assertSame('10675.50', $balances['Maaf']['value']);
+        $this->assertSame('71.00', $balances['Hooper']['average_cost']);
+        $this->assertSame('4260.00', $balances['Hooper']['value']);
+        $this->assertSame('60', $balances['Hooper']['quantity']);
+    }
 }

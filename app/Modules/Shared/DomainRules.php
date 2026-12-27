@@ -52,6 +52,19 @@ class DomainRules
                 self::fail('company_id', 'This company is already a trade party.');
             }
         }
+        if ($entity === 'companies') {
+            $parent = array_key_exists('parent_company_id', $data) ? $data['parent_company_id'] : $record?->getAttribute('parent_company_id');
+            $link = array_key_exists('parent_link', $data) ? $data['parent_link'] : $record?->getAttribute('parent_link');
+            if (empty($parent)) {
+                $data['parent_link'] = null;
+            } elseif (empty($link)) {
+                $data['parent_link'] = Company::GROUP;
+            } elseif (! in_array($link, Company::PARENT_LINKS, true)) {
+                self::fail('parent_link', 'Choose whether this is a group company or a linked company.');
+            } else {
+                $data['parent_link'] = $link;
+            }
+        }
         if ($entity === 'companies' && ! empty($data['parent_company_id'])) {
             $ancestor = (int) $data['parent_company_id'];
             $visited = $record ? [$record->id] : [];

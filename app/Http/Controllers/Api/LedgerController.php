@@ -31,7 +31,7 @@ class LedgerController extends Controller
     public const PER_PAGE = 100;
 
     /** Relations shown on each ledger row. */
-    private const ENTRY_RELATIONS = [
+    protected const ENTRY_RELATIONS = [
         'sender:id,name', 'receiver:id,name', 'creator:id,name', 'businessRole.businessType:id,name',
         'bankAccount:id,person_id,account_title,account_number,bank_branch_id', 'bankAccount.branch:id,bank_id', 'bankAccount.branch.bank:id,name',
         'partyBankAccount:id,account_title,account_number,bank_branch_id', 'partyBankAccount.branch:id,bank_id', 'partyBankAccount.branch.bank:id,name',
@@ -42,18 +42,18 @@ class LedgerController extends Controller
      * debit) is a credit and adds to the balance; money paid to the party (stored as the party's credit) is a debit
      * and takes from it.
      */
-    private const RECEIVED = "entry_type = 'debit'";
+    protected const RECEIVED = "entry_type = 'debit'";
 
-    private const PAID = "entry_type = 'credit'";
+    protected const PAID = "entry_type = 'credit'";
 
     /** The signed amount of an entry: money received adds to the balance, money paid takes from it. */
-    private const NET = 'CASE WHEN '.self::PAID.' THEN -amount ELSE amount END';
+    protected const NET = 'CASE WHEN '.self::PAID.' THEN -amount ELSE amount END';
 
     /** The SQL totals of the rows: their count, the money paid (debit) and the money received (credit). */
-    private const TOTALS = 'COUNT(*) AS `rows`, SUM(CASE WHEN '.self::PAID.' THEN amount ELSE 0 END) AS debit, SUM(CASE WHEN '.self::RECEIVED.' THEN amount ELSE 0 END) AS credit';
+    protected const TOTALS = 'COUNT(*) AS `rows`, SUM(CASE WHEN '.self::PAID.' THEN amount ELSE 0 END) AS debit, SUM(CASE WHEN '.self::RECEIVED.' THEN amount ELSE 0 END) AS credit';
 
     /** Columns the ledger can be sorted by, as SQL over the ledger rows. */
-    private const SORTS = [
+    protected const SORTS = [
         'date' => 'entry_date',
         'type' => 'CASE WHEN '.self::PAID." THEN 'debit' ELSE 'credit' END",
         'mode' => 'payment_mode',
@@ -156,7 +156,7 @@ class LedgerController extends Controller
      * @param  array<string, mixed>  $filters
      * @return Builder<LedgerEntry>
      */
-    private function filtered(Builder $query, array $filters): Builder
+    protected function filtered(Builder $query, array $filters): Builder
     {
         return $query
             ->when($filters['type'] ?? null, fn (Builder $rows, string $type) => $rows->where('entry_type', LedgerEntry::storedType($type)))
@@ -235,7 +235,7 @@ class LedgerController extends Controller
     /**
      * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, particulars: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
      */
-    private function entrySummary(LedgerEntry $entry): array
+    protected function entrySummary(LedgerEntry $entry): array
     {
         $received = $entry->entry_type === 'debit';
         $party = $received ? $entry->receiver : $entry->sender;
