@@ -38,6 +38,7 @@ class Appearance
         'page_background' => ['group' => 'theme', 'label' => 'Page Background', 'type' => 'color', 'default' => '#f7faf8'],
         'panel_background' => ['group' => 'theme', 'label' => 'Panel & Card Background', 'type' => 'color', 'default' => '#ffffff'],
         'header_background' => ['group' => 'theme', 'label' => 'Menu & Panel Header Background', 'type' => 'color', 'default' => '#002212'],
+        'header_text' => ['group' => 'theme', 'label' => 'Panel Header Text Colour', 'type' => 'color', 'default' => '#ffffff'],
         'border_color' => ['group' => 'theme', 'label' => 'Border Colour', 'type' => 'color', 'default' => '#e2e9e5'],
         'text_font' => ['group' => 'text', 'label' => 'Font', 'type' => 'font', 'default' => 'tahoma'],
         'text_size' => ['group' => 'text', 'label' => 'Font Size', 'type' => 'size', 'min' => 11, 'max' => 22, 'default' => 14],

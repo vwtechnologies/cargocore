@@ -9,6 +9,7 @@
     --line: #e5eae8;
     --muted: #79847f;
     --navigation-bg: #002212;
+    --header-text: #ffffff;
 }
 
 /* Design tokens: one type scale and one palette shared by every screen. */
@@ -3837,12 +3838,13 @@ body {
     padding: 0;
     font: inherit;
     font-size: var(--text-sm);
-    color: var(--brand);
+    color: color-mix(in srgb, var(--header-text) 78%, transparent);
     cursor: pointer;
     text-align: left;
 }
 
 .company-parent-link:hover {
+    color: var(--header-text);
     text-decoration: underline;
 }
 
@@ -3928,7 +3930,8 @@ body {
     align-items: center;
     justify-content: space-between;
     padding: 12px 22px;
-    background: #002212;
+    background: var(--navigation-bg);
+    color: var(--header-text);
     border-bottom: 1px solid #00160c;
     margin-bottom: 0;
 }
@@ -3943,6 +3946,9 @@ body {
     min-width: 0;
     overflow-wrap: anywhere;
 }
+.company-card-header .company-card-title {
+    color: var(--header-text);
+}
 
 .company-card-header-left {
     display: flex;
@@ -3953,17 +3959,17 @@ body {
 .company-sub-count-badge {
     font-size: var(--text-sm);
     font-weight: 500;
-    color: #e2ede7;
-    background: rgba(255, 255, 255, 0.12);
+    color: color-mix(in srgb, var(--header-text) 88%, transparent);
+    background: color-mix(in srgb, var(--header-text) 12%, transparent);
     padding: 2px 9px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid color-mix(in srgb, var(--header-text) 22%, transparent);
 }
 
 .company-readonly-badge {
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.12);
-    color: #f0fdf4;
+    border: 1px solid color-mix(in srgb, var(--header-text) 22%, transparent);
+    background: color-mix(in srgb, var(--header-text) 12%, transparent);
+    color: var(--header-text);
     font-size: var(--text-sm);
     padding: 3px 10px;
     border-radius: 14px;
@@ -3977,14 +3983,14 @@ body {
 }
 
 .company-card-header .btn-company-cancel {
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--header-text) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--header-text) 28%, transparent);
+    color: var(--header-text);
 }
 
 .company-card-header .btn-company-cancel:hover {
-    background: rgba(255, 255, 255, 0.24);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--header-text) 24%, transparent);
+    color: var(--header-text);
 }
 
 .company-card-body {
@@ -7171,6 +7177,9 @@ html[data-ap~="header-background"] .company-card-header {
         var(--ap-header-background) 75%,
         #000
     );
+}
+html[data-ap~="header-text"] {
+    --header-text: var(--ap-header-text);
 }
 html[data-ap~="border-color"] {
     --line: var(--ap-border-color);
@@ -10577,6 +10586,8 @@ fieldset.field {
 .company-link-badge.linked { color: var(--muted); background: var(--surface-subtle); border-style: dashed; }
 .company-ledger-link { font-size: var(--text-sm); font-weight: 600; color: var(--brand); text-decoration: none; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 8px; }
 .company-ledger-link:hover { background: var(--surface-muted); }
+.company-card-header .company-ledger-link { color: var(--header-text); border-color: color-mix(in srgb, var(--header-text) 35%, transparent); background: color-mix(in srgb, var(--header-text) 8%, transparent); }
+.company-card-header .company-ledger-link:hover { background: color-mix(in srgb, var(--header-text) 18%, transparent); }
 .company-ledger-note { margin: 0; padding: 12px 18px; color: var(--muted); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
 .company-ledger-table td.numeric, .company-ledger-table th.numeric { text-align: right; white-space: nowrap; }
 .company-ledger-name { display: inline-flex; align-items: center; gap: 8px; }
