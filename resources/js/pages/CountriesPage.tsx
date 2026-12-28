@@ -30,7 +30,7 @@ import {
 import { api, managementApi, params } from "../lib/api";
 import { ApiError } from "../lib/types";
 import type { PageResult, RecordData } from "../lib/types";
-import { Badge, Confirm, useDebounced } from "../components/ui";
+import { Badge, Confirm, Pagination, useDebounced } from "../components/ui";
 import {
     MasterDetailShell,
     type MasterColumn,
@@ -71,6 +71,7 @@ export function CountriesPage() {
     const [search, setSearch] = useState("");
     const [citySearch, setCitySearch] = useState("");
     const citySearchTerm = useDebounced(citySearch);
+    const [cityPage, setCityPage] = useState(1);
     const debouncedSearch = useDebounced(search);
     const [page, setPage] = useState(1);
 
@@ -188,15 +189,19 @@ export function CountriesPage() {
 
     // Query Cities for selected country
     const { data: citiesData, isLoading: isCitiesLoading } = useQuery({
-        queryKey: ["cities", selectedCountry?.id, citySearchTerm],
+        queryKey: ["cities", selectedCountry?.id, citySearchTerm, cityPage],
         queryFn: () =>
             managementApi<PageResult<RecordData>>(
-                `/api/v1/countries/${selectedCountry?.id}/cities?${params({ per_page: 100, search: citySearchTerm })}`,
+                `/api/v1/countries/${selectedCountry?.id}/cities?${params({ per_page: 25, page: cityPage, search: citySearchTerm })}`,
             ),
         enabled: !!selectedCountry?.id && !isCreating,
     });
 
     const cities = useMemo(() => citiesData?.data || [], [citiesData?.data]);
+    const cityPagination = citiesData?.meta;
+    useEffect(() => {
+        setCityPage(1);
+    }, [selectedCountry?.id, citySearchTerm]);
 
     // Sync formData with selected country
     useEffect(() => {
@@ -809,6 +814,14 @@ export function CountriesPage() {
                             return response.data;
                         }}
                     />
+                    {cityPagination && (
+                        <Pagination
+                            page={cityPage}
+                            last={cityPagination.last_page}
+                            total={cityPagination.total}
+                            onChange={setCityPage}
+                        />
+                    )}
                 </div>
             )}
 
