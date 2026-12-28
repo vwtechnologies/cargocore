@@ -1260,6 +1260,25 @@ tbody tr:hover {
     position: relative;
     cursor: pointer;
 }
+.tick-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    min-height: 40px;
+    align-items: center;
+}
+.tick-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: var(--text-sm);
+}
+.tick-option input {
+    accent-color: var(--brand);
+    width: 15px;
+    height: 15px;
+}
 .switch-row input {
     position: absolute;
     opacity: 0;

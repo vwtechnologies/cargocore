@@ -3,17 +3,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { formSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
 import { Check, History, Plus, Trash2, X } from "./icons";
 import { useDirtyForm, useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
-import { api, managementApi, endpoint } from "../lib/api";
+import { api, managementApi, endpoint, params } from "../lib/api";
 import { PendingChangeBanner, useWaitingChange } from "./PendingChangeBanner";
 import {
     ApiError,
     isPendingAuthorization,
     type Field,
+    type PageResult,
     type RecordData,
 } from "../lib/types";
 import { ReferenceSelect } from "./ReferenceSelect";
@@ -30,6 +31,15 @@ import {
     useBankAccount,
 } from "./ChequeFields";
 export type Parent = { entity: string; id: number };
+
+/** Bank account choices that must be one of their options, so they show as a select. */
+const SELECT_ONLY_FIELDS = ["sms_alert", "internet_banking_status"];
+/** The bank's own links an account's internet banking link can be picked from. */
+const BANK_LINK_KEYS = [
+    "website",
+    "internet_banking_url",
+    "corporate_banking_url",
+];
 
 /** A section made only of category switches; each switch names itself, so the field label above it is skipped. */
 function isToggleOnlyGroup(fields: [string, Field][]): boolean {
@@ -132,6 +142,23 @@ export function RecordForm({
             : values.person_id
               ? Number(values.person_id)
               : null;
+    const accountBank = useQuery({
+        queryKey: ["account-bank-links", values.bank_id],
+        queryFn: () =>
+            api<PageResult>(
+                `/api/v1/banks?${params({ context: "lookup", id: values.bank_id, include_inactive: 1 })}`,
+            ).then((page) => (page.data[0] as RecordData | undefined) ?? null),
+        enabled: isAccount && !!values.bank_id,
+        staleTime: 60_000,
+    });
+    const bankLinks = [
+        ...new Set(
+            BANK_LINK_KEYS.map((key) => accountBank.data?.[key]).filter(
+                (link): link is string =>
+                    typeof link === "string" && link !== "",
+            ),
+        ),
+    ];
     const accountGroup = (title: string, keys: string[]) => ({
         title,
         fields: keys
@@ -186,10 +213,34 @@ export function RecordForm({
                         "account_holder_cnic",
                         "authorized_signatory_name",
                         "authorized_signatory_cnic",
+                        "account_opening_date",
                     ]),
-                    accountGroup("Account Address & Mobile", [
+                    accountGroup("Address & Contact Numbers", [
                         "address",
                         "mobile_number",
+                        "mobile_number_2",
+                        "contact_number_1",
+                        "contact_number_2",
+                        "contact_number_3",
+                        "account_email",
+                    ]),
+                    accountGroup("SMS Numbers", [
+                        "sms_number_1",
+                        "sms_number_1_with_balance",
+                        "sms_number_2",
+                        "sms_number_2_with_balance",
+                    ]),
+                    accountGroup("Internet Banking", [
+                        "internet_banking_link_1",
+                        "internet_banking_link_2",
+                        "internet_banking_link_3",
+                        "internet_banking_username",
+                        "internet_banking_status",
+                        "internet_banking_types",
+                    ]),
+                    accountGroup("Activated Services", [
+                        "email_statement_periods",
+                        "sms_alert",
                     ]),
                     accountGroup("Categories", [
                         "is_our_account",
@@ -422,7 +473,12 @@ export function RecordForm({
                                             !values.bank_id) ||
                                         (entity === "people" &&
                                             key === "joining_date" &&
-                                            !values.is_employee)
+                                            !values.is_employee) ||
+                                        (isAccount &&
+                                            key.endsWith("_with_balance") &&
+                                            !values[
+                                                key.replace("_with_balance", "")
+                                            ])
                                     )
                                         return null;
                                     const inputId = `field-${entity}-${key}`;
@@ -699,6 +755,74 @@ export function RecordForm({
                                                         </label>
                                                     )}
                                                 />
+                                            ) : type === "list" &&
+                                              field.options?.length ? (
+                                                <Controller
+                                                    control={control}
+                                                    name={key}
+                                                    render={({ field: f }) => {
+                                                        const picked =
+                                                            (f.value ??
+                                                                []) as string[];
+                                                        return (
+                                                            <div
+                                                                className="tick-options"
+                                                                id={inputId}
+                                                            >
+                                                                {field.options!.map(
+                                                                    (
+                                                                        option,
+                                                                    ) => (
+                                                                        <label
+                                                                            key={
+                                                                                option
+                                                                            }
+                                                                            className="tick-option"
+                                                                        >
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={picked.includes(
+                                                                                    option,
+                                                                                )}
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    f.onChange(
+                                                                                        e
+                                                                                            .target
+                                                                                            .checked
+                                                                                            ? field.options!.filter(
+                                                                                                  (
+                                                                                                      o,
+                                                                                                  ) =>
+                                                                                                      o ===
+                                                                                                          option ||
+                                                                                                      picked.includes(
+                                                                                                          o,
+                                                                                                      ),
+                                                                                              )
+                                                                                            : picked.filter(
+                                                                                                  (
+                                                                                                      o,
+                                                                                                  ) =>
+                                                                                                      o !==
+                                                                                                      option,
+                                                                                              ),
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <span>
+                                                                                {
+                                                                                    option
+                                                                                }
+                                                                            </span>
+                                                                        </label>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    }}
+                                                />
                                             ) : type === "list" ? (
                                                 <Controller
                                                     control={control}
@@ -725,6 +849,55 @@ export function RecordForm({
                                                     {...register(key)}
                                                     maxLength={field.max}
                                                 />
+                                            ) : type === "combobox" &&
+                                              isAccount &&
+                                              SELECT_ONLY_FIELDS.includes(
+                                                  key,
+                                              ) ? (
+                                                <select
+                                                    id={inputId}
+                                                    {...register(key)}
+                                                >
+                                                    <option value="">—</option>
+                                                    {field.options?.map((o) => (
+                                                        <option
+                                                            key={o}
+                                                            value={o}
+                                                        >
+                                                            {o}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : isAccount &&
+                                              key.startsWith(
+                                                  "internet_banking_link_",
+                                              ) ? (
+                                                <>
+                                                    <input
+                                                        id={inputId}
+                                                        type="url"
+                                                        list={`options-${key}`}
+                                                        placeholder={
+                                                            bankLinks.length
+                                                                ? "Pick from the bank's links or type one"
+                                                                : undefined
+                                                        }
+                                                        maxLength={field.max}
+                                                        {...register(key)}
+                                                    />
+                                                    <datalist
+                                                        id={`options-${key}`}
+                                                    >
+                                                        {bankLinks.map(
+                                                            (link) => (
+                                                                <option
+                                                                    key={link}
+                                                                    value={link}
+                                                                />
+                                                            ),
+                                                        )}
+                                                    </datalist>
+                                                </>
                                             ) : type === "combobox" ? (
                                                 <>
                                                     <input

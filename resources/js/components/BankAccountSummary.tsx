@@ -114,6 +114,12 @@ function withCode(name: unknown, code: unknown): string {
     return code ? `${label} (${String(code)})` : label;
 }
 
+/** An SMS number, marked when its alerts carry the balance. */
+function smsNumber(number: unknown, withBalance: unknown): string {
+    const text = display(number);
+    return number && withBalance ? `${text} (with balance)` : text;
+}
+
 /** Read-only view of one record from the unified bank account register. */
 export function BankAccountSummary({ record }: { record: RecordData }) {
     const rows: [string, ReactNode, string?][] = [
@@ -141,8 +147,32 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
             display(record.authorized_signatory_cnic),
             "code-value",
         ],
+        ["Account Opening Date", display(record.account_opening_date)],
         ["Account Address", display(record.address)],
-        ["Account Mobile Number", display(record.mobile_number), "code-value"],
+        ["Mobile Number 1", display(record.mobile_number), "code-value"],
+        ["Mobile Number 2", display(record.mobile_number_2), "code-value"],
+        ["Contact Number 1", display(record.contact_number_1), "code-value"],
+        ["Contact Number 2", display(record.contact_number_2), "code-value"],
+        ["Contact Number 3", display(record.contact_number_3), "code-value"],
+        ["Account Email", display(record.account_email)],
+        [
+            "SMS Number 1",
+            smsNumber(record.sms_number_1, record.sms_number_1_with_balance),
+            "code-value",
+        ],
+        [
+            "SMS Number 2",
+            smsNumber(record.sms_number_2, record.sms_number_2_with_balance),
+            "code-value",
+        ],
+        ["Internet Banking Link 1", display(record.internet_banking_link_1)],
+        ["Internet Banking Link 2", display(record.internet_banking_link_2)],
+        ["Internet Banking Link 3", display(record.internet_banking_link_3)],
+        ["Login Username", display(record.internet_banking_username)],
+        ["Internet Banking", display(record.internet_banking_status)],
+        ["Internet Banking Type", display(record.internet_banking_types)],
+        ["Email Statement Period", display(record.email_statement_periods)],
+        ["SMS Alert", display(record.sms_alert)],
         ["Linked Person", display(record.person_name)],
         ["Opening Balance Date", display(record.opening_balance_date)],
         ["Opening Balance", money(record.opening_balance)],

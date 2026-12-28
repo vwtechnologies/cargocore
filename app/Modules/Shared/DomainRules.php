@@ -175,6 +175,20 @@ class DomainRules
             if ($value('is_employee') && ! $value('person_id')) {
                 self::fail('person_id', 'Link the employee this account belongs to.');
             }
+            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES] as $key => $options) {
+                if (! empty($data[$key]) && ! in_array($data[$key], $options, true)) {
+                    self::fail($key, 'Select one of: '.implode(', ', $options).'.');
+                }
+            }
+            foreach ([1, 2] as $smsSlot) {
+                if (blank($value("sms_number_{$smsSlot}")) && (array_key_exists("sms_number_{$smsSlot}", $data) || array_key_exists("sms_number_{$smsSlot}_with_balance", $data))) {
+                    $data["sms_number_{$smsSlot}_with_balance"] = false;
+                }
+            }
+            $bankingLinks = array_values(array_filter(array_map(fn (string $key): string => strtolower(rtrim(trim((string) $value($key)), '/')), PersonBankAccount::BANKING_LINKS)));
+            if (count($bankingLinks) !== count(array_unique($bankingLinks))) {
+                self::fail('internet_banking_link_2', 'Each internet banking link must be different.');
+            }
             if (! empty($data['person_id']) && ((int) $data['person_id'] !== (int) $record?->person_id || (empty($data['account_holder_name']) && empty($data['account_holder_cnic'])))) {
                 $person = Person::findOrFail($data['person_id']);
                 $data['account_holder_name'] = ($data['account_holder_name'] ?? null) ?: $person->name;

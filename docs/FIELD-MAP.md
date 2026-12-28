@@ -191,7 +191,25 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
-| Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
+| Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
+| Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |
+| Bank accounts | Contact number 1 | `person_bank_accounts.contact_number_1` | text |
+| Bank accounts | Contact number 2 | `person_bank_accounts.contact_number_2` | text |
+| Bank accounts | Contact number 3 | `person_bank_accounts.contact_number_3` | text |
+| Bank accounts | Account email address | `person_bank_accounts.account_email` | email |
+| Bank accounts | Account opening date | `person_bank_accounts.account_opening_date` | date |
+| Bank accounts | SMS number 1 | `person_bank_accounts.sms_number_1` | text |
+| Bank accounts | SMS 1 with balance | `person_bank_accounts.sms_number_1_with_balance` | boolean |
+| Bank accounts | SMS number 2 | `person_bank_accounts.sms_number_2` | text |
+| Bank accounts | SMS 2 with balance | `person_bank_accounts.sms_number_2_with_balance` | boolean |
+| Bank accounts | Internet banking link 1 | `person_bank_accounts.internet_banking_link_1` | url |
+| Bank accounts | Internet banking link 2 | `person_bank_accounts.internet_banking_link_2` | url |
+| Bank accounts | Internet banking link 3 | `person_bank_accounts.internet_banking_link_3` | url |
+| Bank accounts | Login username | `person_bank_accounts.internet_banking_username` | text |
+| Bank accounts | Internet banking | `person_bank_accounts.internet_banking_status` | combobox |
+| Bank accounts | Internet banking type | `person_bank_accounts.internet_banking_types` | list |
+| Bank accounts | Email statement period | `person_bank_accounts.email_statement_periods` | list |
+| Bank accounts | SMS alert | `person_bank_accounts.sms_alert` | combobox |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
 | Bank accounts | A/C currency | `person_bank_accounts.currency` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |
@@ -220,7 +238,25 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
-| Bank accounts | Account mobile number | `person_bank_accounts.mobile_number` | text |
+| Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
+| Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |
+| Bank accounts | Contact number 1 | `person_bank_accounts.contact_number_1` | text |
+| Bank accounts | Contact number 2 | `person_bank_accounts.contact_number_2` | text |
+| Bank accounts | Contact number 3 | `person_bank_accounts.contact_number_3` | text |
+| Bank accounts | Account email address | `person_bank_accounts.account_email` | email |
+| Bank accounts | Account opening date | `person_bank_accounts.account_opening_date` | date |
+| Bank accounts | SMS number 1 | `person_bank_accounts.sms_number_1` | text |
+| Bank accounts | SMS 1 with balance | `person_bank_accounts.sms_number_1_with_balance` | boolean |
+| Bank accounts | SMS number 2 | `person_bank_accounts.sms_number_2` | text |
+| Bank accounts | SMS 2 with balance | `person_bank_accounts.sms_number_2_with_balance` | boolean |
+| Bank accounts | Internet banking link 1 | `person_bank_accounts.internet_banking_link_1` | url |
+| Bank accounts | Internet banking link 2 | `person_bank_accounts.internet_banking_link_2` | url |
+| Bank accounts | Internet banking link 3 | `person_bank_accounts.internet_banking_link_3` | url |
+| Bank accounts | Login username | `person_bank_accounts.internet_banking_username` | text |
+| Bank accounts | Internet banking | `person_bank_accounts.internet_banking_status` | combobox |
+| Bank accounts | Internet banking type | `person_bank_accounts.internet_banking_types` | list |
+| Bank accounts | Email statement period | `person_bank_accounts.email_statement_periods` | list |
+| Bank accounts | SMS alert | `person_bank_accounts.sms_alert` | combobox |
 | Bank accounts | Account type | `person_bank_accounts.account_type` | combobox |
 | Bank accounts | A/C currency | `person_bank_accounts.currency` | combobox |
 | Bank accounts | Cheque | `person_bank_accounts.is_cheque` | boolean |

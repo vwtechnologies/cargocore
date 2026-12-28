@@ -16,6 +16,7 @@ const abbreviations = new Set([
     "TT",
     "RTT",
     "DOB",
+    "SMS",
 ]);
 
 export function titleCaseLabel(value: string): string {
