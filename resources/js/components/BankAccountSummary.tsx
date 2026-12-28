@@ -120,63 +120,167 @@ function smsNumber(number: unknown, withBalance: unknown): string {
     return number && withBalance ? `${text} (with balance)` : text;
 }
 
-/** Read-only view of one record from the unified bank account register. */
+type SummaryRow = [label: string, value: ReactNode, className?: string];
+
+/** Whether a shown value is blank, so its row can be left out of the view. */
+function isBlank(value: ReactNode): boolean {
+    return value === "" || value === "—" || value === null;
+}
+
+/**
+ * Read-only view of one record from the unified bank account register. Rows are grouped like the form
+ * and blank details are left out, so only what was filled in shows; the account's key details always show.
+ */
 export function BankAccountSummary({ record }: { record: RecordData }) {
-    const rows: [string, ReactNode, string?][] = [
+    const sections: [title: string, rows: SummaryRow[], always?: string[]][] = [
         [
-            "Country / City",
-            `${display(record.country_name)} / ${display(record.city_name)}`,
-        ],
-        ["Bank", withCode(record.bank_name, record.bank_code)],
-        ["Branch", withCode(record.branch_name, record.branch_code)],
-        ["Account Number", display(record.account_number), "code-value"],
-        ["IBAN", display(record.iban), "code-value"],
-        ["Account Title", display(record.account_title)],
-        ["Short Title", display(record.short_title)],
-        ["Account Type", display(record.account_type)],
-        ["Status", record.status === false ? "Inactive" : "Active"],
-        ["Account Holder", display(record.account_holder_name)],
-        [
-            "Holder CNIC / NIC",
-            display(record.account_holder_cnic),
-            "code-value",
-        ],
-        ["Authorized Signatory", display(record.authorized_signatory_name)],
-        [
-            "Signatory CNIC",
-            display(record.authorized_signatory_cnic),
-            "code-value",
-        ],
-        ["Account Opening Date", display(record.account_opening_date)],
-        ["Account Address", display(record.address)],
-        ["Mobile Number 1", display(record.mobile_number), "code-value"],
-        ["Mobile Number 2", display(record.mobile_number_2), "code-value"],
-        ["Contact Number 1", display(record.contact_number_1), "code-value"],
-        ["Contact Number 2", display(record.contact_number_2), "code-value"],
-        ["Contact Number 3", display(record.contact_number_3), "code-value"],
-        ["Account Email", display(record.account_email)],
-        [
-            "SMS Number 1",
-            smsNumber(record.sms_number_1, record.sms_number_1_with_balance),
-            "code-value",
+            "Account",
+            [
+                ["Bank", withCode(record.bank_name, record.bank_code)],
+                ["Branch", withCode(record.branch_name, record.branch_code)],
+                [
+                    "Country / City",
+                    [record.country_name, record.city_name]
+                        .filter(Boolean)
+                        .join(" / "),
+                ],
+                [
+                    "Account Number",
+                    display(record.account_number),
+                    "code-value",
+                ],
+                ["IBAN", display(record.iban), "code-value"],
+                ["Account Title", display(record.account_title)],
+                ["Short Title", display(record.short_title)],
+                ["Account Type", display(record.account_type)],
+                ["Status", record.status === false ? "Inactive" : "Active"],
+                ["Account Opening Date", display(record.account_opening_date)],
+                ["Linked Person", display(record.person_name)],
+            ],
+            ["Bank", "Branch", "Account Number", "Account Title"],
         ],
         [
-            "SMS Number 2",
-            smsNumber(record.sms_number_2, record.sms_number_2_with_balance),
-            "code-value",
+            "Holder & Signatory",
+            [
+                ["Account Holder", display(record.account_holder_name)],
+                [
+                    "Holder CNIC / NIC",
+                    display(record.account_holder_cnic),
+                    "code-value",
+                ],
+                [
+                    "Authorized Signatory",
+                    display(record.authorized_signatory_name),
+                ],
+                [
+                    "Signatory CNIC",
+                    display(record.authorized_signatory_cnic),
+                    "code-value",
+                ],
+            ],
         ],
-        ["Internet Banking Link 1", display(record.internet_banking_link_1)],
-        ["Internet Banking Link 2", display(record.internet_banking_link_2)],
-        ["Internet Banking Link 3", display(record.internet_banking_link_3)],
-        ["Login Username", display(record.internet_banking_username)],
-        ["Internet Banking", display(record.internet_banking_status)],
-        ["Internet Banking Type", display(record.internet_banking_types)],
-        ["Email Statement Period", display(record.email_statement_periods)],
-        ["SMS Alert", display(record.sms_alert)],
-        ["Linked Person", display(record.person_name)],
-        ["Opening Balance Date", display(record.opening_balance_date)],
-        ["Opening Balance", money(record.opening_balance)],
+        [
+            "Address & Contact Numbers",
+            [
+                ["Account Address", display(record.address)],
+                [
+                    "Mobile Number 1",
+                    display(record.mobile_number),
+                    "code-value",
+                ],
+                [
+                    "Mobile Number 2",
+                    display(record.mobile_number_2),
+                    "code-value",
+                ],
+                [
+                    "Contact Number 1",
+                    display(record.contact_number_1),
+                    "code-value",
+                ],
+                [
+                    "Contact Number 2",
+                    display(record.contact_number_2),
+                    "code-value",
+                ],
+                [
+                    "Contact Number 3",
+                    display(record.contact_number_3),
+                    "code-value",
+                ],
+                ["Account Email", display(record.account_email)],
+                [
+                    "SMS Number 1",
+                    smsNumber(
+                        record.sms_number_1,
+                        record.sms_number_1_with_balance,
+                    ),
+                    "code-value",
+                ],
+                [
+                    "SMS Number 2",
+                    smsNumber(
+                        record.sms_number_2,
+                        record.sms_number_2_with_balance,
+                    ),
+                    "code-value",
+                ],
+            ],
+        ],
+        [
+            "Internet Banking & Services",
+            [
+                [
+                    "Internet Banking Link 1",
+                    display(record.internet_banking_link_1),
+                ],
+                [
+                    "Internet Banking Link 2",
+                    display(record.internet_banking_link_2),
+                ],
+                [
+                    "Internet Banking Link 3",
+                    display(record.internet_banking_link_3),
+                ],
+                ["Login Username", display(record.internet_banking_username)],
+                ["Internet Banking", display(record.internet_banking_status)],
+                [
+                    "Internet Banking Type",
+                    display(record.internet_banking_types),
+                ],
+                [
+                    "Email Statement Period",
+                    display(record.email_statement_periods),
+                ],
+                ["SMS Alert", display(record.sms_alert)],
+            ],
+        ],
+        [
+            "Opening Balance",
+            [
+                ["Opening Balance", money(record.opening_balance)],
+                ["Opening Balance Date", display(record.opening_balance_date)],
+            ],
+        ],
     ];
+    const shown = sections
+        .map(
+            ([title, rows, always = []]) =>
+                [
+                    title,
+                    rows
+                        .map(([label, value, className]): SummaryRow => [
+                            label,
+                            isBlank(value) ? "—" : value,
+                            className,
+                        ])
+                        .filter(
+                            ([label, value]) =>
+                                always.includes(label) || !isBlank(value),
+                        ),
+                ] as const,
+        )
+        .filter(([, rows]) => rows.length > 0);
     return (
         <div className="bank-account-summary">
             <div className="bank-account-categories">
@@ -216,14 +320,23 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     </dl>
                 </section>
             )}
-            <dl className="detail-grid">
-                {rows.map(([label, value, className]) => (
-                    <div key={label}>
-                        <dt>{label}</dt>
-                        <dd className={className}>{value}</dd>
-                    </div>
-                ))}
-            </dl>
+            {shown.map(([title, rows]) => (
+                <section
+                    key={title}
+                    className="bank-account-summary-section"
+                    aria-label={title}
+                >
+                    <h4>{title}</h4>
+                    <dl className="detail-grid">
+                        {rows.map(([label, value, className]) => (
+                            <div key={label}>
+                                <dt>{label}</dt>
+                                <dd className={className}>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+            ))}
         </div>
     );
 }

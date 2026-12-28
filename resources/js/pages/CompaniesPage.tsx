@@ -582,6 +582,9 @@ export function CompaniesPage() {
     return (
         <div
             className={`company-page-container ${recordOpen ? "record-form-mode" : "record-table-mode"}`}
+            data-view-mode={
+                (recordOpen && !isEditing && !isCreating) || undefined
+            }
             ref={shortcutScope}
         >
             {/* Top Page Header */}

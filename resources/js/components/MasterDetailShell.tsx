@@ -531,6 +531,9 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
     return (
         <div
             className={`company-page-container ${pageFormOpen ? "record-form-mode" : "record-table-mode"}`}
+            data-view-mode={
+                (pageFormOpen && !isEditing && !isCreating) || undefined
+            }
             ref={shortcutScope}
         >
             {/* Top Page Header (Uniform across all pages) */}
@@ -1059,6 +1062,9 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
                     <div
                         ref={modalShortcutScope}
                         className="record-form-modal"
+                        data-view-mode={
+                            (!isEditing && !isCreating) || undefined
+                        }
                         onKeyDown={handleEnterNav}
                     >
                         {children}

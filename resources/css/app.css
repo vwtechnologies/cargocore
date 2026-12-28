@@ -10604,26 +10604,244 @@ fieldset.field {
 }
 
 /* Group or linked sub-companies, and the company ledger that rolls group companies up into their parent. */
-.subcompany-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.company-link-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--text-xs, 11px); font-weight: 600; border: 1px solid var(--line-strong); white-space: nowrap; }
-.company-link-badge.group { color: var(--brand); background: var(--surface-muted); }
-.company-link-badge.linked { color: var(--muted); background: var(--surface-subtle); border-style: dashed; }
-.company-ledger-link { font-size: var(--text-sm); font-weight: 600; color: var(--brand); text-decoration: none; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 8px; }
-.company-ledger-link:hover { background: var(--surface-muted); }
-.company-card-header .company-ledger-link { color: var(--header-text); border-color: color-mix(in srgb, var(--header-text) 35%, transparent); background: color-mix(in srgb, var(--header-text) 8%, transparent); }
-.company-card-header .company-ledger-link:hover { background: color-mix(in srgb, var(--header-text) 18%, transparent); }
-.company-ledger-note { margin: 0; padding: 12px 18px; color: var(--muted); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
-.company-ledger-table td.numeric, .company-ledger-table th.numeric { text-align: right; white-space: nowrap; }
-.company-ledger-name { display: inline-flex; align-items: center; gap: 8px; }
-.company-ledger-name a { color: var(--ink); font-weight: 600; text-decoration: none; }
-.company-ledger-name a:hover { text-decoration: underline; }
-.company-ledger-main td { background: var(--surface-subtle); }
-.company-ledger-linked td { color: var(--muted); }
-.company-ledger-linked .company-ledger-name a { color: var(--muted); font-weight: 500; }
-.company-ledger-total th, .company-ledger-total td { border-top: 2px solid var(--line-strong); font-weight: 700; text-align: right; }
-.company-ledger-total th { text-align: left; }
-.company-ledger-include { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
-.company-ledger-pages { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 16px; font-size: var(--text-sm); }
-.negative-amount { color: var(--danger); }
-.godown-stock-value-row th { text-align: right; font-weight: 600; color: var(--muted); }
-.godown-stock-value-row td { font-weight: 700; }
+.subcompany-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.company-link-badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--text-xs, 11px);
+    font-weight: 600;
+    border: 1px solid var(--line-strong);
+    white-space: nowrap;
+}
+.company-link-badge.group {
+    color: var(--brand);
+    background: var(--surface-muted);
+}
+.company-link-badge.linked {
+    color: var(--muted);
+    background: var(--surface-subtle);
+    border-style: dashed;
+}
+.company-ledger-link {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--brand);
+    text-decoration: none;
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+}
+.company-ledger-link:hover {
+    background: var(--surface-muted);
+}
+.company-card-header .company-ledger-link {
+    color: var(--header-text);
+    border-color: color-mix(in srgb, var(--header-text) 35%, transparent);
+    background: color-mix(in srgb, var(--header-text) 8%, transparent);
+}
+.company-card-header .company-ledger-link:hover {
+    background: color-mix(in srgb, var(--header-text) 18%, transparent);
+}
+.company-ledger-note {
+    margin: 0;
+    padding: 12px 18px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    border-bottom: 1px solid var(--line);
+}
+.company-ledger-table td.numeric,
+.company-ledger-table th.numeric {
+    text-align: right;
+    white-space: nowrap;
+}
+.company-ledger-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.company-ledger-name a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+.company-ledger-name a:hover {
+    text-decoration: underline;
+}
+.company-ledger-main td {
+    background: var(--surface-subtle);
+}
+.company-ledger-linked td {
+    color: var(--muted);
+}
+.company-ledger-linked .company-ledger-name a {
+    color: var(--muted);
+    font-weight: 500;
+}
+.company-ledger-total th,
+.company-ledger-total td {
+    border-top: 2px solid var(--line-strong);
+    font-weight: 700;
+    text-align: right;
+}
+.company-ledger-total th {
+    text-align: left;
+}
+.company-ledger-include {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+}
+.company-ledger-pages {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    font-size: var(--text-sm);
+}
+.negative-amount {
+    color: var(--danger);
+}
+.godown-stock-value-row th {
+    text-align: right;
+    font-weight: 600;
+    color: var(--muted);
+}
+.godown-stock-value-row td {
+    font-weight: 700;
+}
+
+/*
+ * Read-only views. A record that is open but not being edited shows its values as plain text
+ * under their labels, not as empty-looking input boxes, and the fields sit closer together.
+ */
+html
+    [data-view-mode]
+    :is(.field, .company-field)
+    :is(
+        input[readonly]:not([type="checkbox"], [type="radio"], [type="file"]),
+        textarea[readonly],
+        select:disabled,
+        .person-readonly-value,
+        .searchable-select-trigger.is-readonly,
+        .select-button[aria-readonly="true"]
+    ) {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    min-height: 22px !important;
+    height: auto;
+    color: var(--ink) !important;
+    font-weight: 500;
+    opacity: 1;
+    cursor: default;
+    resize: none;
+    appearance: none;
+    -webkit-appearance: none;
+}
+[data-view-mode]
+    :is(.field, .company-field)
+    :is(input[readonly], textarea[readonly])::placeholder {
+    color: transparent;
+}
+[data-view-mode] :is(.field, .company-field) textarea[readonly] {
+    min-height: 22px;
+    field-sizing: content;
+}
+[data-view-mode] .date-input[data-disabled] > input[type="text"] {
+    padding-right: 0;
+}
+[data-view-mode] .date-input[data-disabled] > .date-input-button,
+[data-view-mode]
+    :is(
+        .searchable-select-trigger.is-readonly,
+        .select-button[aria-readonly="true"]
+    )
+    > svg:last-child {
+    display: none;
+}
+/* An empty value reads as a dash, the same as the other read-only views. */
+[data-view-mode]
+    :is(.field, .company-field):has(
+        > input[readonly][value=""]:not([type="hidden"])
+    )::after {
+    content: "—";
+    color: var(--text-muted);
+    line-height: 22px;
+}
+[data-view-mode]
+    :is(.field, .company-field)
+    > input[readonly][value=""]:not([type="hidden"]) {
+    display: none;
+}
+[data-view-mode] :is(.field, .company-field) {
+    gap: 2px;
+}
+[data-view-mode] :is(label, legend) :is(.req-star, .required-star, .required) {
+    display: none;
+}
+[data-view-mode] :is(.field, .company-field) > .field-hint {
+    display: none;
+}
+[data-view-mode] .company-toggle-switch {
+    min-height: 22px;
+}
+[data-view-mode]
+    :is(
+        .company-fields-grid,
+        .bank-fields-grid,
+        .person-fields-grid,
+        .form-grid,
+        .company-profile-fields,
+        .marka-fields-grid
+    ) {
+    row-gap: 12px;
+}
+
+/* Label-and-value lists read as compact rows: the label on the left, its value beside it. */
+.detail-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 0 32px;
+    padding: 10px 18px 14px;
+}
+.detail-grid > div {
+    display: grid;
+    grid-template-columns: minmax(110px, 42%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+}
+.detail-grid dt {
+    margin-bottom: 0;
+}
+.detail-grid dd {
+    min-height: 0;
+}
+.detail-grid .span-two {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(110px, calc((100% - 32px) / 2 * 0.42)) minmax(
+            0,
+            1fr
+        );
+}
+.bank-account-summary-section > h4 {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    color: var(--brand);
+    font-size: var(--text-sm);
+}
+.bank-account-summary-section > .detail-grid {
+    padding: 0 0 4px;
+}
