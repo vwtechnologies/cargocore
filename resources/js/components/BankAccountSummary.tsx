@@ -283,12 +283,11 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
         .filter(([, rows]) => rows.length > 0);
     return (
         <div className="bank-account-summary">
-            <div className="bank-account-categories">
-                <CategoryBadges
-                    keys={accountCategoryKeys(record)}
-                    empty="No category selected"
-                />
-            </div>
+            {accountCategoryKeys(record).length > 0 && (
+                <div className="bank-account-categories">
+                    <CategoryBadges keys={accountCategoryKeys(record)} />
+                </div>
+            )}
             {!!record.company_id && (
                 <section
                     className="bank-account-company"

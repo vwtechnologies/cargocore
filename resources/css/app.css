@@ -6329,6 +6329,10 @@ select,
 .bank-account-summary > .detail-grid {
     padding: 4px 0;
 }
+/* Inside a card the card body already pads the summary. */
+.company-card-body > .bank-account-summary {
+    padding: 0;
+}
 .bank-account-categories {
     display: flex;
     flex-wrap: wrap;
@@ -10844,4 +10848,134 @@ html
 }
 .bank-account-summary-section > .detail-grid {
     padding: 0 0 4px;
+}
+
+/*
+ * Read-only record pages use the same compact rows as the bank account view: the label on the
+ * left, its value beside it, a thin line under each, and empty text fields left out.
+ */
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    ) {
+    display: grid !important;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(100%, 340px), 1fr)
+    ) !important;
+    gap: 0 32px !important;
+    align-items: start;
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    > :is(.field, .company-field, .company-toggle-row, .field-gate),
+[data-view-mode] .field-gate > :is(.field, .company-field) {
+    grid-column: auto !important;
+    flex: none;
+    min-width: 0;
+    margin: 0;
+}
+[data-view-mode] .field-gate {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    :is(.field, .company-field, .company-toggle-row):not(
+        .editable-detail-table *
+    ) {
+    display: grid;
+    grid-template-columns: minmax(110px, 42%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    :is(.field, .company-field, .company-toggle-row)
+    > :not(label, legend, .company-toggle-label, .company-field-label) {
+    grid-column: 2;
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    :is(.field, .company-field, .company-toggle-row)
+    > :is(label, legend, .company-toggle-label, .company-field-label) {
+    grid-column: 1;
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    :is(.field, .company-field, .company-toggle-row)
+    :is(
+        input,
+        textarea,
+        select,
+        .person-readonly-value,
+        .company-toggle-switch,
+        .reference-value
+    ) {
+    font-size: var(--text-sm) !important;
+    line-height: 20px;
+    min-height: 20px !important;
+}
+[data-view-mode]
+    :is(
+        .bank-fields-grid,
+        .person-fields-grid,
+        .company-profile-fields,
+        .marka-fields-grid,
+        .country-fields-grid,
+        .role-name-fields
+    )
+    :is(.field, .company-field):has(
+        > input[readonly][value=""]:not([type="hidden"]),
+        > .date-input > input[type="text"][readonly][value=""]
+    ) {
+    display: none;
 }

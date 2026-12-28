@@ -539,25 +539,23 @@ function UserForm({
                                 )}
                                 {error("person_id")}
                             </div>
-                            <div className="company-field">
-                                <label>Link Action</label>
-                                <button
-                                    type="button"
-                                    className="btn secondary"
-                                    disabled={
-                                        !editing ||
-                                        !canLink ||
-                                        !values.person_id
-                                    }
-                                    onClick={() => {
-                                        update("person_id", null);
-                                        setLinkEnabled(false);
-                                    }}
-                                >
-                                    <X className="mobile-action-icon" /> Unlink
-                                    person
-                                </button>
-                            </div>
+                            {editing && (
+                                <div className="company-field">
+                                    <label>Link Action</label>
+                                    <button
+                                        type="button"
+                                        className="btn secondary"
+                                        disabled={!canLink || !values.person_id}
+                                        onClick={() => {
+                                            update("person_id", null);
+                                            setLinkEnabled(false);
+                                        }}
+                                    >
+                                        <X className="mobile-action-icon" />{" "}
+                                        Unlink person
+                                    </button>
+                                </div>
+                            )}
                             {editing && (
                                 <>
                                     <div className="company-field">
