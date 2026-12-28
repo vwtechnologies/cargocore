@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditEvent;
 use App\Models\BankBranch;
+use App\Models\Person;
 use Tests\ErpTestCase;
 
 class BankAccountServicesTest extends ErpTestCase
@@ -51,6 +52,23 @@ class BankAccountServicesTest extends ErpTestCase
             ->assertJsonPath('data.email_statement_periods', ['Monthly', 'Yearly'])
             ->assertJsonPath('data.internet_banking_status', 'Activated')
             ->assertJsonPath('data.sms_alert', 'All Transactions');
+    }
+
+    public function test_the_holder_cnic_and_name_come_from_the_linked_person(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        $person = Person::factory()->create(['name' => 'Haji Liaqat Ali', 'cnic' => '3520212345671']);
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['person_id' => $person->id, 'account_holder_cnic' => '4210199999991']));
+        $this->assertSame('3520212345671', $account['account_holder_cnic']);
+        $this->assertSame('Haji Liaqat Ali', $account['account_holder_name']);
+
+        $this->putJson("/api/v1/bank-accounts/{$account['id']}", $this->accountFields($branch, ['person_id' => $person->id, 'account_holder_name' => 'Liaqat Ali', 'account_holder_cnic' => '4210199999991', 'version' => $account['version']]))
+            ->assertOk()->assertJsonPath('data.account_holder_cnic', '3520212345671')->assertJsonPath('data.account_holder_name', 'Liaqat Ali');
+
+        $withoutCnic = Person::factory()->create(['cnic' => null]);
+        $typed = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => '777', 'person_id' => $withoutCnic->id, 'account_holder_cnic' => '4210199999991']));
+        $this->assertSame('4210199999991', $typed['account_holder_cnic']);
     }
 
     public function test_service_choices_must_be_from_their_options(): void

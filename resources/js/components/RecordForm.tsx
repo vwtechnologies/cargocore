@@ -21,6 +21,7 @@ import { ReferenceSelect } from "./ReferenceSelect";
 import { DateInput } from "./DateInput";
 import { SavedValuePicker } from "./SavedValuePicker";
 import { RepeatableValues } from "./RepeatableValues";
+import { OptionSelect } from "./OptionSelect";
 import { ErrorState, Spinner, Modal } from "./ui";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import {
@@ -32,8 +33,21 @@ import {
 } from "./ChequeFields";
 export type Parent = { entity: string; id: number };
 
-/** Bank account choices that must be one of their options, so they show as a select. */
-const SELECT_ONLY_FIELDS = ["sms_alert", "internet_banking_status"];
+/** A fixed list's choices for OptionSelect; a saved value outside the list stays selectable. */
+function choicesFor(options: string[] | undefined, current: unknown) {
+    const list = [...(options ?? [])];
+    const saved =
+        current === null || current === undefined ? "" : String(current);
+    if (saved && !list.includes(saved)) list.push(saved);
+    return list.map((label, index) => ({ value: index, label }));
+}
+function choiceIndex(options: string[] | undefined, current: unknown) {
+    const saved =
+        current === null || current === undefined ? "" : String(current);
+    if (!saved) return null;
+    const index = (options ?? []).indexOf(saved);
+    return index >= 0 ? index : (options ?? []).length;
+}
 /** The bank's own links an account's internet banking link can be picked from. */
 const BANK_LINK_KEYS = [
     "website",
@@ -142,6 +156,39 @@ export function RecordForm({
             : values.person_id
               ? Number(values.person_id)
               : null;
+    const linkedPerson = useQuery({
+        queryKey: ["account-linked-person", accountPersonId],
+        queryFn: () =>
+            api<PageResult>(
+                `/api/v1/people?${params({ context: "lookup", id: accountPersonId, include_inactive: 1 })}`,
+            ).then((page) => (page.data[0] as RecordData | undefined) ?? null),
+        enabled: isAccount && !!accountPersonId,
+        staleTime: 60_000,
+    });
+    /** The holder's CNIC comes from the linked person, so it cannot be typed over. */
+    const linkedCnic =
+        isAccount && accountPersonId && linkedPerson.data?.cnic
+            ? String(linkedPerson.data.cnic)
+            : null;
+    const linkedName =
+        isAccount && accountPersonId && linkedPerson.data?.name
+            ? String(linkedPerson.data.name)
+            : null;
+    const linkedPersonChanged =
+        Number(accountPersonId) !== Number(record?.person_id ?? 0);
+    useEffect(() => {
+        if (linkedCnic && values.account_holder_cnic !== linkedCnic)
+            setValue("account_holder_cnic", linkedCnic, { shouldDirty: true });
+    }, [linkedCnic, values.account_holder_cnic, setValue]);
+    useEffect(() => {
+        if (!linkedName) return;
+        if (linkedPersonChanged || !values.account_holder_name)
+            setValue("account_holder_name", linkedName, { shouldDirty: true });
+        if (linkedPersonChanged && !linkedCnic && values.account_holder_cnic)
+            setValue("account_holder_cnic", "", { shouldDirty: true });
+        // Only when the linked person changes; the name stays editable afterwards.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkedName, accountPersonId]);
     const accountBank = useQuery({
         queryKey: ["account-bank-links", values.bank_id],
         queryFn: () =>
@@ -849,25 +896,6 @@ export function RecordForm({
                                                     {...register(key)}
                                                     maxLength={field.max}
                                                 />
-                                            ) : type === "combobox" &&
-                                              isAccount &&
-                                              SELECT_ONLY_FIELDS.includes(
-                                                  key,
-                                              ) ? (
-                                                <select
-                                                    id={inputId}
-                                                    {...register(key)}
-                                                >
-                                                    <option value="">—</option>
-                                                    {field.options?.map((o) => (
-                                                        <option
-                                                            key={o}
-                                                            value={o}
-                                                        >
-                                                            {o}
-                                                        </option>
-                                                    ))}
-                                                </select>
                                             ) : isAccount &&
                                               key.startsWith(
                                                   "internet_banking_link_",
@@ -899,26 +927,51 @@ export function RecordForm({
                                                     </datalist>
                                                 </>
                                             ) : type === "combobox" ? (
-                                                <>
-                                                    <input
-                                                        id={inputId}
-                                                        list={`options-${key}`}
-                                                        {...register(key)}
-                                                        maxLength={field.max}
-                                                    />
-                                                    <datalist
-                                                        id={`options-${key}`}
-                                                    >
-                                                        {field.options?.map(
-                                                            (o) => (
-                                                                <option
-                                                                    key={o}
-                                                                    value={o}
-                                                                />
-                                                            ),
-                                                        )}
-                                                    </datalist>
-                                                </>
+                                                <Controller
+                                                    control={control}
+                                                    name={key}
+                                                    render={({ field: f }) => (
+                                                        <OptionSelect
+                                                            id={inputId}
+                                                            label={titleCaseLabel(
+                                                                field.label,
+                                                            )}
+                                                            placeholder="Select…"
+                                                            searchPlaceholder="Search…"
+                                                            options={choicesFor(
+                                                                field.options,
+                                                                f.value,
+                                                            )}
+                                                            value={choiceIndex(
+                                                                field.options,
+                                                                f.value,
+                                                            )}
+                                                            clearable={
+                                                                !field.required
+                                                            }
+                                                            disabled={disabled}
+                                                            onChange={(index) =>
+                                                                setValue(
+                                                                    key,
+                                                                    index ===
+                                                                        null
+                                                                        ? ""
+                                                                        : choicesFor(
+                                                                              field.options,
+                                                                              f.value,
+                                                                          )[
+                                                                              index
+                                                                          ]
+                                                                              .label,
+                                                                    {
+                                                                        shouldDirty: true,
+                                                                        shouldValidate: true,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                />
                                             ) : type === "date" ? (
                                                 <Controller
                                                     name={key}
@@ -973,6 +1026,18 @@ export function RecordForm({
                                                         key.endsWith("cnic")
                                                             ? 15
                                                             : field.max
+                                                    }
+                                                    readOnly={
+                                                        key ===
+                                                            "account_holder_cnic" &&
+                                                        !!linkedCnic
+                                                    }
+                                                    title={
+                                                        key ===
+                                                            "account_holder_cnic" &&
+                                                        linkedCnic
+                                                            ? "Taken from the linked person"
+                                                            : undefined
                                                     }
                                                     disabled={disabled}
                                                     required={field.required}

@@ -1260,6 +1260,11 @@ tbody tr:hover {
     position: relative;
     cursor: pointer;
 }
+.record-form .field input[readonly] {
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
 .tick-options {
     display: flex;
     flex-wrap: wrap;

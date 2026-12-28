@@ -189,10 +189,15 @@ class DomainRules
             if (count($bankingLinks) !== count(array_unique($bankingLinks))) {
                 self::fail('internet_banking_link_2', 'Each internet banking link must be different.');
             }
-            if (! empty($data['person_id']) && ((int) $data['person_id'] !== (int) $record?->person_id || (empty($data['account_holder_name']) && empty($data['account_holder_cnic'])))) {
-                $person = Person::findOrFail($data['person_id']);
-                $data['account_holder_name'] = ($data['account_holder_name'] ?? null) ?: $person->name;
-                $data['account_holder_cnic'] = ($data['account_holder_cnic'] ?? null) ?: $person->cnic;
+            $linkedPersonId = $value('person_id');
+            if ($linkedPersonId) {
+                $person = Person::findOrFail($linkedPersonId);
+                if ((int) $linkedPersonId !== (int) $record?->person_id || blank($value('account_holder_name'))) {
+                    $data['account_holder_name'] = ($data['account_holder_name'] ?? null) ?: $person->name;
+                }
+                if (filled($person->cnic)) {
+                    $data['account_holder_cnic'] = $person->cnic;
+                }
             }
             $addressId = array_key_exists('company_address_id', $data) ? $data['company_address_id'] : $record?->company_address_id;
             $companyId = array_key_exists('company_id', $data) ? $data['company_id'] : $record?->company_id;
