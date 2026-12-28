@@ -1,11 +1,21 @@
 import {
     useLayoutEffect,
+    useState,
     useRef,
     type CSSProperties,
     type ReactNode,
     type RefObject,
     type KeyboardEventHandler,
 } from "react";
+import { createPortal } from "react-dom";
+
+/**
+ * Chrome before 114 (the newest on Windows 7 is 109) has no Popover API, so the
+ * panel can't use the top layer there and is portalled out of clipping parents instead.
+ */
+const supportsPopover =
+    typeof HTMLElement !== "undefined" &&
+    typeof HTMLElement.prototype.showPopover === "function";
 
 export function SelectPopover({
     anchorRef,
@@ -28,18 +38,67 @@ export function SelectPopover({
     const panelRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
+    const [fallbackHost, setFallbackHost] = useState<HTMLElement | null>(null);
+
+    useLayoutEffect(() => {
+        if (supportsPopover) return;
+        // Inside a modal the panel stays in the dialog so its focus trap keeps working.
+        setFallbackHost(
+            anchorRef.current?.closest<HTMLElement>(
+                '[role="dialog"], dialog',
+            ) ?? document.body,
+        );
+    }, [anchorRef]);
 
     useLayoutEffect(() => {
         const panel = panelRef.current;
         const anchor = anchorRef.current;
         if (!panel || !anchor) return;
+        if (!supportsPopover && !fallbackHost) return;
+
+        function boundary() {
+            const viewport = {
+                left: 0,
+                top: 0,
+                right: document.documentElement.clientWidth,
+                bottom: window.innerHeight,
+            };
+            if (
+                supportsPopover ||
+                !fallbackHost ||
+                fallbackHost === document.body
+            )
+                return viewport;
+            // A modal clips the panel, so keep it inside the dialog's visible area.
+            const host = fallbackHost.getBoundingClientRect();
+            const left = Math.max(
+                viewport.left,
+                host.left + fallbackHost.clientLeft,
+            );
+            const top = Math.max(
+                viewport.top,
+                host.top + fallbackHost.clientTop,
+            );
+            return {
+                left,
+                top,
+                right: Math.min(
+                    viewport.right,
+                    left + fallbackHost.clientWidth,
+                ),
+                bottom: Math.min(
+                    viewport.bottom,
+                    top + fallbackHost.clientHeight,
+                ),
+            };
+        }
 
         function position() {
             if (!panel || !anchor) return;
             const bounds = anchor.getBoundingClientRect();
-            const viewportWidth = document.documentElement.clientWidth;
-            const viewportHeight = window.innerHeight;
-            if (bounds.bottom <= 0 || bounds.top >= viewportHeight) {
+            const area = boundary();
+            const viewportWidth = area.right - area.left;
+            if (bounds.bottom <= area.top || bounds.top >= area.bottom) {
                 closeRef.current();
                 return;
             }
@@ -52,18 +111,32 @@ export function SelectPopover({
                 viewportWidth - 16,
             );
             panel.style.width = `${width}px`;
-            const below = Math.max(0, viewportHeight - bounds.bottom - 12);
-            const above = Math.max(0, bounds.top - 12);
+            const below = Math.max(0, area.bottom - bounds.bottom - 12);
+            const above = Math.max(0, bounds.top - area.top - 12);
             const height = Math.min(panel.scrollHeight, 320);
             const opensAbove = below < height && above > below;
             const availableHeight = opensAbove ? above : below;
             panel.style.maxHeight = `${Math.min(320, availableHeight)}px`;
-            panel.style.left = `${Math.max(8, Math.min(bounds.left, viewportWidth - width - 8))}px`;
-            panel.style.top = `${opensAbove ? bounds.top - panel.getBoundingClientRect().height - 4 : bounds.bottom + 4}px`;
+            // Without the top layer a transformed or scrolled parent moves the panel's
+            // origin, so measure where left/top 0 lands and offset from there.
+            panel.style.left = "0px";
+            panel.style.top = "0px";
+            const origin = supportsPopover
+                ? { left: 0, top: 0 }
+                : panel.getBoundingClientRect();
+            const left = Math.max(
+                area.left + 8,
+                Math.min(bounds.left, area.right - width - 8),
+            );
+            const top = opensAbove
+                ? bounds.top - panel.getBoundingClientRect().height - 4
+                : bounds.bottom + 4;
+            panel.style.left = `${left - origin.left}px`;
+            panel.style.top = `${top - origin.top}px`;
             panel.dataset.placement = opensAbove ? "above" : "below";
         }
 
-        panel.showPopover();
+        if (supportsPopover) panel.showPopover();
         position();
         panel
             .querySelector<HTMLInputElement>("input")
@@ -93,16 +166,16 @@ export function SelectPopover({
             document.removeEventListener("pointerdown", handleOutside);
             document.removeEventListener("focusin", handleOutside);
             const restoreFocus = panel.contains(document.activeElement);
-            panel.hidePopover();
+            if (supportsPopover) panel.hidePopover();
             if (restoreFocus && anchor.isConnected)
                 anchor.focus({ preventScroll: true });
         };
-    }, [anchorRef, maxWidth]);
+    }, [anchorRef, maxWidth, fallbackHost]);
 
-    return (
+    const panel = (
         <div
             ref={panelRef}
-            popover="manual"
+            popover={supportsPopover ? "manual" : undefined}
             className={className}
             data-select-popover
             onPointerDown={(event) => {
@@ -120,6 +193,9 @@ export function SelectPopover({
                 display: "flex",
                 flexDirection: "column",
                 overflow: "hidden",
+                ...(supportsPopover
+                    ? {}
+                    : { zIndex: 1000, pointerEvents: "auto" as const }),
             }}
             onKeyDown={(event) => {
                 onKeyDown?.(event);
@@ -134,4 +210,7 @@ export function SelectPopover({
             {children}
         </div>
     );
+
+    if (supportsPopover) return panel;
+    return fallbackHost ? createPortal(panel, fallbackHost) : null;
 }
