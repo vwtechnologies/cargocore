@@ -40,6 +40,12 @@ class PersonBankAccount extends Record
     /** @var list<string> How a signatory operates the account. */
     public const SIGNATORY_TYPES = ['Single Primary', 'Joint Primary', 'Joint Secondary', 'Joint Both Must', 'Mandate'];
 
+    /** @var list<string> The names that make up the account's signatories. */
+    public const SIGNATORY_NAMES = ['authorized_signatory_name', 'second_signatory_name', 'third_signatory_name'];
+
+    /** @var list<string> Whose signatures the bank needs on a cheque when there is more than one signatory. */
+    public const SIGNING_RULES = ['Any One Can Sign', 'Both / All Must Sign'];
+
     /** @var list<string> */
     public const BANKING_STATUSES = ['Activated', 'Not Activated', 'Temporarily Blocked', 'Blocked'];
 

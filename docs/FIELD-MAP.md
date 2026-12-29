@@ -192,6 +192,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Third linked person | `person_bank_accounts.third_person_id` | reference |
 | Bank accounts | Account holder name | `person_bank_accounts.account_holder_name` | text |
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
+| Bank accounts | Account NTN | `person_bank_accounts.account_ntn` | text |
 | Bank accounts | Account holder father name | `person_bank_accounts.father_name` | text |
 | Bank accounts | Account holder mother name | `person_bank_accounts.mother_name` | text |
 | Bank accounts | Account holder signatory name | `person_bank_accounts.authorized_signatory_name` | text |
@@ -203,6 +204,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account holder signatory 3 name | `person_bank_accounts.third_signatory_name` | text |
 | Bank accounts | Account holder signatory 3 CNIC | `person_bank_accounts.third_signatory_cnic` | text |
 | Bank accounts | Account holder signatory 3 type | `person_bank_accounts.third_signatory_type` | combobox |
+| Bank accounts | Signing rule | `person_bank_accounts.signing_rule` | combobox |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |
@@ -251,6 +253,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Third linked person | `person_bank_accounts.third_person_id` | reference |
 | Bank accounts | Account holder name | `person_bank_accounts.account_holder_name` | text |
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
+| Bank accounts | Account NTN | `person_bank_accounts.account_ntn` | text |
 | Bank accounts | Account holder father name | `person_bank_accounts.father_name` | text |
 | Bank accounts | Account holder mother name | `person_bank_accounts.mother_name` | text |
 | Bank accounts | Account holder signatory name | `person_bank_accounts.authorized_signatory_name` | text |
@@ -262,6 +265,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Account holder signatory 3 name | `person_bank_accounts.third_signatory_name` | text |
 | Bank accounts | Account holder signatory 3 CNIC | `person_bank_accounts.third_signatory_cnic` | text |
 | Bank accounts | Account holder signatory 3 type | `person_bank_accounts.third_signatory_type` | combobox |
+| Bank accounts | Signing rule | `person_bank_accounts.signing_rule` | combobox |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |

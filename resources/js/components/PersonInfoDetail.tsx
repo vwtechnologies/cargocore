@@ -33,6 +33,18 @@ export function useLinkedPeople(ids: number[]) {
     });
 }
 
+/** The company / firm holding a bank account, as Companies has it now. */
+export function useLinkedFirm(firmId: number | null) {
+    return useQuery({
+        queryKey: ["account-firm", firmId],
+        queryFn: () =>
+            api<PageResult>(
+                `/api/v1/companies?${params({ context: "lookup", id: firmId, include_inactive: 1 })}`,
+            ).then((page) => (page.data[0] as RecordData | undefined) ?? null),
+        enabled: !!firmId,
+    });
+}
+
 const plainText = (value: unknown) =>
     String(value ?? "")
         .trim()
@@ -110,14 +122,7 @@ export function PersonInfoRows({
                 api<PageResult>(`/api/v1/people/${id}/contacts?per_page=100`),
         })),
     });
-    const firm = useQuery({
-        queryKey: ["account-firm", firmId],
-        queryFn: () =>
-            api<PageResult>(
-                `/api/v1/companies?${params({ context: "lookup", id: firmId, include_inactive: 1 })}`,
-            ).then((page) => (page.data[0] as RecordData | undefined) ?? null),
-        enabled: !!firmId,
-    });
+    const firm = useLinkedFirm(firmId);
     const rows: [key: string, details: [label: string, value: unknown][]][] =
         ids.map((id, index) => {
             const person = people.find((item) => item.id === id);

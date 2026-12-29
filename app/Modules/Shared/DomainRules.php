@@ -178,10 +178,14 @@ class DomainRules
             if ($value('is_employee') && ! $value('person_id')) {
                 self::fail('person_id', 'Link the employee this account belongs to.');
             }
-            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES, 'held_as' => PersonBankAccount::HOLDING_TYPES, 'authorized_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'second_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'third_signatory_type' => PersonBankAccount::SIGNATORY_TYPES] as $key => $options) {
+            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES, 'held_as' => PersonBankAccount::HOLDING_TYPES, 'authorized_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'second_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'third_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'signing_rule' => PersonBankAccount::SIGNING_RULES] as $key => $options) {
                 if (! empty($data[$key]) && ! in_array($data[$key], $options, true)) {
                     self::fail($key, 'Select one of: '.implode(', ', $options).'.');
                 }
+            }
+            $signatories = array_filter(PersonBankAccount::SIGNATORY_NAMES, fn (string $key): bool => filled($value($key)));
+            if (count($signatories) < 2 && filled($value('signing_rule'))) {
+                $data['signing_rule'] = null;
             }
             foreach ([1, 2] as $smsSlot) {
                 if (blank($value("sms_number_{$smsSlot}")) && (array_key_exists("sms_number_{$smsSlot}", $data) || array_key_exists("sms_number_{$smsSlot}_with_balance", $data))) {

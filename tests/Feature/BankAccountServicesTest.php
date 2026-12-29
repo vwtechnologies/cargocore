@@ -168,6 +168,27 @@ class BankAccountServicesTest extends ErpTestCase
         $this->actingAs($this->operator(['audit.view']))->getJson("/api/v1/audit/{$event->id}")->assertOk()->assertJsonPath('data.changes.third_signatory_cnic.after', '[hidden]');
     }
 
+    public function test_an_account_keeps_the_ntn_given_to_the_bank_and_its_signing_rule(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        $signatories = ['authorized_signatory_name' => 'First Partner', 'second_signatory_name' => 'Mandate Holder', 'second_signatory_type' => 'Mandate'];
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, [...$signatories, 'account_ntn' => '7654321-0', 'signing_rule' => 'Both / All Must Sign']));
+        $this->assertSame(['7654321-0', 'Both / All Must Sign', 'Mandate'], [$account['account_ntn'], $account['signing_rule'], $account['second_signatory_type']]);
+
+        $event = AuditEvent::where(['entity' => 'bank-accounts', 'action' => 'create', 'record_id' => $account['id']])->latest('id')->firstOrFail();
+        $export = $this->get('/api/v1/exports/bank-accounts')->assertOk()->streamedContent();
+        $this->assertStringContainsString('7654321-0', $export);
+        $this->assertStringContainsString('Both / All Must Sign', $export);
+
+        $renamed = $this->putJson("/api/v1/bank-accounts/{$account['id']}", $this->accountFields($branch, ['short_title' => 'Firm', 'version' => $account['version']]))
+            ->assertOk()->assertJsonPath('data.signing_rule', 'Both / All Must Sign')->json('data');
+        $this->putJson("/api/v1/bank-accounts/{$account['id']}", $this->accountFields($branch, ['second_signatory_name' => null, 'signing_rule' => 'Both / All Must Sign', 'version' => $renamed['version']]))
+            ->assertOk()->assertJsonPath('data.signing_rule', null);
+
+        $this->actingAs($this->operator(['audit.view']))->getJson("/api/v1/audit/{$event->id}")->assertOk()->assertJsonPath('data.changes.account_ntn.after', '[hidden]');
+    }
+
     public function test_service_choices_must_be_from_their_options(): void
     {
         $this->administrator();
@@ -181,6 +202,7 @@ class BankAccountServicesTest extends ErpTestCase
             'authorized_signatory_type' => 'Anyone',
             'second_signatory_type' => 'Anyone',
             'third_signatory_type' => 'Anyone',
+            'signing_rule' => 'Sometimes',
         ] as $field => $value) {
             $errorKey = is_array($value) ? $field.'.0' : $field;
             $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, [$field => $value]))

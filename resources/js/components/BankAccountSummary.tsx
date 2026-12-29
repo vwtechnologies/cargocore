@@ -205,6 +205,7 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     display(record.account_holder_cnic),
                     "code-value",
                 ],
+                ["Account NTN", display(record.account_ntn), "code-value"],
                 ["Account Holder Father Name", display(record.father_name)],
                 ["Account Holder Mother Name", display(record.mother_name)],
                 ...(
@@ -228,6 +229,7 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                         display(record[`${signatory}_signatory_type`]),
                     ],
                 ]),
+                ["Signing Rule", display(record.signing_rule)],
             ],
         ],
         [

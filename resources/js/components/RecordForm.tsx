@@ -27,6 +27,7 @@ import {
     linkedPersonKeys,
     PersonInfoDifferenceNote,
     PersonInfoRows,
+    useLinkedFirm,
     useLinkedPeople,
 } from "./PersonInfoDetail";
 import { RepeatableValues } from "./RepeatableValues";
@@ -82,6 +83,12 @@ const PREVIOUS_SIGNATORY: Record<string, string> = {
     second: "authorized",
     third: "second",
 };
+
+const SIGNATORY_NAME_KEYS = [
+    "authorized_signatory_name",
+    "second_signatory_name",
+    "third_signatory_name",
+];
 
 /** A section made only of category switches; each switch names itself, so the field label above it is skipped. */
 function isToggleOnlyGroup(fields: [string, Field][]): boolean {
@@ -193,6 +200,15 @@ export function RecordForm({
         (person) => person.id === accountPersonId,
     );
     const isFirmAccount = isAccount && values.held_as === FIRM_ACCOUNT;
+    const linkedFirm = useLinkedFirm(
+        isFirmAccount ? Number(values.company_id) || null : null,
+    ).data;
+    /** The NTNs the account's own NTN can be picked from: the firm's, then each linked person's. */
+    const linkedNtns = new Map(
+        [linkedFirm, ...linkedPeople]
+            .filter((holder) => !!holder?.ntn)
+            .map((holder) => [String(holder!.ntn), String(holder!.name ?? "")]),
+    );
     const linksMorePeople = isFirmAccount || values.held_as === JOINT_ACCOUNT;
     /** The person the names were last taken from, so linking someone else replaces them. */
     const namesPersonId = useRef(Number(record?.person_id ?? 0));
@@ -230,6 +246,10 @@ export function RecordForm({
         if (key === "third_person_id")
             return (
                 !values[key] && !(linksMorePeople && values.second_person_id)
+            );
+        if (key === "signing_rule")
+            return (
+                SIGNATORY_NAME_KEYS.filter((name) => !!values[name]).length < 2
             );
         const signatory = /^(second|third)_signatory_/.exec(key)?.[1];
         return (
@@ -327,6 +347,7 @@ export function RecordForm({
                     [
                         "account_holder_name",
                         "account_holder_cnic",
+                        "account_ntn",
                         "father_name",
                         "mother_name",
                         ...["authorized", "second", "third"].flatMap(
@@ -336,6 +357,7 @@ export function RecordForm({
                                 `${signatory}_signatory_type`,
                             ],
                         ),
+                        "signing_rule",
                     ],
                     "account",
                 ),
@@ -688,7 +710,7 @@ export function RecordForm({
                                                     ? "Read-only for you"
                                                     : undefined
                                             }
-                                            className={`field ${["textarea", "list"].includes(type) ? "span-two" : ""}${isAccount && key.endsWith("_signatory_name") ? " starts-row" : ""}`}
+                                            className={`field ${["textarea", "list"].includes(type) ? "span-two" : ""}${isAccount && (key.endsWith("_signatory_name") || key === "signing_rule") ? " starts-row" : ""}`}
                                         >
                                             {!isToggleOnlyGroup(
                                                 group.fields,
@@ -1071,6 +1093,38 @@ export function RecordForm({
                                                             ),
                                                         )}
                                                     </datalist>
+                                                </>
+                                            ) : isAccount &&
+                                              key === "account_ntn" ? (
+                                                <>
+                                                    <input
+                                                        id={inputId}
+                                                        list={`options-${key}`}
+                                                        placeholder={
+                                                            linkedNtns.size
+                                                                ? "Pick a linked NTN or type one"
+                                                                : undefined
+                                                        }
+                                                        maxLength={field.max}
+                                                        {...register(key)}
+                                                    />
+                                                    <datalist
+                                                        id={`options-${key}`}
+                                                    >
+                                                        {[...linkedNtns].map(
+                                                            ([ntn, holder]) => (
+                                                                <option
+                                                                    key={ntn}
+                                                                    value={ntn}
+                                                                    label={`${ntn} · ${holder}`}
+                                                                />
+                                                            ),
+                                                        )}
+                                                    </datalist>
+                                                    <small className="field-hint">
+                                                        The NTN given to the
+                                                        bank for this account.
+                                                    </small>
                                                 </>
                                             ) : type === "combobox" ? (
                                                 <Controller

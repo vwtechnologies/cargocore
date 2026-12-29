@@ -25530,6 +25530,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -25617,6 +25625,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
@@ -26048,6 +26064,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -26135,6 +26159,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
@@ -26468,6 +26500,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -26555,6 +26595,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
@@ -26917,6 +26965,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -27004,6 +27060,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
@@ -27438,6 +27502,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -27525,6 +27597,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
@@ -27865,6 +27945,14 @@
                         ],
                         "maxLength": 13
                     },
+                    "account_ntn": {
+                        "title": "Account NTN",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50
+                    },
                     "father_name": {
                         "title": "Account holder father name",
                         "type": [
@@ -27952,6 +28040,14 @@
                             "null"
                         ],
                         "maxLength": 30
+                    },
+                    "signing_rule": {
+                        "title": "Signing rule",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
                     },
                     "address": {
                         "title": "Account address",
