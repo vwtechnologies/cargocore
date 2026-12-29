@@ -53,11 +53,13 @@ export function DirtyProvider({ children }: { children: ReactNode }) {
 export function useDirty() {
     return useContext(Context);
 }
-export function useDirtyForm(dirty: boolean) {
+/** Tracks one form's unsaved changes. Returns a way to mark them again after another form's save cleared every mark. */
+export function useDirtyForm(dirty: boolean): () => void {
     const id = useId();
     const { mark } = useDirty();
     useEffect(() => {
         mark(id, dirty);
         return () => mark(id, false);
     }, [id, dirty, mark]);
+    return () => mark(id, dirty);
 }

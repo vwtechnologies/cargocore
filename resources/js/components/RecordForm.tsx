@@ -239,6 +239,27 @@ export function RecordForm({
                 });
         }
     }
+    /** An account typed in before its person exists can create that person from its own holder details. */
+    const canAddToPersonInfo =
+        isAccount &&
+        !!definition.fields.person_id &&
+        !definition.fields.person_id.readonly &&
+        !accountPersonId &&
+        !isFirmAccount &&
+        !!String(values.account_holder_name ?? "").trim() &&
+        !!session.entities.people?.capabilities.create;
+    const personFromAccount = isAccount
+        ? {
+              ...Object.fromEntries(
+                  Object.entries(COPIED_FROM_PERSON).map(([key, personKey]) => [
+                      personKey,
+                      values[key] ?? "",
+                  ]),
+              ),
+              // A joint account's NTN may belong to any of its holders.
+              ntn: linksMorePeople ? "" : (values.account_ntn ?? ""),
+          }
+        : {};
     /** Account fields left out of the form until the choice before them is made. */
     function isAccountFieldWaiting(key: string): boolean {
         if (key === "second_person_id")
@@ -441,7 +462,7 @@ export function RecordForm({
                   },
               ].filter((group) => group.fields.length > 0)
             : [{ fields: entries }];
-    useDirtyForm(isDirty);
+    const markStillDirty = useDirtyForm(isDirty);
     const guard = useDirty();
     useEffect(() => onDirty?.(isDirty), [isDirty, onDirty]);
     useEffect(() => {
@@ -632,6 +653,17 @@ export function RecordForm({
                                         </button>
                                     </div>
                                 )}
+                            {group.box === "account" && canAddToPersonInfo && (
+                                <div className="account-detail-tools">
+                                    <button
+                                        type="button"
+                                        className="text-button"
+                                        onClick={() => setPersonQuick(true)}
+                                    >
+                                        <Plus size={12} /> Add to Person Info
+                                    </button>
+                                </div>
+                            )}
                             {group.box === "account" && (
                                 <PersonInfoDifferenceNote
                                     account={values}
@@ -1371,7 +1403,13 @@ export function RecordForm({
             >
                 <RecordForm
                     entity="people"
-                    onDone={() => setPersonQuick(false)}
+                    defaults={personFromAccount}
+                    onDone={(_saved, person) => {
+                        setPersonQuick(false);
+                        markStillDirty();
+                        if (person && "person_id" in definition.fields)
+                            changeReference("person_id", person.id);
+                    }}
                 />
             </Modal>
         </>
