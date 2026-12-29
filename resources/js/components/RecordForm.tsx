@@ -20,6 +20,15 @@ import {
 import { ReferenceSelect } from "./ReferenceSelect";
 import { DateInput } from "./DateInput";
 import { SavedValuePicker } from "./SavedValuePicker";
+import {
+    FIRM_ACCOUNT,
+    JOINT_ACCOUNT,
+    linkedPersonIds,
+    linkedPersonKeys,
+    PersonInfoDifferenceNote,
+    PersonInfoRows,
+    useLinkedPeople,
+} from "./PersonInfoDetail";
 import { RepeatableValues } from "./RepeatableValues";
 import { OptionSelect } from "./OptionSelect";
 import { ErrorState, Spinner, Modal } from "./ui";
@@ -55,11 +64,23 @@ const BANK_LINK_KEYS = [
     "corporate_banking_url",
 ];
 
-/** An account's names and the linked person's field each one is picked from. */
+/** An account's parent names and the linked person's field each one is picked from. */
 const LINKED_PERSON_NAMES = {
-    account_holder_name: "name",
     father_name: "father_husband_name",
     mother_name: "mother_name",
+};
+
+/** What "Copy from Person Info" fills in, and the person's field each value comes from. */
+const COPIED_FROM_PERSON = {
+    account_holder_name: "name",
+    account_holder_cnic: "cnic",
+    ...LINKED_PERSON_NAMES,
+};
+
+/** Each extra signatory shows once the one before it is filled in. */
+const PREVIOUS_SIGNATORY: Record<string, string> = {
+    second: "authorized",
+    third: "second",
 };
 
 /** A section made only of category switches; each switch names itself, so the field label above it is skipped. */
@@ -159,41 +180,25 @@ export function RecordForm({
     /** Whose saved addresses and mobile numbers a bank account can reuse. */
     const accountPersonId =
         entity === "accounts" && parent?.entity === "people"
-            ? parent.id
+            ? Number(record?.person_id ?? parent.id)
             : values.person_id
               ? Number(values.person_id)
               : null;
-    const linkedPerson = useQuery({
-        queryKey: ["account-linked-person", accountPersonId],
-        queryFn: () =>
-            api<PageResult>(
-                `/api/v1/people?${params({ context: "lookup", id: accountPersonId, include_inactive: 1 })}`,
-            ).then((page) => (page.data[0] as RecordData | undefined) ?? null),
-        enabled: isAccount && !!accountPersonId,
-        staleTime: 60_000,
-    });
-    /** The holder's CNIC comes from the linked person, so it cannot be typed over. */
-    const linkedCnic =
-        isAccount && accountPersonId && linkedPerson.data?.cnic
-            ? String(linkedPerson.data.cnic)
-            : null;
-    const linkedPersonChanged =
-        Number(accountPersonId) !== Number(record?.person_id ?? 0);
-    useEffect(() => {
-        if (linkedCnic && values.account_holder_cnic !== linkedCnic)
-            setValue("account_holder_cnic", linkedCnic, { shouldDirty: true });
-    }, [linkedCnic, values.account_holder_cnic, setValue]);
-    useEffect(() => {
-        if (linkedPerson.data && linkedPersonChanged && !linkedCnic)
-            setValue("account_holder_cnic", "", { shouldDirty: true });
-        // Only when the linked person changes; the CNIC can be typed when the person has none.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [linkedPerson.data?.id, accountPersonId]);
+    /** Everyone linked to the account, main holder first. */
+    const accountPeopleIds = isAccount
+        ? linkedPersonIds({ ...values, person_id: accountPersonId })
+        : [];
+    const linkedPeople = useLinkedPeople(accountPeopleIds).data ?? [];
+    const mainPerson = linkedPeople.find(
+        (person) => person.id === accountPersonId,
+    );
+    const isFirmAccount = isAccount && values.held_as === FIRM_ACCOUNT;
+    const linksMorePeople = isFirmAccount || values.held_as === JOINT_ACCOUNT;
     /** The person the names were last taken from, so linking someone else replaces them. */
     const namesPersonId = useRef(Number(record?.person_id ?? 0));
     useEffect(() => {
-        const person = linkedPerson.data;
-        if (!isAccount || !accountPersonId || !person) return;
+        const person = mainPerson;
+        if (!isAccount || !accountPersonId || !person || isFirmAccount) return;
         const previousId = namesPersonId.current;
         const changed = previousId !== accountPersonId;
         namesPersonId.current = accountPersonId;
@@ -207,7 +212,34 @@ export function RecordForm({
         }
         // Only when the linked person changes; the names stay editable afterwards.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [linkedPerson.data?.id, accountPersonId]);
+    }, [mainPerson?.id, accountPersonId, isFirmAccount]);
+    function copyFromPersonInfo() {
+        for (const [key, personKey] of Object.entries(COPIED_FROM_PERSON)) {
+            const field = definition.fields[key];
+            if (field && !field.readonly && mainPerson?.[personKey])
+                setValue(key, mainPerson[personKey], {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                });
+        }
+    }
+    /** Account fields left out of the form until the choice before them is made. */
+    function isAccountFieldWaiting(key: string): boolean {
+        if (key === "second_person_id")
+            return !values[key] && !(linksMorePeople && accountPersonId);
+        if (key === "third_person_id")
+            return (
+                !values[key] && !(linksMorePeople && values.second_person_id)
+            );
+        const signatory = /^(second|third)_signatory_/.exec(key)?.[1];
+        return (
+            !!signatory &&
+            !values[`${PREVIOUS_SIGNATORY[signatory]}_signatory_name`] &&
+            !["name", "cnic", "type"].some(
+                (part) => values[`${signatory}_signatory_${part}`],
+            )
+        );
+    }
     const accountBank = useQuery({
         queryKey: ["account-bank-links", values.bank_id],
         queryFn: () =>
@@ -225,141 +257,166 @@ export function RecordForm({
             ),
         ),
     ];
-    const accountGroup = (title: string, keys: string[]) => ({
+    const accountGroup = (
+        title: string,
+        keys: string[],
+        box?: "person" | "account",
+    ) => ({
         title,
+        box,
         fields: keys
             .filter((key) => key in definition.fields)
             .map((key) => [key, definition.fields[key]] as [string, Field]),
     });
     const showsAccountCompany =
-        !!values.is_our_account || !!values.is_company || !!values.company_id;
-    const fieldGroups: { title?: string; fields: [string, Field][] }[] =
-        isCheque
-            ? [
-                  accountGroup("Cheque Details", [
-                      "direction",
-                      "country_id",
-                      "bank_id",
-                      "bank_branch_id",
-                      "person_bank_account_id",
-                      "account_title",
-                      "account_number",
-                      "cheque_number",
-                      "amount",
-                      "cheque_date",
-                      "crossing",
-                      "clearing_type",
-                  ]),
-                  accountGroup(isIssuedCheque ? "Payee" : "Party & Deposit", [
-                      "party_person_id",
-                      "person_classification_id",
-                      "received_on",
-                      ...(isIssuedCheque ? [] : ["deposit_account_id"]),
-                      "display_sequence",
-                      "description",
-                  ]),
-              ].filter((group) => group.fields.length > 0)
-            : isAccount
-              ? [
-                    accountGroup("Bank & Branch", [
-                        "country_id",
-                        "city_id",
-                        "bank_id",
-                        "bank_branch_id",
-                    ]),
-                    accountGroup("Account Details", [
-                        "account_number",
-                        "iban",
-                        "account_title",
-                        "short_title",
-                        "account_type",
-                        "currency",
-                        "person_id",
+        !!values.company_id ||
+        (!isFirmAccount && (!!values.is_our_account || !!values.is_company));
+    const fieldGroups: {
+        title?: string;
+        box?: "person" | "account";
+        fields: [string, Field][];
+    }[] = isCheque
+        ? [
+              accountGroup("Cheque Details", [
+                  "direction",
+                  "country_id",
+                  "bank_id",
+                  "bank_branch_id",
+                  "person_bank_account_id",
+                  "account_title",
+                  "account_number",
+                  "cheque_number",
+                  "amount",
+                  "cheque_date",
+                  "crossing",
+                  "clearing_type",
+              ]),
+              accountGroup(isIssuedCheque ? "Payee" : "Party & Deposit", [
+                  "party_person_id",
+                  "person_classification_id",
+                  "received_on",
+                  ...(isIssuedCheque ? [] : ["deposit_account_id"]),
+                  "display_sequence",
+                  "description",
+              ]),
+          ].filter((group) => group.fields.length > 0)
+        : isAccount
+          ? [
+                accountGroup("Account", [
+                    "account_title",
+                    "short_title",
+                    "account_number",
+                    "iban",
+                    "account_type",
+                    "currency",
+                    "account_opening_date",
+                ]),
+                accountGroup(
+                    "Person Info Detail",
+                    [
+                        "held_as",
+                        ...(isFirmAccount ? ["company_id"] : []),
+                        ...linkedPersonKeys,
+                    ],
+                    "person",
+                ),
+                accountGroup(
+                    "Account Detail",
+                    [
                         "account_holder_name",
                         "account_holder_cnic",
                         "father_name",
                         "mother_name",
-                        "authorized_signatory_name",
-                        "authorized_signatory_cnic",
-                        "second_signatory_name",
-                        "second_signatory_type",
-                        "account_opening_date",
-                    ]),
-                    accountGroup("Address & Contact Numbers", [
-                        "address",
-                        "mobile_number",
-                        "mobile_number_2",
-                        "contact_number_1",
-                        "contact_number_2",
-                        "contact_number_3",
-                        "account_email",
-                    ]),
-                    accountGroup("SMS Numbers", [
-                        "sms_number_1",
-                        "sms_number_1_with_balance",
-                        "sms_number_2",
-                        "sms_number_2_with_balance",
-                    ]),
-                    accountGroup("Internet Banking", [
-                        "internet_banking_link_1",
-                        "internet_banking_link_2",
-                        "internet_banking_link_3",
-                        "internet_banking_username",
-                        "internet_banking_status",
-                        "internet_banking_types",
-                    ]),
-                    accountGroup("Activated Services", [
-                        "email_statement_periods",
-                        "sms_alert",
-                    ]),
-                    accountGroup("Categories", [
-                        "is_our_account",
-                        "is_cheque",
-                        "is_beneficiary",
-                        "is_employee",
-                        "is_company",
-                        "is_other",
-                    ]),
-                    ...(showsAccountCompany
-                        ? [
-                              accountGroup("Our Company & Banking Address", [
-                                  "company_id",
-                                  "company_address_id",
-                              ]),
-                          ]
-                        : []),
-                    accountGroup("Opening Balance & Status", [
-                        "opening_balance_date",
-                        "opening_balance",
-                        "display_sequence",
-                        "status",
-                    ]),
-                ].filter((group) => group.fields.length > 0)
-              : entries.length > 8
-                ? [
-                      {
-                          title: "General",
-                          fields: entries.filter(
-                              ([key, field]) =>
-                                  field.type !== "boolean" &&
-                                  !contactField(key),
-                          ),
-                      },
-                      {
-                          title: "Contact Details",
-                          fields: entries.filter(
-                              ([key, field]) =>
-                                  field.type !== "boolean" && contactField(key),
-                          ),
-                      },
-                      {
-                          title: "Status",
-                          fields: entries.filter(
-                              ([, field]) => field.type === "boolean",
-                          ),
-                      },
-                  ].filter((group) => group.fields.length > 0)
-                : [{ fields: entries }];
+                        ...["authorized", "second", "third"].flatMap(
+                            (signatory) => [
+                                `${signatory}_signatory_name`,
+                                `${signatory}_signatory_cnic`,
+                                `${signatory}_signatory_type`,
+                            ],
+                        ),
+                    ],
+                    "account",
+                ),
+                accountGroup("Bank & Branch", [
+                    "country_id",
+                    "city_id",
+                    "bank_id",
+                    "bank_branch_id",
+                ]),
+                accountGroup("Address & Contact Numbers", [
+                    "address",
+                    "mobile_number",
+                    "mobile_number_2",
+                    "contact_number_1",
+                    "contact_number_2",
+                    "contact_number_3",
+                    "account_email",
+                ]),
+                accountGroup("SMS Numbers", [
+                    "sms_number_1",
+                    "sms_number_1_with_balance",
+                    "sms_number_2",
+                    "sms_number_2_with_balance",
+                ]),
+                accountGroup("Internet Banking", [
+                    "internet_banking_link_1",
+                    "internet_banking_link_2",
+                    "internet_banking_link_3",
+                    "internet_banking_username",
+                    "internet_banking_status",
+                    "internet_banking_types",
+                ]),
+                accountGroup("Activated Services", [
+                    "email_statement_periods",
+                    "sms_alert",
+                ]),
+                accountGroup("Categories", [
+                    "is_our_account",
+                    "is_cheque",
+                    "is_beneficiary",
+                    "is_employee",
+                    "is_company",
+                    "is_other",
+                ]),
+                ...(showsAccountCompany
+                    ? [
+                          accountGroup("Our Company & Banking Address", [
+                              ...(isFirmAccount ? [] : ["company_id"]),
+                              "company_address_id",
+                          ]),
+                      ]
+                    : []),
+                accountGroup("Opening Balance & Status", [
+                    "opening_balance_date",
+                    "opening_balance",
+                    "display_sequence",
+                    "status",
+                ]),
+            ].filter((group) => group.fields.length > 0)
+          : entries.length > 8
+            ? [
+                  {
+                      title: "General",
+                      fields: entries.filter(
+                          ([key, field]) =>
+                              field.type !== "boolean" && !contactField(key),
+                      ),
+                  },
+                  {
+                      title: "Contact Details",
+                      fields: entries.filter(
+                          ([key, field]) =>
+                              field.type !== "boolean" && contactField(key),
+                      ),
+                  },
+                  {
+                      title: "Status",
+                      fields: entries.filter(
+                          ([, field]) => field.type === "boolean",
+                      ),
+                  },
+              ].filter((group) => group.fields.length > 0)
+            : [{ fields: entries }];
     useDirtyForm(isDirty);
     const guard = useDirty();
     useEffect(() => onDirty?.(isDirty), [isDirty, onDirty]);
@@ -459,7 +516,24 @@ export function RecordForm({
             fields[currentIndex + 1].focus();
         }
     };
+    /** Keeps the linked people without gaps, so removing one moves the next up. */
+    function changeLinkedPeople(changed: Record<string, unknown>) {
+        const keys = linkedPersonKeys.filter((key) => key in definition.fields);
+        const ids = keys
+            .map((key) => (key in changed ? changed[key] : values[key]))
+            .filter(Boolean);
+        keys.forEach((key, index) =>
+            setValue(key, ids[index] ?? null, { shouldDirty: true }),
+        );
+    }
     function changeReference(key: string, value: unknown) {
+        if (
+            isAccount &&
+            (linkedPersonKeys as readonly string[]).includes(key)
+        ) {
+            changeLinkedPeople({ [key]: value });
+            return;
+        }
         setValue(key, value, { shouldDirty: true });
         if (key === "company_id" && "company_address_id" in values)
             setValue("company_address_id", null, { shouldDirty: true });
@@ -517,10 +591,29 @@ export function RecordForm({
                 <div className="form-grid">
                     {fieldGroups.map((group, index) => (
                         <section
-                            className={`form-field-section${isToggleOnlyGroup(group.fields) ? " toggle-only-section" : ""}`}
+                            className={`form-field-section${isToggleOnlyGroup(group.fields) ? " toggle-only-section" : ""}${group.box ? " account-detail-box" : ""}`}
                             key={group.title ?? index}
                         >
                             {group.title && <h3>{group.title}</h3>}
+                            {group.box === "account" &&
+                                mainPerson &&
+                                !isFirmAccount && (
+                                    <div className="account-detail-tools">
+                                        <button
+                                            type="button"
+                                            className="text-button"
+                                            onClick={copyFromPersonInfo}
+                                        >
+                                            Copy from Person Info
+                                        </button>
+                                    </div>
+                                )}
+                            {group.box === "account" && (
+                                <PersonInfoDifferenceNote
+                                    account={values}
+                                    people={linkedPeople}
+                                />
+                            )}
                             <div className="form-grid">
                                 {group.fields.map(([key, field]) => {
                                     const type = field.type ?? "text";
@@ -528,6 +621,8 @@ export function RecordForm({
                                         (!!record && !!field.immutable) ||
                                         !!field.readonly;
                                     if (
+                                        (isAccount &&
+                                            isAccountFieldWaiting(key)) ||
                                         (field.depends &&
                                             field.depends in
                                                 definition.fields &&
@@ -730,6 +825,21 @@ export function RecordForm({
                                                                 entity={
                                                                     field.entity!
                                                                 }
+                                                                exclude={
+                                                                    isAccount &&
+                                                                    field.entity ===
+                                                                        "people"
+                                                                        ? accountPeopleIds.filter(
+                                                                              (
+                                                                                  id,
+                                                                              ) =>
+                                                                                  id !==
+                                                                                  Number(
+                                                                                      f.value,
+                                                                                  ),
+                                                                          )
+                                                                        : undefined
+                                                                }
                                                                 value={f.value}
                                                                 filters={
                                                                     filters
@@ -767,6 +877,17 @@ export function RecordForm({
                                                                     !!chequeClearing
                                                                 }
                                                             />
+                                                        )}
+                                                    {key === "person_id" &&
+                                                        isAccount &&
+                                                        !linksMorePeople && (
+                                                            <small className="field-hint">
+                                                                For more than
+                                                                one person,
+                                                                choose Joint or
+                                                                Company / Firm
+                                                                above.
+                                                            </small>
                                                         )}
                                                     {key === "person_id" &&
                                                         allowCreatePerson &&
@@ -973,11 +1094,12 @@ export function RecordForm({
                                                                 !field.required
                                                             }
                                                             disabled={disabled}
-                                                            onChange={(index) =>
-                                                                setValue(
-                                                                    key,
+                                                            onChange={(
+                                                                index,
+                                                            ) => {
+                                                                const picked =
                                                                     index ===
-                                                                        null
+                                                                    null
                                                                         ? ""
                                                                         : choicesFor(
                                                                               field.options,
@@ -985,13 +1107,32 @@ export function RecordForm({
                                                                           )[
                                                                               index
                                                                           ]
-                                                                              .label,
+                                                                              .label;
+                                                                setValue(
+                                                                    key,
+                                                                    picked,
                                                                     {
                                                                         shouldDirty: true,
                                                                         shouldValidate: true,
                                                                     },
+                                                                );
+                                                                if (
+                                                                    key ===
+                                                                        "held_as" &&
+                                                                    picked !==
+                                                                        JOINT_ACCOUNT &&
+                                                                    picked !==
+                                                                        FIRM_ACCOUNT
                                                                 )
-                                                            }
+                                                                    changeLinkedPeople(
+                                                                        {
+                                                                            second_person_id:
+                                                                                null,
+                                                                            third_person_id:
+                                                                                null,
+                                                                        },
+                                                                    );
+                                                            }}
                                                         />
                                                     )}
                                                 />
@@ -1050,18 +1191,6 @@ export function RecordForm({
                                                             ? 15
                                                             : field.max
                                                     }
-                                                    readOnly={
-                                                        key ===
-                                                            "account_holder_cnic" &&
-                                                        !!linkedCnic
-                                                    }
-                                                    title={
-                                                        key ===
-                                                            "account_holder_cnic" &&
-                                                        linkedCnic
-                                                            ? "Taken from the linked person"
-                                                            : undefined
-                                                    }
                                                     disabled={disabled}
                                                     required={field.required}
                                                     {...register(key)}
@@ -1081,6 +1210,20 @@ export function RecordForm({
                                     );
                                 })}
                             </div>
+                            {group.box === "person" &&
+                                (accountPeopleIds.length > 0 ||
+                                    (isFirmAccount && !!values.company_id)) && (
+                                    <PersonInfoRows
+                                        ids={accountPeopleIds}
+                                        people={linkedPeople}
+                                        firmId={
+                                            isFirmAccount
+                                                ? Number(values.company_id) ||
+                                                  null
+                                                : null
+                                        }
+                                    />
+                                )}
                         </section>
                     ))}
                 </div>

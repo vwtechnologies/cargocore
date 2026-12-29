@@ -10850,6 +10850,65 @@ html
     padding: 0 0 4px;
 }
 
+/* Bank account boxes with a small label on the corner: Person Info Detail and Account Detail. */
+.account-detail-box {
+    position: relative;
+    margin-top: 12px;
+    padding: 20px 14px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+}
+.form-field-section.account-detail-box > h3,
+.bank-account-summary-section.account-detail-box > h4 {
+    position: absolute;
+    top: 0;
+    left: 10px;
+    margin: 0;
+    padding: 0 6px;
+    border: 0;
+    background: var(--surface);
+    font-size: var(--text-sm);
+    line-height: 1.3;
+    transform: translateY(-50%);
+}
+.account-detail-tools {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 4px;
+}
+.person-info-difference {
+    margin: 0 0 10px;
+    color: #8a5a00;
+    font-size: var(--text-sm);
+    font-weight: 550;
+}
+.person-info-rows {
+    display: grid;
+    gap: 8px;
+}
+.form-grid + .person-info-rows {
+    margin-top: 14px;
+}
+.person-info-rows > dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 8px 24px;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+}
+.person-info-rows dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.person-info-rows dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
 /*
  * Read-only record pages use the same compact rows as the bank account view: the label on the
  * left, its value beside it, a thin line under each, and empty text fields left out.

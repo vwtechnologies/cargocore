@@ -1,6 +1,13 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { display, money } from "../lib/api";
 import type { RecordData } from "../lib/types";
+import {
+    FIRM_ACCOUNT,
+    linkedPersonIds,
+    PersonInfoDifferenceNote,
+    PersonInfoRows,
+    useLinkedPeople,
+} from "./PersonInfoDetail";
 
 export const bankAccountCategories = [
     ["is_our_account", "Our Account"],
@@ -132,10 +139,42 @@ function isBlank(value: ReactNode): boolean {
  * and blank details are left out, so only what was filled in shows; the account's key details always show.
  */
 export function BankAccountSummary({ record }: { record: RecordData }) {
+    const peopleIds = linkedPersonIds(record);
+    const people = useLinkedPeople(peopleIds).data ?? [];
+    const firmId =
+        record.held_as === FIRM_ACCOUNT
+            ? Number(record.company_id) || null
+            : null;
+    /** A firm is already named in the Person Info box, so its block only shows for the banking address or our account. */
+    const showsCompany =
+        !!record.company_id &&
+        (!firmId || !!record.company_address_id || !!record.is_our_account);
+    const personInfo = (peopleIds.length > 0 || !!firmId) && (
+        <section
+            key="person-info"
+            className="bank-account-summary-section account-detail-box"
+            aria-label="Person Info Detail"
+        >
+            <h4>Person Info Detail</h4>
+            <PersonInfoRows
+                ids={peopleIds}
+                people={people}
+                firmId={firmId}
+                knownNames={{
+                    [Number(record.person_id)]: record.person_name,
+                    [Number(record.second_person_id)]:
+                        record.second_person_name,
+                    [Number(record.third_person_id)]: record.third_person_name,
+                }}
+            />
+        </section>
+    );
     const sections: [title: string, rows: SummaryRow[], always?: string[]][] = [
         [
             "Account",
             [
+                ["Account Title", display(record.account_title)],
+                ["Short Title", display(record.short_title)],
                 ["Bank", withCode(record.bank_name, record.bank_code)],
                 ["Branch", withCode(record.branch_name, record.branch_code)],
                 [
@@ -150,43 +189,45 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     "code-value",
                 ],
                 ["IBAN", display(record.iban), "code-value"],
-                ["Account Title", display(record.account_title)],
-                ["Short Title", display(record.short_title)],
                 ["Account Type", display(record.account_type)],
                 ["Status", record.status === false ? "Inactive" : "Active"],
                 ["Account Opening Date", display(record.account_opening_date)],
-                ["Linked Person", display(record.person_name)],
+                ["Account Held As", display(record.held_as)],
             ],
             ["Bank", "Branch", "Account Number", "Account Title"],
         ],
         [
-            "Holder & Signatory",
+            "Account Detail",
             [
-                ["Account Holder", display(record.account_holder_name)],
+                ["Account Holder Name", display(record.account_holder_name)],
                 [
-                    "Holder CNIC / NIC",
+                    "Account Holder CNIC / NIC",
                     display(record.account_holder_cnic),
                     "code-value",
                 ],
-                ["Father Name", display(record.father_name)],
-                ["Mother Name", display(record.mother_name)],
-                [
-                    "Authorized Signatory",
-                    display(record.authorized_signatory_name),
-                ],
-                [
-                    "Signatory CNIC",
-                    display(record.authorized_signatory_cnic),
-                    "code-value",
-                ],
-                [
-                    "Second Signatory Name",
-                    display(record.second_signatory_name),
-                ],
-                [
-                    "Second Signatory Type",
-                    display(record.second_signatory_type),
-                ],
+                ["Account Holder Father Name", display(record.father_name)],
+                ["Account Holder Mother Name", display(record.mother_name)],
+                ...(
+                    [
+                        ["authorized", ""],
+                        ["second", " 2"],
+                        ["third", " 3"],
+                    ] as const
+                ).flatMap(([signatory, number]): SummaryRow[] => [
+                    [
+                        `Account Holder Signatory${number} Name`,
+                        display(record[`${signatory}_signatory_name`]),
+                    ],
+                    [
+                        `Account Holder Signatory${number} CNIC`,
+                        display(record[`${signatory}_signatory_cnic`]),
+                        "code-value",
+                    ],
+                    [
+                        `Account Holder Signatory${number} Type`,
+                        display(record[`${signatory}_signatory_type`]),
+                    ],
+                ]),
             ],
         ],
         [
@@ -298,7 +339,7 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     <CategoryBadges keys={accountCategoryKeys(record)} />
                 </div>
             )}
-            {!!record.company_id && (
+            {showsCompany && (
                 <section
                     className="bank-account-company"
                     aria-label="Account company"
@@ -330,21 +371,29 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                 </section>
             )}
             {shown.map(([title, rows]) => (
-                <section
-                    key={title}
-                    className="bank-account-summary-section"
-                    aria-label={title}
-                >
-                    <h4>{title}</h4>
-                    <dl className="detail-grid">
-                        {rows.map(([label, value, className]) => (
-                            <div key={label}>
-                                <dt>{label}</dt>
-                                <dd className={className}>{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </section>
+                <Fragment key={title}>
+                    <section
+                        className={`bank-account-summary-section${title === "Account Detail" ? " account-detail-box" : ""}`}
+                        aria-label={title}
+                    >
+                        <h4>{title}</h4>
+                        {title === "Account Detail" && (
+                            <PersonInfoDifferenceNote
+                                account={record}
+                                people={people}
+                            />
+                        )}
+                        <dl className="detail-grid">
+                            {rows.map(([label, value, className]) => (
+                                <div key={label}>
+                                    <dt>{label}</dt>
+                                    <dd className={className}>{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                    {title === "Account" && personInfo}
+                </Fragment>
             ))}
         </div>
     );

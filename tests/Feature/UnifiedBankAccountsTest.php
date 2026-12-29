@@ -44,8 +44,8 @@ class UnifiedBankAccountsTest extends ErpTestCase
         $person = Person::factory()->create(['name' => 'Account Holder', 'cnic' => '4210112345671']);
         $branch = BankBranch::factory()->create();
         $account = $this->postJson("/api/v1/people/{$person->id}/accounts", $this->accountFields($branch, ['is_employee' => true]))->assertCreated()->json('data');
-        $this->assertSame($person->name, $account['account_holder_name']);
-        $this->assertSame('4210112345671', $account['account_holder_cnic']);
+        $this->assertSame($person->id, $account['person_id']);
+        $this->assertNull($account['account_holder_cnic']);
         $this->getJson('/api/v1/bank-accounts?is_employee=1&context=management')->assertOk()->assertJsonPath('data.0.id', $account['id'])->assertJsonPath('data.0.person_name', $person->name);
         $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, ['is_beneficiary' => true]))->assertUnprocessable()->assertJsonValidationErrors('account_number');
         $this->putJson("/api/v1/bank-accounts/{$account['id']}", $this->accountFields($branch, ['person_id' => $person->id, 'is_employee' => true, 'is_beneficiary' => true, 'version' => $account['version']]))->assertOk()->assertJsonPath('data.is_beneficiary', true);

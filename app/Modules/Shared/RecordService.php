@@ -10,6 +10,7 @@ use App\Models\CompanyOwner;
 use App\Models\EmployeeProfile;
 use App\Models\Godown;
 use App\Models\Person;
+use App\Models\PersonBankAccount;
 use App\Models\PersonClassification;
 use App\Models\PersonCompany;
 use App\Models\PersonContact;
@@ -18,6 +19,7 @@ use App\Models\TradeParty;
 use App\Modules\Access\Access;
 use App\Modules\Access\FieldAccess;
 use App\Modules\Cheques\ChequeAlerts;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -145,11 +147,13 @@ class RecordService
             $data['name'] = $record->title.' — '.$record->address_line_1;
         }
         if ($entity === 'accounts' || $entity === 'bank-accounts') {
-            $record->loadMissing('branch.bank', 'branch.city.country', 'company', 'companyAddress', 'person.linkedPeople');
+            $record->loadMissing('branch.bank', 'branch.city.country', 'company', 'companyAddress', 'person.linkedPeople', 'secondPerson.linkedPeople', 'thirdPerson.linkedPeople');
             $data['company_name'] = $record->company?->name;
             $data['company_address_title'] = $record->companyAddress?->title;
             $data['company_address'] = $record->companyAddress ? trim($record->companyAddress->address_line_1.' '.$record->companyAddress->address_line_2) : null;
             $data['person_name'] = $record->person?->displayName();
+            $data['second_person_name'] = $record->secondPerson?->displayName();
+            $data['third_person_name'] = $record->thirdPerson?->displayName();
             $branch = $record->branch;
             $data += ['bank_id' => $branch?->bank_id, 'country_id' => $branch?->city?->country_id, 'city_id' => $branch?->city_id, 'country_name' => $branch?->city?->country?->name, 'bank_name' => $branch?->bank?->name, 'bank_code' => $branch?->bank?->bank_code, 'swift_code' => $branch?->bank?->swift_code, 'city_name' => $branch?->city?->name, 'branch_name' => $branch?->name, 'branch_code' => $branch?->branch_code];
         }
@@ -228,6 +232,25 @@ class RecordService
         return $details;
     }
 
+    /**
+     * Limits records to those of a parent. A bank account belongs to every person linked to it, so a joint account
+     * shows under each of its holders.
+     *
+     * @param  array<string, int>  $parent
+     */
+    public static function withinParent(Builder $query, string $entity, array $parent): Builder
+    {
+        if ($entity !== 'accounts' || $parent === []) {
+            return $query->where($parent);
+        }
+
+        return $query->where(function (Builder $account) use ($parent): void {
+            foreach (PersonBankAccount::LINKED_PEOPLE as $key) {
+                $account->orWhere($key, $parent['person_id']);
+            }
+        });
+    }
+
     public function save(Request $request, string $entity, ?int $id, array $parent): Record
     {
         $definition = EntityRegistry::get($entity);
@@ -236,7 +259,7 @@ class RecordService
 
         return DB::transaction(function () use ($request, $entity, $id, $parent, $definition) {
             DB::table('record_locks')->where('name', 'company_defaults')->lockForUpdate()->first();
-            $record = $id ? Access::query($entity, $request->user())->where($parent)->lockForUpdate()->findOrFail($id) : null;
+            $record = $id ? self::withinParent(Access::query($entity, $request->user()), $entity, $parent)->lockForUpdate()->findOrFail($id) : null;
             $input = CanonicalOptions::record($entity, $request->all());
             $officerOptions = null;
             if ($entity === 'officers') {
@@ -301,7 +324,7 @@ class RecordService
                 }
             }
             if ($entity === 'accounts' || $entity === 'bank-accounts') {
-                foreach (['account_holder_cnic', 'authorized_signatory_cnic'] as $cnic) {
+                foreach (PersonBankAccount::CNICS as $cnic) {
                     if (! empty($input[$cnic]) && is_string($input[$cnic])) {
                         $input[$cnic] = preg_replace('/[\s-]+/', '', $input[$cnic]);
                     }
@@ -379,7 +402,7 @@ class RecordService
                     DomainRules::fail('record', 'Activate the parent before adding related records.');
                 }
             }
-            $data = array_merge($data, $parent);
+            $data = array_merge($data, $record && $entity === 'accounts' ? ['person_id' => $record->getAttribute('person_id')] : $parent);
             DomainRules::check($entity, $data, $record, $request->user());
             if ($officerOptions !== null) {
                 $data['person_contact_id'] = BankOfficerPeople::syncContact($request->user(), $record, $data, $officerOptions);
@@ -549,7 +572,7 @@ class RecordService
         abort_if($definition['parent'] && ! $parent, 422, 'Use the parent resource to delete a child record.');
         DB::transaction(function () use ($request, $entity, $id, $parent) {
             DB::table('record_locks')->where('name', 'company_defaults')->lockForUpdate()->first();
-            $record = Access::query($entity, $request->user())->where($parent)->lockForUpdate()->findOrFail($id);
+            $record = self::withinParent(Access::query($entity, $request->user()), $entity, $parent)->lockForUpdate()->findOrFail($id);
             $request->validate(['version' => 'required|integer']);
             abort_if($record->version !== (int) $request->input('version'), 409, 'Record changed. Reload before deleting.');
             DomainRules::assertDeletable($entity, $record);

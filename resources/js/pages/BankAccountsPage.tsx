@@ -68,7 +68,15 @@ const tableColumns = [
         key: "person_name",
         label: "Person / Company",
         render: (item: RecordData) =>
-            display(item.person_name ?? item.company_name) || "—",
+            display(
+                [
+                    item.person_name,
+                    item.second_person_name,
+                    item.third_person_name,
+                ]
+                    .filter(Boolean)
+                    .join(", ") || item.company_name,
+            ),
     },
     ...directoryColumns.slice(4),
 ];

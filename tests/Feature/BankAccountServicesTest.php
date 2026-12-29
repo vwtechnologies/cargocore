@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\AuditEvent;
 use App\Models\BankBranch;
+use App\Models\Company;
 use App\Models\Person;
-use App\Models\PersonBankAccount;
 use Tests\ErpTestCase;
 
 class BankAccountServicesTest extends ErpTestCase
@@ -55,21 +55,79 @@ class BankAccountServicesTest extends ErpTestCase
             ->assertJsonPath('data.sms_alert', 'All Transactions');
     }
 
-    public function test_the_holder_cnic_and_name_come_from_the_linked_person(): void
+    public function test_holder_details_stay_as_typed_whatever_person_info_says(): void
     {
         $this->administrator();
         $branch = BankBranch::factory()->create();
         $person = Person::factory()->create(['name' => 'Haji Liaqat Ali', 'cnic' => '3520212345671']);
-        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['person_id' => $person->id, 'account_holder_cnic' => '4210199999991']));
-        $this->assertSame('3520212345671', $account['account_holder_cnic']);
-        $this->assertSame('Haji Liaqat Ali', $account['account_holder_name']);
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['person_id' => $person->id, 'account_holder_name' => 'Liaqat Aly', 'account_holder_cnic' => '42101-9999999-1']));
+        $this->assertSame('Liaqat Aly', $account['account_holder_name']);
+        $this->assertSame('4210199999991', $account['account_holder_cnic']);
 
-        $this->putJson("/api/v1/bank-accounts/{$account['id']}", $this->accountFields($branch, ['person_id' => $person->id, 'account_holder_name' => 'Liaqat Ali', 'account_holder_cnic' => '4210199999991', 'version' => $account['version']]))
-            ->assertOk()->assertJsonPath('data.account_holder_cnic', '3520212345671')->assertJsonPath('data.account_holder_name', 'Liaqat Ali');
+        $blank = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => '777', 'person_id' => $person->id]));
+        $this->assertNull($blank['account_holder_name']);
+        $this->assertNull($blank['account_holder_cnic']);
+    }
 
-        $withoutCnic = Person::factory()->create(['cnic' => null]);
-        $typed = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => '777', 'person_id' => $withoutCnic->id, 'account_holder_cnic' => '4210199999991']));
-        $this->assertSame('4210199999991', $typed['account_holder_cnic']);
+    public function test_a_joint_account_links_up_to_three_people_and_shows_under_each(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        [$first, $second, $third, $outsider] = Person::factory()->count(4)->create()->all();
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['held_as' => 'Joint Account', 'person_id' => $first->id, 'second_person_id' => $second->id, 'third_person_id' => $third->id]));
+        $this->assertSame([$first->name, $second->name, $third->name], [$account['person_name'], $account['second_person_name'], $account['third_person_name']]);
+
+        foreach ([$first, $second, $third] as $holder) {
+            $this->getJson("/api/v1/people/{$holder->id}/accounts")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $account['id']);
+        }
+        $this->getJson("/api/v1/people/{$outsider->id}/accounts")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/people/{$outsider->id}/accounts/{$account['id']}")->assertNotFound();
+        $this->getJson('/api/v1/bank-accounts?context=management&search='.urlencode($third->name))->assertOk()->assertJsonPath('data.0.id', $account['id']);
+
+        $this->putJson("/api/v1/people/{$second->id}/accounts/{$account['id']}", $this->accountFields($branch, ['held_as' => 'Joint Account', 'second_person_id' => $second->id, 'third_person_id' => $third->id, 'short_title' => 'Joint', 'version' => $account['version']]))
+            ->assertOk()->assertJsonPath('data.person_id', $first->id)->assertJsonPath('data.short_title', 'Joint');
+        $this->deleteJson("/api/v1/people/{$third->id}", ['version' => $third->refresh()->version])->assertUnprocessable();
+    }
+
+    public function test_a_quick_row_edit_keeps_the_linked_people_and_the_kind_of_account(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        [$first, $second] = Person::factory()->count(2)->create()->all();
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['held_as' => 'Joint Account', 'person_id' => $first->id, 'second_person_id' => $second->id, 'account_holder_name' => 'As The Bank Has It']));
+
+        $this->putJson("/api/v1/people/{$first->id}/accounts/{$account['id']}", $this->accountFields($branch, ['account_title' => 'New Title', 'version' => $account['version']]))
+            ->assertOk()
+            ->assertJsonPath('data.held_as', 'Joint Account')
+            ->assertJsonPath('data.second_person_id', $second->id)
+            ->assertJsonPath('data.account_holder_name', 'As The Bank Has It');
+    }
+
+    public function test_linking_more_people_needs_the_kind_of_account_and_different_people(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        [$first, $second] = Person::factory()->count(2)->create()->all();
+        foreach ([
+            'held_as' => ['person_id' => $first->id, 'second_person_id' => $second->id],
+            'person_id' => ['held_as' => 'Joint Account', 'second_person_id' => $second->id],
+            'second_person_id' => ['held_as' => 'Joint Account', 'person_id' => $first->id, 'second_person_id' => $first->id],
+        ] as $errorKey => $fields) {
+            $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, $fields))->assertUnprocessable()->assertJsonValidationErrors($errorKey);
+        }
+        $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, ['held_as' => 'Individual', 'person_id' => $first->id, 'second_person_id' => $second->id]))->assertUnprocessable()->assertJsonValidationErrors('held_as');
+    }
+
+    public function test_a_firm_account_links_the_firm_and_its_people_without_parent_names(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        $company = Company::factory()->create();
+        $person = Person::factory()->create(['father_husband_name' => 'Haji Liaqat Ali']);
+        $partner = Person::factory()->create();
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['held_as' => 'Company / Firm Account', 'company_id' => $company->id, 'person_id' => $person->id, 'second_person_id' => $partner->id]));
+        $this->assertSame($company->name, $account['company_name']);
+        $this->assertNull($account['father_name']);
     }
 
     public function test_parent_names_are_picked_from_the_linked_person_or_typed_in(): void
@@ -92,15 +150,22 @@ class BankAccountServicesTest extends ErpTestCase
             ->assertJsonPath('data.changes.mother_name.after', '[hidden]');
     }
 
-    public function test_an_account_keeps_its_second_signatory(): void
+    public function test_an_account_keeps_three_signatories(): void
     {
         $this->administrator();
         $branch = BankBranch::factory()->create();
-        foreach (PersonBankAccount::SIGNATORY_TYPES as $index => $type) {
-            $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => "90{$index}", 'second_signatory_name' => 'Muhammad Ahmed', 'second_signatory_type' => $type]));
-            $this->assertSame('Muhammad Ahmed', $account['second_signatory_name']);
-            $this->assertSame($type, $account['second_signatory_type']);
+        $signatories = [];
+        foreach (['authorized' => '3520212345671', 'second' => '3520212345672', 'third' => '3520212345673'] as $signatory => $cnic) {
+            $signatories += ["{$signatory}_signatory_name" => "Signatory {$signatory}", "{$signatory}_signatory_cnic" => $cnic, "{$signatory}_signatory_type" => 'Joint Both Must'];
         }
+        $account = $this->createRecord('bank-accounts', $this->accountFields($branch, $signatories));
+        $this->assertSame($signatories, array_intersect_key(array_replace($signatories, $account), $signatories));
+        $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, ['account_number' => '777', 'third_signatory_cnic' => '123']))->assertUnprocessable()->assertJsonValidationErrors('third_signatory_cnic');
+
+        $event = AuditEvent::where(['entity' => 'bank-accounts', 'action' => 'create', 'record_id' => $account['id']])->latest('id')->firstOrFail();
+        $export = $this->get('/api/v1/exports/bank-accounts')->assertOk()->streamedContent();
+        $this->assertStringContainsString('3520212345673', $export);
+        $this->actingAs($this->operator(['audit.view']))->getJson("/api/v1/audit/{$event->id}")->assertOk()->assertJsonPath('data.changes.third_signatory_cnic.after', '[hidden]');
     }
 
     public function test_service_choices_must_be_from_their_options(): void
@@ -112,7 +177,10 @@ class BankAccountServicesTest extends ErpTestCase
             'internet_banking_types' => ['Desktop'],
             'sms_alert' => 'Sometimes',
             'internet_banking_status' => 'Paused',
+            'held_as' => 'Trust',
+            'authorized_signatory_type' => 'Anyone',
             'second_signatory_type' => 'Anyone',
+            'third_signatory_type' => 'Anyone',
         ] as $field => $value) {
             $errorKey = is_array($value) ? $field.'.0' : $field;
             $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, [$field => $value]))

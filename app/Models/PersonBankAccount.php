@@ -22,7 +22,22 @@ class PersonBankAccount extends Record
     /** @var list<string> Which transactions the bank sends an SMS alert for. */
     public const SMS_ALERTS = ['Essential', 'All Transactions'];
 
-    /** @var list<string> How the second signatory operates the account. */
+    public const HELD_INDIVIDUAL = 'Individual';
+
+    public const HELD_JOINT = 'Joint Account';
+
+    public const HELD_FIRM = 'Company / Firm Account';
+
+    /** @var list<string> Who holds the account: one person, several people together, or a company / firm. */
+    public const HOLDING_TYPES = [self::HELD_INDIVIDUAL, self::HELD_JOINT, self::HELD_FIRM];
+
+    /** @var list<string> The people linked from Person Info. The first is the main holder, whom statements and ledgers follow. */
+    public const LINKED_PEOPLE = ['person_id', 'second_person_id', 'third_person_id'];
+
+    /** @var list<string> The CNICs typed on the account as the bank has them. */
+    public const CNICS = ['account_holder_cnic', 'authorized_signatory_cnic', 'second_signatory_cnic', 'third_signatory_cnic'];
+
+    /** @var list<string> How a signatory operates the account. */
     public const SIGNATORY_TYPES = ['Single Primary', 'Joint Primary', 'Joint Secondary', 'Joint Both Must', 'Mandate'];
 
     /** @var list<string> */
@@ -61,6 +76,16 @@ class PersonBankAccount extends Record
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);
+    }
+
+    public function secondPerson(): BelongsTo
+    {
+        return $this->belongsTo(Person::class, 'second_person_id');
+    }
+
+    public function thirdPerson(): BelongsTo
+    {
+        return $this->belongsTo(Person::class, 'third_person_id');
     }
 
     public function branch(): BelongsTo

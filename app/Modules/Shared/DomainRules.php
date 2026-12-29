@@ -178,7 +178,7 @@ class DomainRules
             if ($value('is_employee') && ! $value('person_id')) {
                 self::fail('person_id', 'Link the employee this account belongs to.');
             }
-            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES, 'second_signatory_type' => PersonBankAccount::SIGNATORY_TYPES] as $key => $options) {
+            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES, 'held_as' => PersonBankAccount::HOLDING_TYPES, 'authorized_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'second_signatory_type' => PersonBankAccount::SIGNATORY_TYPES, 'third_signatory_type' => PersonBankAccount::SIGNATORY_TYPES] as $key => $options) {
                 if (! empty($data[$key]) && ! in_array($data[$key], $options, true)) {
                     self::fail($key, 'Select one of: '.implode(', ', $options).'.');
                 }
@@ -193,15 +193,28 @@ class DomainRules
                 self::fail('internet_banking_link_2', 'Each internet banking link must be different.');
             }
             $linkedPersonId = $value('person_id');
-            if ($linkedPersonId) {
+            $otherPeople = array_filter(['second_person_id' => (int) $value('second_person_id'), 'third_person_id' => (int) $value('third_person_id')]);
+            if ($otherPeople !== []) {
+                if (! $linkedPersonId) {
+                    self::fail('person_id', 'Link the main person first.');
+                }
+                if (! in_array($value('held_as'), [PersonBankAccount::HELD_JOINT, PersonBankAccount::HELD_FIRM], true)) {
+                    self::fail('held_as', 'Choose whether this is a joint account or a company / firm account.');
+                }
+                $seen = [(int) $linkedPersonId];
+                foreach ($otherPeople as $key => $otherPersonId) {
+                    if (in_array($otherPersonId, $seen, true)) {
+                        self::fail($key, 'This person is already linked to this account.');
+                    }
+                    $seen[] = $otherPersonId;
+                }
+            }
+            if ($linkedPersonId && $value('held_as') !== PersonBankAccount::HELD_FIRM) {
                 $person = Person::findOrFail($linkedPersonId);
-                foreach (['account_holder_name' => 'name', 'father_name' => 'father_husband_name', 'mother_name' => 'mother_name'] as $key => $personKey) {
+                foreach (['father_name' => 'father_husband_name', 'mother_name' => 'mother_name'] as $key => $personKey) {
                     if (((int) $linkedPersonId !== (int) $record?->person_id || blank($value($key))) && filled($person->getAttribute($personKey))) {
                         $data[$key] = ($data[$key] ?? null) ?: $person->getAttribute($personKey);
                     }
-                }
-                if (filled($person->cnic)) {
-                    $data['account_holder_cnic'] = $person->cnic;
                 }
             }
             $addressId = array_key_exists('company_address_id', $data) ? $data['company_address_id'] : $record?->company_address_id;
@@ -349,7 +362,7 @@ class DomainRules
             'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id'], ['cheques', 'country_id'], ['ports', 'country_id'], ['ports', 'other_country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id'], ['ports', 'city_id']],
             'banks' => [['bank_branches', 'bank_id'], ['bank_officers', 'bank_id'], ['cheques', 'bank_id']],
             'branches' => [['cheques', 'bank_branch_id'], ['bank_officers', 'bank_branch_id'], ['person_bank_accounts', 'bank_branch_id'], ['bank_branch_contacts', 'bank_branch_id']],
-            'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id'], ['cheques', 'party_person_id']],
+            'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_bank_accounts', 'second_person_id'], ['person_bank_accounts', 'third_person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id'], ['cheques', 'party_person_id']],
             'markas' => [['person_markas', 'marka_id']],
             'items' => [['sub_items', 'item_id'], ['stock_movements', 'item_id']],
             'associations' => [['person_classifications', 'person_company_id']],
