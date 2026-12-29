@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditEvent;
 use App\Models\BankBranch;
 use App\Models\Person;
+use App\Models\PersonBankAccount;
 use Tests\ErpTestCase;
 
 class BankAccountServicesTest extends ErpTestCase
@@ -71,6 +72,37 @@ class BankAccountServicesTest extends ErpTestCase
         $this->assertSame('4210199999991', $typed['account_holder_cnic']);
     }
 
+    public function test_parent_names_are_picked_from_the_linked_person_or_typed_in(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        $saved = $this->createRecord('people', ['name' => 'Muhammad Ahmed', 'father_husband_name' => 'Haji Liaqat Ali', 'mother_name' => 'Amina Bibi']);
+        $this->assertSame('Amina Bibi', $saved['mother_name']);
+        $picked = $this->createRecord('bank-accounts', $this->accountFields($branch, ['person_id' => $saved['id']]));
+        $this->assertSame('Haji Liaqat Ali', $picked['father_name']);
+        $this->assertSame('Amina Bibi', $picked['mother_name']);
+
+        $without = Person::factory()->create(['father_husband_name' => null, 'mother_name' => null]);
+        $typed = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => '777', 'person_id' => $without->id, 'father_name' => 'Typed Father', 'mother_name' => 'Typed Mother']));
+        $this->assertSame('Typed Father', $typed['father_name']);
+        $this->assertSame('Typed Mother', $typed['mother_name']);
+
+        $event = AuditEvent::where(['entity' => 'bank-accounts', 'action' => 'create', 'record_id' => $typed['id']])->latest('id')->firstOrFail();
+        $this->actingAs($this->operator(['audit.view']))->getJson("/api/v1/audit/{$event->id}")->assertOk()
+            ->assertJsonPath('data.changes.mother_name.after', '[hidden]');
+    }
+
+    public function test_an_account_keeps_its_second_signatory(): void
+    {
+        $this->administrator();
+        $branch = BankBranch::factory()->create();
+        foreach (PersonBankAccount::SIGNATORY_TYPES as $index => $type) {
+            $account = $this->createRecord('bank-accounts', $this->accountFields($branch, ['account_number' => "90{$index}", 'second_signatory_name' => 'Muhammad Ahmed', 'second_signatory_type' => $type]));
+            $this->assertSame('Muhammad Ahmed', $account['second_signatory_name']);
+            $this->assertSame($type, $account['second_signatory_type']);
+        }
+    }
+
     public function test_service_choices_must_be_from_their_options(): void
     {
         $this->administrator();
@@ -80,6 +112,7 @@ class BankAccountServicesTest extends ErpTestCase
             'internet_banking_types' => ['Desktop'],
             'sms_alert' => 'Sometimes',
             'internet_banking_status' => 'Paused',
+            'second_signatory_type' => 'Anyone',
         ] as $field => $value) {
             $errorKey = is_array($value) ? $field.'.0' : $field;
             $this->postJson('/api/v1/bank-accounts', $this->accountFields($branch, [$field => $value]))

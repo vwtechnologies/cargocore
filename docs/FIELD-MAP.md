@@ -153,6 +153,7 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Trade Parties | Generated business code | `trade_parties.code` | Read-only header |
 | People | Full name | `people.name` | text |
 | People | Father / husband name | `people.father_husband_name` | text |
+| People | Mother name | `people.mother_name` | text |
 | People | CNIC | `people.cnic` | text |
 | People | Passport number | `people.passport_number` | text |
 | People | Date of birth | `people.date_of_birth` | date |
@@ -188,8 +189,12 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Short title | `person_bank_accounts.short_title` | text |
 | Bank accounts | Account holder name | `person_bank_accounts.account_holder_name` | text |
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
+| Bank accounts | Father name | `person_bank_accounts.father_name` | text |
+| Bank accounts | Mother name | `person_bank_accounts.mother_name` | text |
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
+| Bank accounts | Second signatory name | `person_bank_accounts.second_signatory_name` | text |
+| Bank accounts | Second signatory type | `person_bank_accounts.second_signatory_type` | combobox |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |
@@ -235,8 +240,12 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Bank accounts | Short title | `person_bank_accounts.short_title` | text |
 | Bank accounts | Account holder name | `person_bank_accounts.account_holder_name` | text |
 | Bank accounts | Account holder CNIC / NIC | `person_bank_accounts.account_holder_cnic` | text |
+| Bank accounts | Father name | `person_bank_accounts.father_name` | text |
+| Bank accounts | Mother name | `person_bank_accounts.mother_name` | text |
 | Bank accounts | Authorized signatory | `person_bank_accounts.authorized_signatory_name` | text |
 | Bank accounts | Authorized signatory CNIC | `person_bank_accounts.authorized_signatory_cnic` | text |
+| Bank accounts | Second signatory name | `person_bank_accounts.second_signatory_name` | text |
+| Bank accounts | Second signatory type | `person_bank_accounts.second_signatory_type` | combobox |
 | Bank accounts | Account address | `person_bank_accounts.address` | textarea |
 | Bank accounts | Mobile number 1 | `person_bank_accounts.mobile_number` | text |
 | Bank accounts | Mobile number 2 | `person_bank_accounts.mobile_number_2` | text |

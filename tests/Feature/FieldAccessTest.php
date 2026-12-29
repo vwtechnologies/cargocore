@@ -225,7 +225,7 @@ class FieldAccessTest extends ErpTestCase
 
         $this->actingAs($this->superAdmin());
         $this->putJson("/api/v1/access/forms/people/roles/{$role->id}", ['version' => $role->version, 'fields' => ['people' => ['cnic' => 'hidden', 'ntn' => 'read']]])
-            ->assertOk()->assertJsonPath('data.fields.0.fields.2.access', 'hidden');
+            ->assertOk()->assertJsonPath('data.fields.0.fields.3.access', 'hidden');
         $this->putJson("/api/v1/access/forms/people/roles/{$role->id}", ['version' => $role->version, 'fields' => []])->assertConflict();
         $this->assertSame(['people' => ['cnic' => 'hidden', 'ntn' => 'read']], $this->clerk()->fieldRules());
         $this->putJson('/api/v1/access/forms/people/roles/'.Role::where('name', 'Super Admin')->value('id'), ['version' => 1, 'fields' => []])->assertUnprocessable();

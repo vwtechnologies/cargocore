@@ -28,6 +28,7 @@ import type { PersonActions } from "./PeoplePage";
 const empty = {
     name: "",
     father_husband_name: "",
+    mother_name: "",
     cnic: "",
     passport_number: "",
     date_of_birth: "",
@@ -261,6 +262,7 @@ export function PersonBasic({
     const inputs = [
         ["name", "Full Name"],
         ["father_husband_name", "Father / Husband Name"],
+        ["mother_name", "Mother Name"],
         ["cnic", "CNIC"],
         ["passport_number", "Passport Number"],
         ["date_of_birth", "Date Of Birth"],

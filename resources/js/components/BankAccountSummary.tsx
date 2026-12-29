@@ -168,6 +168,8 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     display(record.account_holder_cnic),
                     "code-value",
                 ],
+                ["Father Name", display(record.father_name)],
+                ["Mother Name", display(record.mother_name)],
                 [
                     "Authorized Signatory",
                     display(record.authorized_signatory_name),
@@ -176,6 +178,14 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     "Signatory CNIC",
                     display(record.authorized_signatory_cnic),
                     "code-value",
+                ],
+                [
+                    "Second Signatory Name",
+                    display(record.second_signatory_name),
+                ],
+                [
+                    "Second Signatory Type",
+                    display(record.second_signatory_type),
                 ],
             ],
         ],

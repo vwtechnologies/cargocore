@@ -55,6 +55,13 @@ const BANK_LINK_KEYS = [
     "corporate_banking_url",
 ];
 
+/** An account's names and the linked person's field each one is picked from. */
+const LINKED_PERSON_NAMES = {
+    account_holder_name: "name",
+    father_name: "father_husband_name",
+    mother_name: "mother_name",
+};
+
 /** A section made only of category switches; each switch names itself, so the field label above it is skipped. */
 function isToggleOnlyGroup(fields: [string, Field][]): boolean {
     return fields.every(
@@ -170,10 +177,6 @@ export function RecordForm({
         isAccount && accountPersonId && linkedPerson.data?.cnic
             ? String(linkedPerson.data.cnic)
             : null;
-    const linkedName =
-        isAccount && accountPersonId && linkedPerson.data?.name
-            ? String(linkedPerson.data.name)
-            : null;
     const linkedPersonChanged =
         Number(accountPersonId) !== Number(record?.person_id ?? 0);
     useEffect(() => {
@@ -181,14 +184,30 @@ export function RecordForm({
             setValue("account_holder_cnic", linkedCnic, { shouldDirty: true });
     }, [linkedCnic, values.account_holder_cnic, setValue]);
     useEffect(() => {
-        if (!linkedName) return;
-        if (linkedPersonChanged || !values.account_holder_name)
-            setValue("account_holder_name", linkedName, { shouldDirty: true });
-        if (linkedPersonChanged && !linkedCnic && values.account_holder_cnic)
+        if (linkedPerson.data && linkedPersonChanged && !linkedCnic)
             setValue("account_holder_cnic", "", { shouldDirty: true });
-        // Only when the linked person changes; the name stays editable afterwards.
+        // Only when the linked person changes; the CNIC can be typed when the person has none.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [linkedName, accountPersonId]);
+    }, [linkedPerson.data?.id, accountPersonId]);
+    /** The person the names were last taken from, so linking someone else replaces them. */
+    const namesPersonId = useRef(Number(record?.person_id ?? 0));
+    useEffect(() => {
+        const person = linkedPerson.data;
+        if (!isAccount || !accountPersonId || !person) return;
+        const previousId = namesPersonId.current;
+        const changed = previousId !== accountPersonId;
+        namesPersonId.current = accountPersonId;
+        for (const [key, personKey] of Object.entries(LINKED_PERSON_NAMES)) {
+            if (!(key in definition.fields)) continue;
+            const fromPerson = person[personKey];
+            if (fromPerson && (changed || !values[key]))
+                setValue(key, fromPerson, { shouldDirty: true });
+            else if (!fromPerson && changed && previousId)
+                setValue(key, "", { shouldDirty: true });
+        }
+        // Only when the linked person changes; the names stay editable afterwards.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkedPerson.data?.id, accountPersonId]);
     const accountBank = useQuery({
         queryKey: ["account-bank-links", values.bank_id],
         queryFn: () =>
@@ -258,8 +277,12 @@ export function RecordForm({
                         "person_id",
                         "account_holder_name",
                         "account_holder_cnic",
+                        "father_name",
+                        "mother_name",
                         "authorized_signatory_name",
                         "authorized_signatory_cnic",
+                        "second_signatory_name",
+                        "second_signatory_type",
                         "account_opening_date",
                     ]),
                     accountGroup("Address & Contact Numbers", [

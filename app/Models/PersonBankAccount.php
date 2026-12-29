@@ -22,6 +22,9 @@ class PersonBankAccount extends Record
     /** @var list<string> Which transactions the bank sends an SMS alert for. */
     public const SMS_ALERTS = ['Essential', 'All Transactions'];
 
+    /** @var list<string> How the second signatory operates the account. */
+    public const SIGNATORY_TYPES = ['Single Primary', 'Joint Primary', 'Joint Secondary', 'Joint Both Must', 'Mandate'];
+
     /** @var list<string> */
     public const BANKING_STATUSES = ['Activated', 'Not Activated', 'Temporarily Blocked', 'Blocked'];
 

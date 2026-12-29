@@ -185,14 +185,14 @@ class RecordExport
         return [
             'modules' => ['person-accounts'],
             'filename' => 'bank-accounts',
-            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'A/C Currency', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
-            'columns' => self::prefixed('bank-accounts', [['account_title'], ['short_title'], ['account_number'], ['iban'], ['account_type'], ['currency'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], array_keys($categories), ['person_id'], ['company_id'], ['account_holder_name'], ['account_holder_cnic'], ['authorized_signatory_name'], ['authorized_signatory_cnic'], ['address'], ['mobile_number'], ['opening_balance_date'], ['opening_balance'], ['status']]),
+            'headings' => ['Account Title', 'Short Title', 'Account Number', 'IBAN', 'Account Type', 'A/C Currency', 'Bank', 'Branch', 'City', 'Country', 'Categories', 'Linked Person', 'Legal Account Company', 'Account Holder Name', 'Account Holder CNIC / NIC', 'Father Name', 'Mother Name', 'Authorized Signatory', 'Authorized Signatory CNIC', 'Second Signatory Name', 'Second Signatory Type', 'Account Address', 'Account Mobile Number', 'Opening Balance Date', 'Opening Balance', 'Status'],
+            'columns' => self::prefixed('bank-accounts', [['account_title'], ['short_title'], ['account_number'], ['iban'], ['account_type'], ['currency'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], ['bank_branch_id'], array_keys($categories), ['person_id'], ['company_id'], ['account_holder_name'], ['account_holder_cnic'], ['father_name'], ['mother_name'], ['authorized_signatory_name'], ['authorized_signatory_cnic'], ['second_signatory_name'], ['second_signatory_type'], ['address'], ['mobile_number'], ['opening_balance_date'], ['opening_balance'], ['status']]),
             'query' => PersonBankAccount::query()->with(['branch.bank:id,name', 'branch.city.country:id,name', 'person:id,name', 'company:id,name'])->orderBy('account_title')->orderBy('id'),
             'rows' => fn (PersonBankAccount $account): array => [[
                 $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type, $account->currency,
                 $account->branch?->bank?->name, $account->branch?->name, $account->branch?->city?->name, $account->branch?->city?->country?->name,
                 implode(', ', array_values(array_filter($categories, fn (string $label, string $flag): bool => (bool) $account->getAttribute($flag), ARRAY_FILTER_USE_BOTH))),
-                $account->person?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->authorized_signatory_name, $account->authorized_signatory_cnic, $account->address, $account->mobile_number,
+                $account->person?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->father_name, $account->mother_name, $account->authorized_signatory_name, $account->authorized_signatory_cnic, $account->second_signatory_name, $account->second_signatory_type, $account->address, $account->mobile_number,
                 $account->opening_balance_date, $account->opening_balance, self::status($account),
             ]],
         ];
@@ -306,11 +306,11 @@ class RecordExport
         return [
             'modules' => ['people'],
             'filename' => 'people',
-            'headings' => ['Code', 'Full Name', 'Father / Husband Name', 'CNIC', 'Passport Number', 'Date of Birth', 'Gender', 'NTN', 'STRN', 'Place', 'Employee', 'Status'],
-            'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['cnic'], ['passport_number'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
+            'headings' => ['Code', 'Full Name', 'Father / Husband Name', 'Mother Name', 'CNIC', 'Passport Number', 'Date of Birth', 'Gender', 'NTN', 'STRN', 'Place', 'Employee', 'Status'],
+            'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['mother_name'], ['cnic'], ['passport_number'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
             'query' => Person::query()->with('city:id,name')->orderBy('name')->orderBy('id'),
             'rows' => fn (Person $person): array => [[
-                $person->code, $person->name, $person->father_husband_name, $person->cnic, $person->passport_number, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
+                $person->code, $person->name, $person->father_husband_name, $person->mother_name, $person->cnic, $person->passport_number, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
                 $person->city?->name ?? $person->place, (bool) $person->is_employee, self::status($person),
             ]],
         ];

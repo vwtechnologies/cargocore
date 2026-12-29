@@ -24723,6 +24723,14 @@
                         ],
                         "maxLength": 255
                     },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "cnic": {
                         "title": "CNIC",
                         "type": [
@@ -24835,6 +24843,14 @@
                     },
                     "father_husband_name": {
                         "title": "Father / husband name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
                         "type": [
                             "string",
                             "null"
@@ -24954,6 +24970,14 @@
                     },
                     "father_husband_name": {
                         "title": "Father / husband name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
                         "type": [
                             "string",
                             "null"
@@ -25484,6 +25508,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -25499,6 +25539,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",
@@ -25894,6 +25950,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -25909,6 +25981,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",
@@ -26220,6 +26308,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -26235,6 +26339,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",
@@ -26575,6 +26695,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -26590,6 +26726,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",
@@ -26988,6 +27140,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -27003,6 +27171,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",
@@ -27321,6 +27505,22 @@
                         ],
                         "maxLength": 13
                     },
+                    "father_name": {
+                        "title": "Father name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "mother_name": {
+                        "title": "Mother name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
                     "authorized_signatory_name": {
                         "title": "Authorized signatory",
                         "type": [
@@ -27336,6 +27536,22 @@
                             "null"
                         ],
                         "maxLength": 13
+                    },
+                    "second_signatory_name": {
+                        "title": "Second signatory name",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "second_signatory_type": {
+                        "title": "Second signatory type",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
                     },
                     "address": {
                         "title": "Account address",

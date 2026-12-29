@@ -178,7 +178,7 @@ class DomainRules
             if ($value('is_employee') && ! $value('person_id')) {
                 self::fail('person_id', 'Link the employee this account belongs to.');
             }
-            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES] as $key => $options) {
+            foreach (['sms_alert' => PersonBankAccount::SMS_ALERTS, 'internet_banking_status' => PersonBankAccount::BANKING_STATUSES, 'second_signatory_type' => PersonBankAccount::SIGNATORY_TYPES] as $key => $options) {
                 if (! empty($data[$key]) && ! in_array($data[$key], $options, true)) {
                     self::fail($key, 'Select one of: '.implode(', ', $options).'.');
                 }
@@ -195,8 +195,10 @@ class DomainRules
             $linkedPersonId = $value('person_id');
             if ($linkedPersonId) {
                 $person = Person::findOrFail($linkedPersonId);
-                if ((int) $linkedPersonId !== (int) $record?->person_id || blank($value('account_holder_name'))) {
-                    $data['account_holder_name'] = ($data['account_holder_name'] ?? null) ?: $person->name;
+                foreach (['account_holder_name' => 'name', 'father_name' => 'father_husband_name', 'mother_name' => 'mother_name'] as $key => $personKey) {
+                    if (((int) $linkedPersonId !== (int) $record?->person_id || blank($value($key))) && filled($person->getAttribute($personKey))) {
+                        $data[$key] = ($data[$key] ?? null) ?: $person->getAttribute($personKey);
+                    }
                 }
                 if (filled($person->cnic)) {
                     $data['account_holder_cnic'] = $person->cnic;

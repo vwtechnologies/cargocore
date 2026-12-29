@@ -23,7 +23,9 @@ class EntityRegistry
             'bank_id' => $ref('Bank', 'banks') + ['virtual' => true], 'bank_branch_id' => $ref('Branch', 'branches') + ['depends' => 'city_id'],
             'account_number' => ['label' => 'Account number', 'max' => 100], 'iban' => ['label' => 'IBAN', 'max' => 34], 'account_title' => ['label' => 'Account title', 'required' => true, 'max' => 255], 'short_title' => ['label' => 'Short title', 'max' => 100],
             'account_holder_name' => ['label' => 'Account holder name', 'max' => 255], 'account_holder_cnic' => ['label' => 'Account holder CNIC / NIC', 'max' => 13],
+            'father_name' => ['label' => 'Father name', 'max' => 255], 'mother_name' => ['label' => 'Mother name', 'max' => 255],
             'authorized_signatory_name' => ['label' => 'Authorized signatory', 'max' => 255], 'authorized_signatory_cnic' => ['label' => 'Authorized signatory CNIC', 'max' => 13],
+            'second_signatory_name' => ['label' => 'Second signatory name', 'max' => 255], 'second_signatory_type' => ['label' => 'Second signatory type', 'type' => 'combobox', 'options' => Models\PersonBankAccount::SIGNATORY_TYPES, 'max' => 30],
             'address' => ['label' => 'Account address', 'type' => 'textarea', 'max' => 5000], 'mobile_number' => ['label' => 'Mobile number 1', 'max' => 50],
             'mobile_number_2' => ['label' => 'Mobile number 2', 'max' => 50], 'contact_number_1' => ['label' => 'Contact number 1', 'max' => 50], 'contact_number_2' => ['label' => 'Contact number 2', 'max' => 50], 'contact_number_3' => ['label' => 'Contact number 3', 'max' => 50],
             'account_email' => ['label' => 'Account email address', 'type' => 'email', 'max' => 255], 'account_opening_date' => ['label' => 'Account opening date', 'type' => 'date'],
@@ -110,7 +112,7 @@ class EntityRegistry
                 'company_id' => $ref('Company', 'companies'), 'party_types' => ['label' => 'Party type', 'type' => 'list', 'required' => true, 'options' => Models\TradeParty::PARTY_TYPES], 'status' => $status,
             ]),
             'people' => $def('People', Models\Person::class, 'people', 'PER', [
-                'name' => ['label' => 'Full name', 'required' => true, 'max' => 255], 'father_husband_name' => ['label' => 'Father / husband name', 'max' => 255],
+                'name' => ['label' => 'Full name', 'required' => true, 'max' => 255], 'father_husband_name' => ['label' => 'Father / husband name', 'max' => 255], 'mother_name' => ['label' => 'Mother name', 'max' => 255],
                 'cnic' => ['label' => 'CNIC', 'max' => 13, 'unique' => true], 'passport_number' => ['label' => 'Passport number', 'max' => 50], 'date_of_birth' => ['label' => 'Date of birth', 'type' => 'date'], 'gender' => ['label' => 'Gender', 'type' => 'combobox', 'options' => ['Male', 'Female', 'Other', 'Prefer Not to Say'], 'max' => 50],
                 'ntn' => ['label' => 'NTN', 'max' => 50], 'strn' => ['label' => 'STRN', 'max' => 50], 'city_id' => $ref('Place (city)', 'cities', false), 'joining_date' => ['label' => 'Joining date', 'type' => 'date'], 'place' => ['label' => 'Place', 'max' => 255], 'comments' => ['label' => 'Comments', 'type' => 'textarea', 'max' => 10000], 'status' => $status, 'is_employee' => ['label' => 'Employee', 'type' => 'boolean', 'default' => false],
             ]),
