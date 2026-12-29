@@ -598,6 +598,9 @@ class RecordService
                     DomainRules::fail($key, 'Another record now uses this '.mb_strtolower($field['label'] ?? $key).', so this one can\'t be restored.');
                 }
             }
+            if ($entity === 'cities' || $entity === 'branches') {
+                DomainRules::assertNoDuplicateCodes($entity, $record->getAttributes(), $record->id);
+            }
             if ($entity !== 'countries' && array_key_exists('display_sequence', $definition['fields'])) {
                 $scope = DisplayOrder::scope($definition['model']);
                 $record->display_sequence = DisplayOrder::place($definition['model'], $record, $scope ? $record->getAttribute($scope) : null, max(1, (int) $record->display_sequence));

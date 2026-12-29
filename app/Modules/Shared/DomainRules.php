@@ -157,6 +157,9 @@ class DomainRules
                 }
             }
         }
+        if ($entity === 'cities' || $entity === 'branches') {
+            self::assertNoDuplicateCodes($entity, array_merge($record?->only(['country_id', 'bank_id', 'name', 'short_name_1', 'short_name_2', 'branch_code']) ?? [], $data), $record?->id);
+        }
         if ($entity === 'branches') {
             $bank = Bank::find($data['bank_id'] ?? null);
             if ($bank?->country_id && (int) City::findOrFail($data['city_id'])->country_id !== (int) $bank->country_id) {
@@ -278,6 +281,54 @@ class DomainRules
             Access::company($user, $association->company_id);
             if (PersonClassification::withTrashed()->where('person_company_id', $data['person_company_id'])->where('business_type_id', $data['business_type_id'])->where('id', '!=', $record?->id ?? 0)->exists()) {
                 self::fail('business_type_id', 'This business role already exists for this association.');
+            }
+        }
+    }
+
+    /**
+     * Blocks a city name or short name already used by another city of the same country, and a
+     * branch code already used by another branch of the same bank. Capitals and outer spaces are ignored.
+     *
+     * @param  'cities'|'branches'  $entity
+     * @param  array<string, mixed>  $values  the record's values after the change
+     */
+    public static function assertNoDuplicateCodes(string $entity, array $values, ?int $ignoreId): void
+    {
+        $normalize = fn (mixed $value): string => mb_strtolower(trim((string) $value));
+        if ($entity === 'branches') {
+            $code = $normalize($values['branch_code'] ?? '');
+            if ($code === '' || empty($values['bank_id'])) {
+                return;
+            }
+            $other = BankBranch::query()->where('bank_id', $values['bank_id'])->whereKeyNot($ignoreId ?? 0)
+                ->whereRaw('LOWER(TRIM(branch_code)) = ?', [$code])->first();
+            if ($other) {
+                self::fail('branch_code', 'Branch code '.trim((string) $values['branch_code']).' is already used by '.$other->name.' of this bank.');
+            }
+
+            return;
+        }
+        if (empty($values['country_id'])) {
+            return;
+        }
+        $others = fn () => City::query()->where('country_id', $values['country_id'])->whereKeyNot($ignoreId ?? 0);
+        $name = $normalize($values['name'] ?? '');
+        if ($name !== '' && $others()->whereRaw('LOWER(TRIM(name)) = ?', [$name])->exists()) {
+            self::fail('name', 'A city named '.trim((string) $values['name']).' already exists in this country.');
+        }
+        $shortNames = [];
+        foreach (['short_name_1', 'short_name_2'] as $key) {
+            $short = $normalize($values[$key] ?? '');
+            if ($short === '') {
+                continue;
+            }
+            if (in_array($short, $shortNames, true)) {
+                self::fail($key, 'Short name 2 must be different from short name 1.');
+            }
+            $shortNames[] = $short;
+            $other = $others()->where(fn ($query) => $query->whereRaw('LOWER(TRIM(short_name_1)) = ?', [$short])->orWhereRaw('LOWER(TRIM(short_name_2)) = ?', [$short]))->first();
+            if ($other) {
+                self::fail($key, 'Short name '.trim((string) $values[$key]).' is already used by '.$other->name.' in this country.');
             }
         }
     }
