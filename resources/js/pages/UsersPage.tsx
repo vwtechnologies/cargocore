@@ -1,3 +1,4 @@
+import { FormSection } from "../components/FormSection";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -395,7 +396,10 @@ function UserForm({
                         disabled={save.isPending}
                         className="person-form-fieldset"
                     >
-                        <div className="country-fields-grid">
+                        <FormSection
+                            title="Account Details"
+                            className="country-fields-grid"
+                        >
                             {(
                                 [
                                     ["name", "Full Name"],
@@ -485,6 +489,74 @@ function UserForm({
                                 )}
                                 {error("status")}
                             </div>
+                        </FormSection>
+                        {editing && (
+                            <FormSection
+                                title={
+                                    snapshot ? "Change Password" : "Password"
+                                }
+                                className="country-fields-grid"
+                            >
+                                <div className="company-field">
+                                    <label htmlFor="user-password">
+                                        {snapshot ? (
+                                            "New Password (Optional)"
+                                        ) : (
+                                            <>
+                                                Password{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </>
+                                        )}
+                                    </label>
+                                    <input
+                                        id="user-password"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        minLength={12}
+                                        required={!snapshot}
+                                        value={values.password}
+                                        onChange={(event) =>
+                                            update(
+                                                "password",
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={
+                                            snapshot
+                                                ? "Leave blank to keep the current password"
+                                                : "At least 12 characters, letters and numbers"
+                                        }
+                                    />
+                                    {error("password")}
+                                </div>
+                                <div className="company-field">
+                                    <label htmlFor="user-confirm">
+                                        Confirm Password
+                                    </label>
+                                    <input
+                                        id="user-confirm"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        required={
+                                            !snapshot || !!values.password
+                                        }
+                                        value={values.password_confirmation}
+                                        onChange={(event) =>
+                                            update(
+                                                "password_confirmation",
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                            </FormSection>
+                        )}
+                        <FormSection
+                            title="Person Link"
+                            className="country-fields-grid"
+                        >
                             <div className="company-field">
                                 <label>Person Link</label>
                                 {toggle(
@@ -556,95 +628,45 @@ function UserForm({
                                     </button>
                                 </div>
                             )}
-                            {editing && (
-                                <>
-                                    <div className="company-field">
-                                        <label htmlFor="user-password">
-                                            {snapshot
-                                                ? "NEW PASSWORD (OPTIONAL)"
-                                                : "PASSWORD *"}
-                                        </label>
-                                        <input
-                                            id="user-password"
-                                            type="password"
-                                            autoComplete="new-password"
-                                            minLength={12}
-                                            required={!snapshot}
-                                            value={values.password}
-                                            onChange={(event) =>
-                                                update(
-                                                    "password",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            placeholder={
-                                                snapshot
-                                                    ? "Leave blank to keep the current password"
-                                                    : "At least 12 characters, letters and numbers"
-                                            }
-                                        />
-                                        {error("password")}
-                                    </div>
-                                    <div className="company-field">
-                                        <label htmlFor="user-confirm">
-                                            Confirm Password
-                                        </label>
-                                        <input
-                                            id="user-confirm"
-                                            type="password"
-                                            autoComplete="new-password"
-                                            required={
-                                                !snapshot || !!values.password
-                                            }
-                                            value={values.password_confirmation}
-                                            onChange={(event) =>
-                                                update(
-                                                    "password_confirmation",
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                        <div className="company-field user-company-access">
-                            <label>Portal Company Access</label>
-                            <div
-                                className="person-portal-companies"
-                                role="group"
-                                aria-label="Portal company access"
-                            >
-                                {session.companies.map((company) => (
-                                    <label key={company.id}>
-                                        <input
-                                            type="checkbox"
-                                            disabled={!editing}
-                                            checked={values.company_ids.includes(
-                                                company.id,
-                                            )}
-                                            onChange={(event) =>
-                                                update(
-                                                    "company_ids",
-                                                    event.target.checked
-                                                        ? [
-                                                              ...values.company_ids,
-                                                              company.id,
-                                                          ]
-                                                        : values.company_ids.filter(
-                                                              (id) =>
-                                                                  id !==
+                        </FormSection>
+                        <FormSection title="Portal Company Access" className="">
+                            <div className="company-field user-company-access">
+                                <div
+                                    className="person-portal-companies"
+                                    role="group"
+                                    aria-label="Portal company access"
+                                >
+                                    {session.companies.map((company) => (
+                                        <label key={company.id}>
+                                            <input
+                                                type="checkbox"
+                                                disabled={!editing}
+                                                checked={values.company_ids.includes(
+                                                    company.id,
+                                                )}
+                                                onChange={(event) =>
+                                                    update(
+                                                        "company_ids",
+                                                        event.target.checked
+                                                            ? [
+                                                                  ...values.company_ids,
                                                                   company.id,
-                                                          ),
-                                                )
-                                            }
-                                        />
-                                        {company.name}
-                                    </label>
-                                ))}
+                                                              ]
+                                                            : values.company_ids.filter(
+                                                                  (id) =>
+                                                                      id !==
+                                                                      company.id,
+                                                              ),
+                                                    )
+                                                }
+                                            />
+                                            {company.name}
+                                        </label>
+                                    ))}
+                                </div>
+                                {error("company_ids")}
                             </div>
-                            {error("company_ids")}
-                        </div>
+                        </FormSection>
                     </fieldset>
                     {conflict && (
                         <div className="notice" role="alert">

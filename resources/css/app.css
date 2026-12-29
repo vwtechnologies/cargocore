@@ -5805,7 +5805,7 @@ body {
 }
 .person-images {
     min-width: 0;
-    align-self: center;
+    align-self: start;
     text-align: center;
 }
 .person-images .panel {
@@ -6314,13 +6314,6 @@ select,
 }
 
 /* Unified bank account register. */
-.bank-form-subheading {
-    margin: 22px 0 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
-    color: var(--brand);
-    font-size: var(--text-base);
-}
 .bank-account-summary {
     display: grid;
     gap: 10px;
@@ -7242,8 +7235,7 @@ html[data-ap~="heading-size"] :is(.page-heading h1, .company-page-title) {
 html[data-ap~="heading-size"] :is(.company-card-title, .panel-title h2) {
     font-size: calc(var(--ap-heading-size) * 0.82) !important;
 }
-html[data-ap~="heading-size"]
-    :is(.form-field-section > h3, .bank-form-subheading) {
+html[data-ap~="heading-size"] .form-field-section > h3 {
     font-size: calc(var(--ap-heading-size) * 0.64) !important;
 }
 html[data-ap~="heading-color"]
@@ -7251,8 +7243,7 @@ html[data-ap~="heading-color"]
         .page-heading h1,
         .company-page-title,
         .panel-title h2,
-        .form-field-section > h3,
-        .bank-form-subheading
+        .form-field-section > h3
     ) {
     color: var(--ap-heading-color) !important;
 }
@@ -10162,16 +10153,11 @@ fieldset.field {
 
 /* Items: the item's name, description and status share one row, leaving the space for its sub-items. */
 .marka-fields-grid.item-header-fields {
-    grid-template-columns: minmax(180px, 1fr) minmax(240px, 2fr) auto;
-    align-items: end;
+    grid-template-columns:
+        minmax(180px, 1fr) minmax(240px, 1.6fr) minmax(200px, 1fr)
+        auto;
+    align-items: start;
     gap: 12px 16px;
-}
-.item-header-fields > .company-toggle-row {
-    margin-top: 0;
-    gap: 6px;
-}
-.item-header-fields .company-toggle-switch {
-    min-height: 42px;
 }
 @media (max-width: 700px) {
     .marka-fields-grid.item-header-fields {
@@ -10909,6 +10895,64 @@ html
     overflow-wrap: anywhere;
 }
 
+/* Titled sections of the hand-built forms: every section uses the same columns, so fields line up down the page. */
+.form-section > .form-section-fields {
+    --form-col-gap: 20px;
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(210px, calc((100% - 2 * var(--form-col-gap)) / 3)), 1fr)
+    );
+    gap: 14px var(--form-col-gap);
+    align-items: start;
+}
+.form-section > h3 {
+    font-size: var(--text-base);
+}
+.form-section + .form-section {
+    margin-top: 22px;
+}
+.form-section .user-company-access {
+    grid-column: 1 / -1;
+    margin-top: 0;
+}
+/* A status switch sits level with the input beside it. */
+.form-section .company-toggle-row,
+.marka-fields-grid > .company-toggle-row {
+    margin-top: 0;
+    gap: 6px;
+}
+.form-section .company-toggle-switch,
+.marka-fields-grid > .company-toggle-row > .company-toggle-switch {
+    min-height: 42px;
+}
+.form-section-fields > .company-field.col-span-2 {
+    grid-column: 1 / -1;
+}
+/* The hidden input that carries a picker's "required" message must not widen the page. */
+.company-field input.visually-hidden {
+    width: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+}
+/* No title without fields: the user may not see any of them. */
+.form-section:not(:has(.company-field, .company-toggle-row)) {
+    display: none;
+}
+/* Each signatory's name starts a row, so their CNIC and type sit beside it. */
+.form-grid > .field.starts-row {
+    grid-column-start: 1;
+}
+.modal:has(.form-section) {
+    width: 860px;
+}
+@media (max-width: 640px) {
+    .form-section > .form-section-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /*
  * Read-only record pages use the same compact rows as the bank account view: the label on the
  * left, its value beside it, a thin line under each, and empty text fields left out.
@@ -11037,4 +11081,41 @@ html
         > .date-input > input[type="text"][readonly][value=""]
     ) {
     display: none;
+}
+/* Read-only: leave out a section when every field in it is empty. */
+[data-view-mode]
+    .form-section:not(
+        :has(
+            .company-toggle-row,
+            .company-field
+                > :not(label, small, .date-input, input[readonly][value=""]),
+            .date-input > input[type="text"]:not([value=""])
+        )
+    ) {
+    display: none;
+}
+[data-view-mode] .form-section .company-toggle-switch {
+    min-height: 20px;
+}
+[data-view-mode] .form-section + .form-section {
+    margin-top: 14px;
+}
+[data-view-mode] .form-section > h3 {
+    margin-bottom: 0;
+    padding-bottom: 4px;
+}
+/* Read-only: the ways goods come by sit in one plain row, wrapping whole choices rather than words. */
+[data-view-mode] .form-section .port-transport-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+[data-view-mode] .form-section .port-transport-modes label {
+    min-height: 20px;
+    padding: 0;
+    font-size: var(--text-sm);
+    white-space: nowrap;
 }

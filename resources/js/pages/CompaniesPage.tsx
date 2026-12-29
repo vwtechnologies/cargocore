@@ -810,35 +810,6 @@ export function CompaniesPage() {
                                                 Read only
                                             </span>
                                         )}
-
-                                        {(isEditing || isCreating) && (
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    gap: "8px",
-                                                }}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    className="btn-company-save"
-                                                    aria-label="Save record"
-                                                    onClick={handleSave}
-                                                    disabled={isSaving}
-                                                >
-                                                    <Check size={16} />
-                                                    <span>Save</span>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="btn-company-cancel"
-                                                    onClick={handleCancel}
-                                                    disabled={isSaving}
-                                                >
-                                                    <X size={15} />
-                                                    <span>Cancel</span>
-                                                </button>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
 

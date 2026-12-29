@@ -1,3 +1,4 @@
+import { FormSection } from "../components/FormSection";
 import { FieldGate } from "../components/FieldGate";
 import {
     DisplaySequenceField,
@@ -413,7 +414,7 @@ export function PortsPage() {
                                 className="inline-cell-fields"
                                 disabled={busy}
                             >
-                                <div className="marka-fields-grid">
+                                <FormSection title="Port Details">
                                     <FieldGate entity="ports" field="name">
                                         <div className="company-field col-span-2">
                                             <label htmlFor="port-name">
@@ -445,6 +446,87 @@ export function PortsPage() {
                                             />
                                         </div>
                                     </FieldGate>
+                                    <FieldGate
+                                        entity="ports"
+                                        field="transport_modes"
+                                    >
+                                        <div className="company-field col-span-2">
+                                            <span className="company-field-label">
+                                                Goods Come By{" "}
+                                                <span className="required-star">
+                                                    *
+                                                </span>
+                                            </span>
+                                            <div
+                                                className="person-portal-companies port-transport-modes"
+                                                role="group"
+                                                aria-label="Goods come by"
+                                            >
+                                                {transportModes.map(
+                                                    (transport, index) => (
+                                                        <label
+                                                            key={
+                                                                transport.value
+                                                            }
+                                                        >
+                                                            <input
+                                                                ref={
+                                                                    index === 0
+                                                                        ? (
+                                                                              input,
+                                                                          ) =>
+                                                                              input?.setCustomValidity(
+                                                                                  modeMessage,
+                                                                              )
+                                                                        : undefined
+                                                                }
+                                                                type="checkbox"
+                                                                disabled={
+                                                                    !editable
+                                                                }
+                                                                checked={form.transport_modes.includes(
+                                                                    transport.value,
+                                                                )}
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    setForm(
+                                                                        (
+                                                                            current,
+                                                                        ) => ({
+                                                                            ...current,
+                                                                            transport_modes:
+                                                                                event
+                                                                                    .target
+                                                                                    .checked
+                                                                                    ? [
+                                                                                          ...current.transport_modes,
+                                                                                          transport.value,
+                                                                                      ]
+                                                                                    : current.transport_modes.filter(
+                                                                                          (
+                                                                                              value,
+                                                                                          ) =>
+                                                                                              value !==
+                                                                                              transport.value,
+                                                                                      ),
+                                                                        }),
+                                                                    )
+                                                                }
+                                                            />
+                                                            <transport.icon
+                                                                size={14}
+                                                            />
+                                                            {transport.label}
+                                                        </label>
+                                                    ),
+                                                )}
+                                            </div>
+                                            <FieldError messages={modeErrors} />
+                                        </div>
+                                    </FieldGate>
+                                </FormSection>
+                                <FormSection title="Route">
                                     <FieldGate
                                         entity="ports"
                                         field="country_id"
@@ -599,85 +681,8 @@ export function PortsPage() {
                                             />
                                         </div>
                                     </FieldGate>
-                                    <FieldGate
-                                        entity="ports"
-                                        field="transport_modes"
-                                    >
-                                        <div className="company-field col-span-2">
-                                            <span className="company-field-label">
-                                                Goods Come By{" "}
-                                                <span className="required-star">
-                                                    *
-                                                </span>
-                                            </span>
-                                            <div
-                                                className="person-portal-companies port-transport-modes"
-                                                role="group"
-                                                aria-label="Goods come by"
-                                            >
-                                                {transportModes.map(
-                                                    (transport, index) => (
-                                                        <label
-                                                            key={
-                                                                transport.value
-                                                            }
-                                                        >
-                                                            <input
-                                                                ref={
-                                                                    index === 0
-                                                                        ? (
-                                                                              input,
-                                                                          ) =>
-                                                                              input?.setCustomValidity(
-                                                                                  modeMessage,
-                                                                              )
-                                                                        : undefined
-                                                                }
-                                                                type="checkbox"
-                                                                disabled={
-                                                                    !editable
-                                                                }
-                                                                checked={form.transport_modes.includes(
-                                                                    transport.value,
-                                                                )}
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setForm(
-                                                                        (
-                                                                            current,
-                                                                        ) => ({
-                                                                            ...current,
-                                                                            transport_modes:
-                                                                                event
-                                                                                    .target
-                                                                                    .checked
-                                                                                    ? [
-                                                                                          ...current.transport_modes,
-                                                                                          transport.value,
-                                                                                      ]
-                                                                                    : current.transport_modes.filter(
-                                                                                          (
-                                                                                              value,
-                                                                                          ) =>
-                                                                                              value !==
-                                                                                              transport.value,
-                                                                                      ),
-                                                                        }),
-                                                                    )
-                                                                }
-                                                            />
-                                                            <transport.icon
-                                                                size={14}
-                                                            />
-                                                            {transport.label}
-                                                        </label>
-                                                    ),
-                                                )}
-                                            </div>
-                                            <FieldError messages={modeErrors} />
-                                        </div>
-                                    </FieldGate>
+                                </FormSection>
+                                <FormSection title="Status & Order">
                                     <DisplaySequenceField
                                         entity="ports"
                                         id="port-display-sequence"
@@ -721,7 +726,7 @@ export function PortsPage() {
                                             </div>
                                         </div>
                                     </FieldGate>
-                                </div>
+                                </FormSection>
                             </fieldset>
                         </form>
                         {conflict && (

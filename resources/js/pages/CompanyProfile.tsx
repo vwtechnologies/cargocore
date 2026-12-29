@@ -1,3 +1,4 @@
+import { FormSection } from "../components/FormSection";
 import { FieldGate } from "../components/FieldGate";
 import {
     DisplaySequenceField,
@@ -374,7 +375,10 @@ export function CompanyProfile({
                 aria-labelledby="company-tab-details"
                 hidden={tab !== "details"}
             >
-                <div className="form-grid company-profile-fields">
+                <FormSection
+                    title="Company Details"
+                    className="form-grid company-profile-fields"
+                >
                     {input("name", "Company Name", true)}
                     {input("short_name", "Short Name")}
                     <FieldGate entity="companies" field="type">
@@ -452,6 +456,18 @@ export function CompanyProfile({
                             </div>
                         </FieldGate>
                     )}
+                </FormSection>
+                <FormSection
+                    title="Online & Fax"
+                    className="form-grid company-profile-fields"
+                >
+                    {input("website", "Website")}
+                    {input("fax_number", "Fax Number")}
+                </FormSection>
+                <FormSection
+                    title="Status & Order"
+                    className="form-grid company-profile-fields"
+                >
                     <DisplaySequenceField
                         entity="companies"
                         id="company-display_sequence"
@@ -509,9 +525,7 @@ export function CompanyProfile({
                             </div>
                         </div>
                     </FieldGate>
-                    {input("website", "Website")}
-                    {input("fax_number", "Fax Number")}
-                </div>
+                </FormSection>
             </div>
             <div
                 role="tabpanel"

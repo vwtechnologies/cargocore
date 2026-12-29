@@ -277,7 +277,7 @@ export function RecordForm({
         fields: [string, Field][];
     }[] = isCheque
         ? [
-              accountGroup("Cheque Details", [
+              accountGroup("Bank Account", [
                   "direction",
                   "country_id",
                   "bank_id",
@@ -285,6 +285,8 @@ export function RecordForm({
                   "person_bank_account_id",
                   "account_title",
                   "account_number",
+              ]),
+              accountGroup("Cheque Details", [
                   "cheque_number",
                   "amount",
                   "cheque_date",
@@ -686,7 +688,7 @@ export function RecordForm({
                                                     ? "Read-only for you"
                                                     : undefined
                                             }
-                                            className={`field ${["textarea", "list"].includes(type) ? "span-two" : ""}`}
+                                            className={`field ${["textarea", "list"].includes(type) ? "span-two" : ""}${isAccount && key.endsWith("_signatory_name") ? " starts-row" : ""}`}
                                         >
                                             {!isToggleOnlyGroup(
                                                 group.fields,

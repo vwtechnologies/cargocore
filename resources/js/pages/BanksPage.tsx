@@ -1,4 +1,5 @@
 import { FieldGate } from "../components/FieldGate";
+import { FormSection } from "../components/FormSection";
 import {
     DisplaySequenceField,
     sequenceOf,
@@ -71,6 +72,10 @@ type BankValues = {
     status: boolean;
     display_sequence: SequenceInput;
 };
+type BankTextKey = Exclude<
+    keyof BankValues,
+    "country_id" | "status" | "display_sequence"
+>;
 type BranchValues = {
     name: string;
     city_id: number | null;
@@ -156,16 +161,19 @@ function Field({
     htmlFor,
     required,
     error,
+    wide = false,
     children,
 }: {
     label: string;
     htmlFor?: string;
     required?: boolean;
     error?: string[];
+    /** Takes the whole row of its section. */
+    wide?: boolean;
     children: ReactNode;
 }) {
     return (
-        <div className="company-field">
+        <div className={`company-field${wide ? " col-span-2" : ""}`}>
             <label htmlFor={htmlFor}>
                 {label}
                 {required && (
@@ -678,6 +686,39 @@ export function BanksPage() {
         },
     ];
 
+    const bankInput = (
+        key: BankTextKey,
+        label: string,
+        type: "text" | "tel" | "url" | "email",
+        maxLength: number,
+    ) => (
+        <FieldGate key={key} entity="banks" field={key}>
+            <Field
+                key={key}
+                label={label}
+                htmlFor={`bank-${key}`}
+                required={key === "name"}
+                error={bankErrors[key]}
+                wide={key === "trade_hub_address"}
+            >
+                <input
+                    ref={key === "name" ? bankNameInput : undefined}
+                    id={`bank-${key}`}
+                    aria-label={label}
+                    type={type}
+                    maxLength={maxLength}
+                    value={values[key]}
+                    readOnly={!bankEditor}
+                    required={key === "name"}
+                    placeholder={
+                        type === "url" ? "https://example.com" : undefined
+                    }
+                    aria-invalid={!!bankErrors[key]}
+                    onChange={(event) => changeBank(key, event.target.value)}
+                />
+            </Field>
+        </FieldGate>
+    );
     return (
         <div className="bank-workspace">
             <MasterDetailShell
@@ -776,105 +817,22 @@ export function BanksPage() {
                                     })
                                 }
                             >
-                                <div className="bank-fields-grid">
-                                    {(
-                                        [
-                                            ["name", "Bank Name", "text", 255],
-                                            [
-                                                "short_name",
-                                                "Short Name",
-                                                "text",
-                                                50,
-                                            ],
-                                            [
-                                                "bank_code",
-                                                "Bank Code",
-                                                "text",
-                                                20,
-                                            ],
-                                            [
-                                                "swift_code",
-                                                "SWIFT Code",
-                                                "text",
-                                                11,
-                                            ],
-                                            ["uan", "UAN", "tel", 50],
-                                            [
-                                                "help_line",
-                                                "Helpline",
-                                                "tel",
-                                                50,
-                                            ],
-                                            [
-                                                "contact_number",
-                                                "Contact Number",
-                                                "tel",
-                                                50,
-                                            ],
-                                            ["e_bank", "E-Bank", "text", 255],
-                                            [
-                                                "website",
-                                                "Main Website",
-                                                "url",
-                                                255,
-                                            ],
-                                            [
-                                                "internet_banking_url",
-                                                "Internet Banking URL",
-                                                "url",
-                                                255,
-                                            ],
-                                            [
-                                                "corporate_banking_url",
-                                                "Corporate Banking Portal URL",
-                                                "url",
-                                                255,
-                                            ],
-                                        ] as const
-                                    ).map(([key, label, type, maxLength]) => (
-                                        <FieldGate
-                                            key={key}
-                                            entity="banks"
-                                            field={key}
-                                        >
-                                            <Field
-                                                key={key}
-                                                label={label}
-                                                htmlFor={`bank-${key}`}
-                                                required={key === "name"}
-                                                error={bankErrors[key]}
-                                            >
-                                                <input
-                                                    ref={
-                                                        key === "name"
-                                                            ? bankNameInput
-                                                            : undefined
-                                                    }
-                                                    id={`bank-${key}`}
-                                                    aria-label={label}
-                                                    type={type}
-                                                    maxLength={maxLength}
-                                                    value={values[key]}
-                                                    readOnly={!bankEditor}
-                                                    required={key === "name"}
-                                                    placeholder={
-                                                        type === "url"
-                                                            ? "https://example.com"
-                                                            : undefined
-                                                    }
-                                                    aria-invalid={
-                                                        !!bankErrors[key]
-                                                    }
-                                                    onChange={(event) =>
-                                                        changeBank(
-                                                            key,
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            </Field>
-                                        </FieldGate>
-                                    ))}
+                                <FormSection
+                                    title="Bank Details"
+                                    className="bank-fields-grid"
+                                >
+                                    {bankInput(
+                                        "name",
+                                        "Bank Name",
+                                        "text",
+                                        255,
+                                    )}
+                                    {bankInput(
+                                        "short_name",
+                                        "Short Name",
+                                        "text",
+                                        50,
+                                    )}
                                     <FieldGate
                                         entity="banks"
                                         field="country_id"
@@ -904,10 +862,41 @@ export function BanksPage() {
                                             />
                                         </Field>
                                     </FieldGate>
+                                    {bankInput(
+                                        "bank_code",
+                                        "Bank Code",
+                                        "text",
+                                        20,
+                                    )}
+                                    {bankInput(
+                                        "swift_code",
+                                        "SWIFT Code",
+                                        "text",
+                                        11,
+                                    )}
+                                </FormSection>
+                                <FormSection
+                                    title="Contact & Address"
+                                    className="bank-fields-grid"
+                                >
+                                    {bankInput("uan", "UAN", "tel", 50)}
+                                    {bankInput(
+                                        "help_line",
+                                        "Helpline",
+                                        "tel",
+                                        50,
+                                    )}
+                                    {bankInput(
+                                        "contact_number",
+                                        "Contact Number",
+                                        "tel",
+                                        50,
+                                    )}
                                     <FieldGate entity="banks" field="address">
                                         <Field
                                             label="Address"
                                             htmlFor="bank-address"
+                                            wide
                                             error={bankErrors.address}
                                         >
                                             <input
@@ -925,6 +914,64 @@ export function BanksPage() {
                                             />
                                         </Field>
                                     </FieldGate>
+                                </FormSection>
+                                <FormSection
+                                    title="Online Banking"
+                                    className="bank-fields-grid"
+                                >
+                                    {bankInput("e_bank", "E-Bank", "text", 255)}
+                                    {bankInput(
+                                        "website",
+                                        "Main Website",
+                                        "url",
+                                        255,
+                                    )}
+                                    {bankInput(
+                                        "internet_banking_url",
+                                        "Internet Banking URL",
+                                        "url",
+                                        255,
+                                    )}
+                                    {bankInput(
+                                        "corporate_banking_url",
+                                        "Corporate Banking Portal URL",
+                                        "url",
+                                        255,
+                                    )}
+                                </FormSection>
+                                <FormSection
+                                    title="Centralized Trade Hub"
+                                    className="bank-fields-grid"
+                                >
+                                    {bankInput(
+                                        "trade_hub_name",
+                                        "Trade Hub Name",
+                                        "text",
+                                        255,
+                                    )}
+                                    {bankInput(
+                                        "trade_hub_contact",
+                                        "Trade Hub Contact",
+                                        "tel",
+                                        50,
+                                    )}
+                                    {bankInput(
+                                        "trade_hub_email",
+                                        "Trade Hub Email",
+                                        "email",
+                                        255,
+                                    )}
+                                    {bankInput(
+                                        "trade_hub_address",
+                                        "Trade Hub Address",
+                                        "text",
+                                        5000,
+                                    )}
+                                </FormSection>
+                                <FormSection
+                                    title="Status & Order"
+                                    className="bank-fields-grid"
+                                >
                                     <DisplaySequenceField
                                         entity="banks"
                                         id="bank-display-sequence"
@@ -948,71 +995,7 @@ export function BanksPage() {
                                             }
                                         />
                                     </FieldGate>
-                                </div>
-                                <h3 className="bank-form-subheading">
-                                    Centralized Trade Hub
-                                </h3>
-                                <div className="bank-fields-grid">
-                                    {(
-                                        [
-                                            [
-                                                "trade_hub_name",
-                                                "Trade Hub Name",
-                                                "text",
-                                                255,
-                                            ],
-                                            [
-                                                "trade_hub_contact",
-                                                "Trade Hub Contact",
-                                                "tel",
-                                                50,
-                                            ],
-                                            [
-                                                "trade_hub_email",
-                                                "Trade Hub Email",
-                                                "email",
-                                                255,
-                                            ],
-                                            [
-                                                "trade_hub_address",
-                                                "Trade Hub Address",
-                                                "text",
-                                                5000,
-                                            ],
-                                        ] as const
-                                    ).map(([key, label, type, maxLength]) => (
-                                        <FieldGate
-                                            key={key}
-                                            entity="banks"
-                                            field={key}
-                                        >
-                                            <Field
-                                                key={key}
-                                                label={label}
-                                                htmlFor={`bank-${key}`}
-                                                error={bankErrors[key]}
-                                            >
-                                                <input
-                                                    id={`bank-${key}`}
-                                                    aria-label={label}
-                                                    type={type}
-                                                    maxLength={maxLength}
-                                                    value={values[key]}
-                                                    readOnly={!bankEditor}
-                                                    aria-invalid={
-                                                        !!bankErrors[key]
-                                                    }
-                                                    onChange={(event) =>
-                                                        changeBank(
-                                                            key,
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            </Field>
-                                        </FieldGate>
-                                    ))}
-                                </div>
+                                </FormSection>
                                 {bankEditor && (
                                     <MutationError error={saveBank.error} />
                                 )}

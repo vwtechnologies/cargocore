@@ -1,4 +1,5 @@
 import { FieldGate } from "../components/FieldGate";
+import { FormSection } from "../components/FormSection";
 import {
     DisplaySequenceField,
     sequencePayload,
@@ -259,18 +260,119 @@ export function PersonBasic({
     function update(key: string, value: unknown) {
         setForm((current) => ({ ...current, [key]: value }));
     }
-    const inputs = [
+    const basicInputs = [
         ["name", "Full Name"],
         ["father_husband_name", "Father / Husband Name"],
         ["mother_name", "Mother Name"],
-        ["cnic", "CNIC"],
-        ["passport_number", "Passport Number"],
         ["date_of_birth", "Date Of Birth"],
         ["gender", "Gender"],
         ["city_id", "Place"],
+    ];
+    const identityInputs = [
+        ["cnic", "CNIC"],
+        ["passport_number", "Passport Number"],
         ["ntn", "NTN"],
         ["strn", "STRN"],
     ];
+    const personInput = ([key, label]: string[]) => (
+        <FieldGate key={key} entity="people" field={key}>
+            <div className="company-field" key={key}>
+                <label htmlFor={`person-${key}`}>
+                    {label}
+                    {key === "name" && (
+                        <span className="required-star"> *</span>
+                    )}
+                </label>
+                {key === "gender" ? (
+                    <select
+                        id={`person-${key}`}
+                        value={String(form[key])}
+                        disabled={!canEdit}
+                        onChange={(event) => update(key, event.target.value)}
+                    >
+                        <option value="">Select gender</option>
+                        {[
+                            ...genderOptions,
+                            ...(!["", ...genderOptions].includes(
+                                String(form.gender),
+                            )
+                                ? [String(form.gender)]
+                                : []),
+                        ].map((value) => (
+                            <option key={value} value={value}>
+                                {value}
+                            </option>
+                        ))}
+                    </select>
+                ) : key === "city_id" ? (
+                    !canEdit ? (
+                        <div className="person-readonly-value">
+                            {String(
+                                snapshot?.city_id
+                                    ? (snapshot.city_name ?? "Unavailable")
+                                    : (snapshot?.place ?? "—"),
+                            )}
+                        </div>
+                    ) : (
+                        <ReferenceSelect
+                            entity="cities"
+                            label="Place"
+                            id={`person-${key}`}
+                            value={form.city_id}
+                            onChange={(value) => update(key, value)}
+                            showCode={false}
+                        />
+                    )
+                ) : key === "date_of_birth" ? (
+                    <DateInput
+                        id={`person-${key}`}
+                        aria-label={label}
+                        readOnly={!canEdit}
+                        value={String(form[key])}
+                        max={new Date().toLocaleDateString("en-CA")}
+                        aria-describedby={
+                            errors[key] ? `person-error-${key}` : undefined
+                        }
+                        onChange={(value) => update(key, value)}
+                    />
+                ) : (
+                    <input
+                        id={`person-${key}`}
+                        aria-label={label}
+                        ref={key === "name" ? nameRef : undefined}
+                        type="text"
+                        readOnly={!canEdit}
+                        value={String(form[key])}
+                        required={key === "name"}
+                        maxLength={
+                            key === "cnic"
+                                ? 15
+                                : key === "ntn" ||
+                                    key === "strn" ||
+                                    key === "passport_number"
+                                  ? 50
+                                  : 255
+                        }
+                        inputMode={key === "cnic" ? "numeric" : undefined}
+                        aria-invalid={!!errors[key]}
+                        aria-describedby={
+                            errors[key] ? `person-error-${key}` : undefined
+                        }
+                        onChange={(event) => update(key, event.target.value)}
+                    />
+                )}
+                {errors[key] && (
+                    <span
+                        className="field-error"
+                        role="alert"
+                        id={`person-error-${key}`}
+                    >
+                        {errors[key].join(" ")}
+                    </span>
+                )}
+            </div>
+        </FieldGate>
+    );
     return (
         <>
             <section className="company-card person-basic-card">
@@ -291,160 +393,22 @@ export function PersonBasic({
                             disabled={save.isPending || reload.isPending}
                             className="inline-cell-fields"
                         >
-                            <div className="person-fields-grid">
-                                {inputs.map(([key, label]) => (
-                                    <FieldGate
-                                        key={key}
-                                        entity="people"
-                                        field={key}
-                                    >
-                                        <div
-                                            className="company-field"
-                                            key={key}
-                                        >
-                                            <label htmlFor={`person-${key}`}>
-                                                {label}
-                                                {key === "name" && (
-                                                    <span className="required-star">
-                                                        {" "}
-                                                        *
-                                                    </span>
-                                                )}
-                                            </label>
-                                            {key === "gender" ? (
-                                                <select
-                                                    id={`person-${key}`}
-                                                    value={String(form[key])}
-                                                    disabled={!canEdit}
-                                                    onChange={(event) =>
-                                                        update(
-                                                            key,
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        Select gender
-                                                    </option>
-                                                    {[
-                                                        ...genderOptions,
-                                                        ...(![
-                                                            "",
-                                                            ...genderOptions,
-                                                        ].includes(
-                                                            String(form.gender),
-                                                        )
-                                                            ? [
-                                                                  String(
-                                                                      form.gender,
-                                                                  ),
-                                                              ]
-                                                            : []),
-                                                    ].map((value) => (
-                                                        <option
-                                                            key={value}
-                                                            value={value}
-                                                        >
-                                                            {value}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            ) : key === "city_id" ? (
-                                                !canEdit ? (
-                                                    <div className="person-readonly-value">
-                                                        {String(
-                                                            snapshot?.city_id
-                                                                ? (snapshot.city_name ??
-                                                                      "Unavailable")
-                                                                : (snapshot?.place ??
-                                                                      "—"),
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <ReferenceSelect
-                                                        entity="cities"
-                                                        label="Place"
-                                                        id={`person-${key}`}
-                                                        value={form.city_id}
-                                                        onChange={(value) =>
-                                                            update(key, value)
-                                                        }
-                                                        showCode={false}
-                                                    />
-                                                )
-                                            ) : key === "date_of_birth" ? (
-                                                <DateInput
-                                                    id={`person-${key}`}
-                                                    aria-label={label}
-                                                    readOnly={!canEdit}
-                                                    value={String(form[key])}
-                                                    max={new Date().toLocaleDateString(
-                                                        "en-CA",
-                                                    )}
-                                                    aria-describedby={
-                                                        errors[key]
-                                                            ? `person-error-${key}`
-                                                            : undefined
-                                                    }
-                                                    onChange={(value) =>
-                                                        update(key, value)
-                                                    }
-                                                />
-                                            ) : (
-                                                <input
-                                                    id={`person-${key}`}
-                                                    aria-label={label}
-                                                    ref={
-                                                        key === "name"
-                                                            ? nameRef
-                                                            : undefined
-                                                    }
-                                                    type="text"
-                                                    readOnly={!canEdit}
-                                                    value={String(form[key])}
-                                                    required={key === "name"}
-                                                    maxLength={
-                                                        key === "cnic"
-                                                            ? 15
-                                                            : key === "ntn" ||
-                                                                key ===
-                                                                    "strn" ||
-                                                                key ===
-                                                                    "passport_number"
-                                                              ? 50
-                                                              : 255
-                                                    }
-                                                    inputMode={
-                                                        key === "cnic"
-                                                            ? "numeric"
-                                                            : undefined
-                                                    }
-                                                    aria-invalid={!!errors[key]}
-                                                    aria-describedby={
-                                                        errors[key]
-                                                            ? `person-error-${key}`
-                                                            : undefined
-                                                    }
-                                                    onChange={(event) =>
-                                                        update(
-                                                            key,
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            )}
-                                            {errors[key] && (
-                                                <span
-                                                    className="field-error"
-                                                    role="alert"
-                                                    id={`person-error-${key}`}
-                                                >
-                                                    {errors[key].join(" ")}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </FieldGate>
-                                ))}
+                            <FormSection
+                                title="Basic Information"
+                                className="person-fields-grid"
+                            >
+                                {basicInputs.map(personInput)}
+                            </FormSection>
+                            <FormSection
+                                title="Identity & Tax"
+                                className="person-fields-grid"
+                            >
+                                {identityInputs.map(personInput)}
+                            </FormSection>
+                            <FormSection
+                                title="Linked Parties & Notes"
+                                className="person-fields-grid"
+                            >
                                 <div className="company-field person-linked-parties">
                                     <label htmlFor="person-linked-parties">
                                         Linked Parties
@@ -540,6 +504,11 @@ export function PersonBasic({
                                         />
                                     </div>
                                 </FieldGate>
+                            </FormSection>
+                            <FormSection
+                                title="Status & Employment"
+                                className="person-fields-grid"
+                            >
                                 <DisplaySequenceField
                                     entity="people"
                                     id="person-display_sequence"
@@ -724,7 +693,7 @@ export function PersonBasic({
                                         )}
                                     </>
                                 )}
-                            </div>
+                            </FormSection>
                         </fieldset>
                         {conflict && (
                             <div className="notice" role="alert">

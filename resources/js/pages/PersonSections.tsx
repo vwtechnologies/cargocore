@@ -545,7 +545,9 @@ export function EmployeeDetails({
                     {joiningDate !== undefined && (
                         <div>
                             <dt>Joining Date</dt>
-                            <dd>{joiningDate || "—"}</dd>
+                            <dd>
+                                {joiningDate ? formatDate(joiningDate) : "—"}
+                            </dd>
                         </div>
                     )}
                     <div>
