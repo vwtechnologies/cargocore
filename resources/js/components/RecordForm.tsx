@@ -3,7 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { formSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    useMutation,
+    useQueries,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "../lib/toast";
 import { Check, History, Plus, Trash2, X } from "./icons";
 import { useDirtyForm, useDirty } from "../lib/dirty";
@@ -41,6 +46,8 @@ import {
     clearingTypeFor,
     useBankAccount,
 } from "./ChequeFields";
+import { CashEntryNote } from "./CashEntryNote";
+import { CASH_TYPES, cashEntryFields } from "../lib/cash";
 export type Parent = { entity: string; id: number };
 
 /** A fixed list's choices for OptionSelect; a saved value outside the list stays selectable. */
@@ -173,6 +180,24 @@ export function RecordForm({
         /address|phone|mobile|email|website|contact/.test(key);
     const isAccount = entity === "accounts" || entity === "bank-accounts";
     const isCheque = entity === "cheques";
+    const isCashEntry = entity === "cash-entries";
+    const isCashTransfer = isCashEntry && values.type === CASH_TYPES.transfer;
+    /** A transfer's two cash accounts: they share a company, and differing currencies need both amounts. */
+    const [fromCash, toCash] = useQueries({
+        queries: [values.cash_account_id, values.to_cash_account_id].map(
+            (id) => ({
+                queryKey: ["cash", "account", Number(id)],
+                queryFn: () =>
+                    api<PageResult>(
+                        `/api/v1/cash-accounts?${params({ context: "lookup", id, include_inactive: 1 })}`,
+                    ).then(
+                        (page) =>
+                            (page.data[0] as RecordData | undefined) ?? null,
+                    ),
+                enabled: isCashTransfer && !!id,
+            }),
+        ),
+    }).map((account) => account.data);
     const isIssuedCheque = isCheque && values.direction === "Issued";
     const depositAccount = useBankAccount(
         isCheque && !isIssuedCheque ? values.deposit_account_id : null,
@@ -316,152 +341,164 @@ export function RecordForm({
         title?: string;
         box?: "person" | "account";
         fields: [string, Field][];
-    }[] = isCheque
+    }[] = isCashEntry
         ? [
-              accountGroup("Bank Account", [
-                  "direction",
-                  "country_id",
-                  "bank_id",
-                  "bank_branch_id",
-                  "person_bank_account_id",
-                  "account_title",
-                  "account_number",
-              ]),
-              accountGroup("Cheque Details", [
-                  "cheque_number",
-                  "amount",
-                  "cheque_date",
-                  "crossing",
-                  "clearing_type",
-              ]),
-              accountGroup(isIssuedCheque ? "Payee" : "Party & Deposit", [
-                  "party_person_id",
-                  "person_classification_id",
-                  "received_on",
-                  ...(isIssuedCheque ? [] : ["deposit_account_id"]),
-                  "display_sequence",
-                  "description",
-              ]),
-          ].filter((group) => group.fields.length > 0)
-        : isAccount
+              {
+                  fields: cashEntryFields(
+                      definition.fields,
+                      values.type,
+                      !!fromCash &&
+                          !!toCash &&
+                          fromCash.currency !== toCash.currency,
+                  ),
+              },
+          ]
+        : isCheque
           ? [
-                accountGroup("Account", [
-                    "account_title",
-                    "short_title",
-                    "account_number",
-                    "iban",
-                    "account_type",
-                    "currency",
-                    "account_opening_date",
-                ]),
-                accountGroup(
-                    "Person Info Detail",
-                    [
-                        "held_as",
-                        ...(isFirmAccount ? ["company_id"] : []),
-                        ...linkedPersonKeys,
-                    ],
-                    "person",
-                ),
-                accountGroup(
-                    "Account Detail",
-                    [
-                        "account_holder_name",
-                        "account_holder_cnic",
-                        "account_ntn",
-                        "father_name",
-                        "mother_name",
-                        ...["authorized", "second", "third"].flatMap(
-                            (signatory) => [
-                                `${signatory}_signatory_name`,
-                                `${signatory}_signatory_cnic`,
-                                `${signatory}_signatory_type`,
-                            ],
-                        ),
-                        "signing_rule",
-                    ],
-                    "account",
-                ),
-                accountGroup("Bank & Branch", [
+                accountGroup("Bank Account", [
+                    "direction",
                     "country_id",
-                    "city_id",
                     "bank_id",
                     "bank_branch_id",
+                    "person_bank_account_id",
+                    "account_title",
+                    "account_number",
                 ]),
-                accountGroup("Address & Contact Numbers", [
-                    "address",
-                    "mobile_number",
-                    "mobile_number_2",
-                    "contact_number_1",
-                    "contact_number_2",
-                    "contact_number_3",
-                    "account_email",
+                accountGroup("Cheque Details", [
+                    "cheque_number",
+                    "amount",
+                    "cheque_date",
+                    "crossing",
+                    "clearing_type",
                 ]),
-                accountGroup("SMS Numbers", [
-                    "sms_number_1",
-                    "sms_number_1_with_balance",
-                    "sms_number_2",
-                    "sms_number_2_with_balance",
-                ]),
-                accountGroup("Internet Banking", [
-                    "internet_banking_link_1",
-                    "internet_banking_link_2",
-                    "internet_banking_link_3",
-                    "internet_banking_username",
-                    "internet_banking_status",
-                    "internet_banking_types",
-                ]),
-                accountGroup("Activated Services", [
-                    "email_statement_periods",
-                    "sms_alert",
-                ]),
-                accountGroup("Categories", [
-                    "is_our_account",
-                    "is_cheque",
-                    "is_beneficiary",
-                    "is_employee",
-                    "is_company",
-                    "is_other",
-                ]),
-                ...(showsAccountCompany
-                    ? [
-                          accountGroup("Our Company & Banking Address", [
-                              ...(isFirmAccount ? [] : ["company_id"]),
-                              "company_address_id",
-                          ]),
-                      ]
-                    : []),
-                accountGroup("Opening Balance & Status", [
-                    "opening_balance_date",
-                    "opening_balance",
+                accountGroup(isIssuedCheque ? "Payee" : "Party & Deposit", [
+                    "party_person_id",
+                    "person_classification_id",
+                    "received_on",
+                    ...(isIssuedCheque ? [] : ["deposit_account_id"]),
                     "display_sequence",
-                    "status",
+                    "description",
                 ]),
             ].filter((group) => group.fields.length > 0)
-          : entries.length > 8
+          : isAccount
             ? [
-                  {
-                      title: "General",
-                      fields: entries.filter(
-                          ([key, field]) =>
-                              field.type !== "boolean" && !contactField(key),
-                      ),
-                  },
-                  {
-                      title: "Contact Details",
-                      fields: entries.filter(
-                          ([key, field]) =>
-                              field.type !== "boolean" && contactField(key),
-                      ),
-                  },
-                  {
-                      title: "Status",
-                      fields: entries.filter(
-                          ([, field]) => field.type === "boolean",
-                      ),
-                  },
+                  accountGroup("Account", [
+                      "account_title",
+                      "short_title",
+                      "account_number",
+                      "iban",
+                      "account_type",
+                      "currency",
+                      "account_opening_date",
+                  ]),
+                  accountGroup(
+                      "Person Info Detail",
+                      [
+                          "held_as",
+                          ...(isFirmAccount ? ["company_id"] : []),
+                          ...linkedPersonKeys,
+                      ],
+                      "person",
+                  ),
+                  accountGroup(
+                      "Account Detail",
+                      [
+                          "account_holder_name",
+                          "account_holder_cnic",
+                          "account_ntn",
+                          "father_name",
+                          "mother_name",
+                          ...["authorized", "second", "third"].flatMap(
+                              (signatory) => [
+                                  `${signatory}_signatory_name`,
+                                  `${signatory}_signatory_cnic`,
+                                  `${signatory}_signatory_type`,
+                              ],
+                          ),
+                          "signing_rule",
+                      ],
+                      "account",
+                  ),
+                  accountGroup("Bank & Branch", [
+                      "country_id",
+                      "city_id",
+                      "bank_id",
+                      "bank_branch_id",
+                  ]),
+                  accountGroup("Address & Contact Numbers", [
+                      "address",
+                      "mobile_number",
+                      "mobile_number_2",
+                      "contact_number_1",
+                      "contact_number_2",
+                      "contact_number_3",
+                      "account_email",
+                  ]),
+                  accountGroup("SMS Numbers", [
+                      "sms_number_1",
+                      "sms_number_1_with_balance",
+                      "sms_number_2",
+                      "sms_number_2_with_balance",
+                  ]),
+                  accountGroup("Internet Banking", [
+                      "internet_banking_link_1",
+                      "internet_banking_link_2",
+                      "internet_banking_link_3",
+                      "internet_banking_username",
+                      "internet_banking_status",
+                      "internet_banking_types",
+                  ]),
+                  accountGroup("Activated Services", [
+                      "email_statement_periods",
+                      "sms_alert",
+                  ]),
+                  accountGroup("Categories", [
+                      "is_our_account",
+                      "is_cheque",
+                      "is_beneficiary",
+                      "is_employee",
+                      "is_company",
+                      "is_other",
+                  ]),
+                  ...(showsAccountCompany
+                      ? [
+                            accountGroup("Our Company & Banking Address", [
+                                ...(isFirmAccount ? [] : ["company_id"]),
+                                "company_address_id",
+                            ]),
+                        ]
+                      : []),
+                  accountGroup("Opening Balance & Status", [
+                      "opening_balance_date",
+                      "opening_balance",
+                      "display_sequence",
+                      "status",
+                  ]),
               ].filter((group) => group.fields.length > 0)
-            : [{ fields: entries }];
+            : entries.length > 8
+              ? [
+                    {
+                        title: "General",
+                        fields: entries.filter(
+                            ([key, field]) =>
+                                field.type !== "boolean" && !contactField(key),
+                        ),
+                    },
+                    {
+                        title: "Contact Details",
+                        fields: entries.filter(
+                            ([key, field]) =>
+                                field.type !== "boolean" && contactField(key),
+                        ),
+                    },
+                    {
+                        title: "Status",
+                        fields: entries.filter(
+                            ([, field]) => field.type === "boolean",
+                        ),
+                    },
+                ].filter((group) => group.fields.length > 0)
+              : [{ fields: entries }];
     const markStillDirty = useDirtyForm(isDirty);
     const guard = useDirty();
     useEffect(() => onDirty?.(isDirty), [isDirty, onDirty]);
@@ -580,6 +617,8 @@ export function RecordForm({
             return;
         }
         setValue(key, value, { shouldDirty: true });
+        if (isCashEntry && key === "cash_account_id")
+            setValue("to_cash_account_id", null, { shouldDirty: true });
         if (key === "company_id" && "company_address_id" in values)
             setValue("company_address_id", null, { shouldDirty: true });
         if (key === "country_id") {
@@ -724,6 +763,9 @@ export function RecordForm({
                                         key === "deposit_account_id"
                                     )
                                         filters.is_our_account = 1;
+                                    if (key === "to_cash_account_id")
+                                        filters.company_id =
+                                            fromCash?.company_id;
                                     if (field.entity === "company-addresses")
                                         filters.company_id = values.company_id;
                                     if (field.entity === "branches") {
@@ -894,7 +936,14 @@ export function RecordForm({
                                                                                       f.value,
                                                                                   ),
                                                                           )
-                                                                        : undefined
+                                                                        : key ===
+                                                                            "to_cash_account_id"
+                                                                          ? [
+                                                                                Number(
+                                                                                    values.cash_account_id,
+                                                                                ),
+                                                                            ]
+                                                                          : undefined
                                                                 }
                                                                 value={f.value}
                                                                 filters={
@@ -1298,6 +1347,12 @@ export function RecordForm({
                                     );
                                 })}
                             </div>
+                            {isCashEntry && (
+                                <CashEntryNote
+                                    values={values}
+                                    saved={!!record}
+                                />
+                            )}
                             {group.box === "person" &&
                                 (accountPeopleIds.length > 0 ||
                                     (isFirmAccount && !!values.company_id)) && (

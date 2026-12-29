@@ -6,6 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\BankStatement;
 use App\Models\BankStatementLine;
 use App\Models\BusinessType;
+use App\Models\CashAccount;
 use App\Models\Company;
 use App\Models\LedgerEntry;
 use App\Models\LedgerVoucher;
@@ -155,7 +156,7 @@ class LedgerVoucherTest extends ErpTestCase
             ->assertUnprocessable()->assertJsonValidationErrors('lines.1.party_person_id');
         $this->assertSame(0, LedgerEntry::count());
 
-        $this->postJson($url, $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash'])]))->assertCreated();
+        $this->postJson($url, $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash', 'cash_account_id' => CashAccount::factory()->create()->id])]))->assertCreated();
         $this->postJson($url, $this->voucher([$this->line(['person_bank_account_id' => null, 'party_bank_account_id' => $partyOwnAccount->id])], ['direction' => 'paid']))
             ->assertCreated()->assertJsonPath('data.lines.0.party_bank_account_id', $partyOwnAccount->id);
         $this->assertDatabaseHas('ledger_entries', ['entry_type' => 'credit', 'receiver_person_id' => $this->party->id, 'sender_person_id' => null, 'party_bank_account_id' => $partyOwnAccount->id]);
@@ -299,7 +300,7 @@ class LedgerVoucherTest extends ErpTestCase
 
         $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['amount' => '80000'])], ['entry_date' => '2026-11-20']))
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.amount');
-        $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash', 'amount' => '75000'])], ['entry_date' => '2026-11-20']))
+        $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash', 'cash_account_id' => CashAccount::factory()->create()->id, 'amount' => '75000'])], ['entry_date' => '2026-11-20']))
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.amount');
         $saved = $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['amount' => '75000'])], ['entry_date' => '2026-11-20']))
             ->assertCreated()->json('data');
@@ -309,7 +310,7 @@ class LedgerVoucherTest extends ErpTestCase
         $this->putJson('/api/v1/ledgers/controls', ['closed_through' => '2026-12-06', 'backdate_days' => 3, 'version' => 0])->assertOk()
             ->assertJsonPath('data.open_from', '2026-12-07');
         $this->putJson('/api/v1/ledgers/controls', ['closed_through' => '2026-12-09', 'backdate_days' => 3, 'version' => 1])->assertUnprocessable()->assertJsonValidationErrors('closed_through');
-        $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash'])], ['entry_date' => '2026-12-06']))
+        $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash', 'cash_account_id' => CashAccount::factory()->create()->id])], ['entry_date' => '2026-12-06']))
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.amount');
 
         $this->putJson("/api/v1/ledgers/vouchers/{$saved['id']}", $this->voucher([
@@ -373,7 +374,7 @@ class LedgerVoucherTest extends ErpTestCase
     {
         $this->administrator();
         $this->books();
-        $saved = $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash'])], ['entry_date' => '2026-12-06']))->assertCreated()->json('data');
+        $saved = $this->postJson('/api/v1/ledgers/vouchers', $this->voucher([$this->line(['person_bank_account_id' => null, 'payment_mode' => 'cash', 'cash_account_id' => CashAccount::factory()->create()->id])], ['entry_date' => '2026-12-06']))->assertCreated()->json('data');
         $this->travelTo('2026-12-20 12:00:00');
 
         $this->deleteJson("/api/v1/ledgers/vouchers/{$saved['id']}", ['version' => $saved['version']])->assertUnprocessable()->assertJsonValidationErrors('entry_date');

@@ -5,6 +5,8 @@ namespace App\Modules\Shared;
 use App\Models\Bank;
 use App\Models\BankBranch;
 use App\Models\BankOfficer;
+use App\Models\CashAccount;
+use App\Models\CashEntry;
 use App\Models\Cheque;
 use App\Models\City;
 use App\Models\Company;
@@ -20,6 +22,7 @@ use App\Models\SubItem;
 use App\Models\TradeParty;
 use App\Models\User;
 use App\Modules\Access\Access;
+use App\Modules\Cash\CashRules;
 use App\Modules\Cheques\ChequeRules;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -295,6 +298,12 @@ class DomainRules
         if ($entity === 'cheques') {
             ChequeRules::check($data, $record instanceof Cheque ? $record : null);
         }
+        if ($entity === 'cash-accounts') {
+            CashRules::checkAccount($data, $record instanceof CashAccount ? $record : null);
+        }
+        if ($entity === 'cash-entries') {
+            CashRules::checkEntry($data, $record instanceof CashEntry ? $record : null, $user);
+        }
         if ($entity === 'classifications') {
             $association = PersonCompany::findOrFail($data['person_company_id']);
             Access::company($user, $association->company_id);
@@ -358,20 +367,25 @@ class DomainRules
             self::fail('record', 'Select a replacement default before deleting this record.');
         }
         $references = [
-            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id'], ['trade_parties', 'company_id']],
+            'companies' => [['companies', 'parent_company_id'], ['company_contacts', 'company_id'], ['company_emails', 'company_id'], ['company_addresses', 'company_id'], ['company_owners', 'company_id'], ['person_bank_accounts', 'company_id'], ['person_companies', 'company_id'], ['company_user', 'company_id'], ['company_godown', 'company_id'], ['stock_movements', 'company_id'], ['ledger_entries', 'company_id'], ['trade_parties', 'company_id'], ['cash_accounts', 'company_id']],
             'godowns' => [['stock_movements', 'godown_id'], ['ports', 'godown_id']], 'sub-items' => [['stock_movements', 'sub_item_id']],
-            'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],
-            'bank-accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id']],
+            'accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id'], ['cash_entries', 'person_bank_account_id']],
+            'bank-accounts' => [['ledger_entries', 'person_bank_account_id'], ['ledger_entries', 'party_bank_account_id'], ['bank_statements', 'person_bank_account_id'], ['cheques', 'person_bank_account_id'], ['cheques', 'deposit_account_id'], ['cash_entries', 'person_bank_account_id']],
             'company-addresses' => [['person_bank_accounts', 'company_address_id']],
-            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id'], ['cheques', 'country_id'], ['ports', 'country_id'], ['ports', 'other_country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id'], ['ports', 'city_id']],
+            'countries' => [['cities', 'country_id'], ['company_addresses', 'country_id'], ['cheques', 'country_id'], ['ports', 'country_id'], ['ports', 'other_country_id']], 'cities' => [['company_addresses', 'city_id'], ['bank_branches', 'city_id'], ['people', 'city_id'], ['godowns', 'city_id'], ['ports', 'city_id'], ['cash_accounts', 'city_id']],
             'banks' => [['bank_branches', 'bank_id'], ['bank_officers', 'bank_id'], ['cheques', 'bank_id']],
             'branches' => [['cheques', 'bank_branch_id'], ['bank_officers', 'bank_branch_id'], ['person_bank_accounts', 'bank_branch_id'], ['bank_branch_contacts', 'bank_branch_id']],
-            'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_bank_accounts', 'second_person_id'], ['person_bank_accounts', 'third_person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id'], ['cheques', 'party_person_id']],
+            'people' => [['company_owners', 'person_id'], ['person_contacts', 'person_id'], ['person_bank_accounts', 'person_id'], ['person_bank_accounts', 'second_person_id'], ['person_bank_accounts', 'third_person_id'], ['person_companies', 'person_id'], ['person_markas', 'person_id'], ['employee_profiles', 'person_id'], ['bank_officers', 'person_id'], ['documents', 'person_id'], ['users', 'person_id'], ['cheques', 'party_person_id'], ['cash_entries', 'person_id']],
             'markas' => [['person_markas', 'marka_id']],
             'items' => [['sub_items', 'item_id'], ['stock_movements', 'item_id']],
             'associations' => [['person_classifications', 'person_company_id']],
             'employee-types' => [['employee_profile_type', 'employee_type_id']], 'business-types' => [['person_classifications', 'business_type_id']],
+            'cash-accounts' => [['cash_entries', 'cash_account_id'], ['cash_entries', 'to_cash_account_id'], ['ledger_entries', 'cash_account_id']],
+            'expense-categories' => [['cash_entries', 'expense_category_id']],
         ];
+        if ($record instanceof CashEntry) {
+            CashRules::assertDateOpen($record, 'deleted');
+        }
         if ($entity === 'cheques' && $record->getAttribute('ledger_voucher_id') !== null) {
             self::fail('record', 'This cheque is cleared and posted to the khata. Undo the clearing before deleting it.');
         }

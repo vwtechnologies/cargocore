@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\CashAccount;
 use App\Models\Company;
 use App\Models\LedgerEntry;
-use App\Models\PersonBankAccount;
 use App\Models\PersonClassification;
 use App\Modules\Access\Access;
 use App\Modules\BankStatements\AccountBalance;
+use App\Modules\BankStatements\CompanyBankBalances;
+use App\Modules\Cash\CashBalances;
+use App\Modules\Cash\CashBook;
 use App\Modules\Shared\VisibleRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -25,8 +28,8 @@ use Illuminate\Validation\Rule;
 class CompanyLedgerController extends LedgerController
 {
     /**
-     * Every company the user can see, in tree order with its depth, each with its own ledger totals and bank balance
-     * and the consolidated totals of it and its group companies, and the grand total of the main companies.
+     * Every company the user can see, in tree order with its depth, each with its own ledger totals, bank balance
+     * and Cash in Hand (both PKR, as ledgers are), the consolidated totals of it and its group companies, and the grand total of the main companies.
      */
     public function overview(Request $request): JsonResponse
     {
@@ -42,7 +45,8 @@ class CompanyLedgerController extends LedgerController
             ->groupBy('company_id')
             ->selectRaw('company_id, '.self::TOTALS)
             ->get()->keyBy('company_id');
-        $bank = $this->bankBalances($request, $companies->modelKeys());
+        $bank = CompanyBankBalances::byCurrency($request->user(), $companies->modelKeys());
+        $cash = $this->cashBalances($request, $companies->modelKeys());
 
         $own = [];
         foreach ($companies as $company) {
@@ -51,8 +55,10 @@ class CompanyLedgerController extends LedgerController
                 'received' => AccountBalance::cents($totals[$company->id]->credit ?? null),
                 'paid' => AccountBalance::cents($totals[$company->id]->debit ?? null),
                 'entries' => (int) ($totals[$company->id]->rows ?? 0),
-                'bank' => $bank[$company->id]['cents'] ?? 0,
-                'accounts' => $bank[$company->id]['accounts'] ?? 0,
+                'bank' => $bank[$company->id]['PKR']['cents'] ?? 0,
+                'accounts' => $bank[$company->id]['PKR']['accounts'] ?? 0,
+                'cash' => $cash[$company->id]['cents'] ?? 0,
+                'cash_accounts' => $cash[$company->id]['accounts'] ?? 0,
             ];
         }
         $children = $this->childrenByParent($companies);
@@ -66,6 +72,7 @@ class CompanyLedgerController extends LedgerController
             'companies' => $rows,
             'total' => $this->figures($grand),
             'bank_balances_shown' => $bank !== null,
+            'cash_balances_shown' => $cash !== null,
         ]]);
     }
 
@@ -164,30 +171,25 @@ class CompanyLedgerController extends LedgerController
     }
 
     /**
-     * The summed balance of the company bank accounts of each company, from their statements, or null when the user
-     * may not see bank accounts. An account with no statements counts its opening balance.
+     * The PKR Cash in Hand of each company's active cash accounts, or null when the user may not see it.
      *
      * @param  list<int>  $companyIds
      * @return array<int, array{cents: int, accounts: int}>|null
      */
-    private function bankBalances(Request $request, array $companyIds): ?array
+    private function cashBalances(Request $request, array $companyIds): ?array
     {
-        if (! $request->user()->permits('bank-accounts.view')) {
+        if (! CashBook::showsBalances($request->user())) {
             return null;
         }
-        $accounts = VisibleRecords::apply(Access::query('bank-accounts', $request->user()), 'bank-accounts')
-            ->whereIn('company_id', $companyIds ?: [0])
+        $accounts = VisibleRecords::apply(Access::query('cash-accounts', $request->user()), 'cash-accounts')
+            ->whereIn('company_id', $companyIds ?: [0])->where('currency', 'PKR')
             ->get();
-        $balances = AccountBalance::forAccounts($accounts);
-        $byCompany = [];
-        foreach ($accounts as $account) {
-            /** @var PersonBankAccount $account */
-            $balance = $balances[$account->id]['calculated_balance'] ?? $balances[$account->id]['bank_balance'] ?? $account->opening_balance;
-            $byCompany[$account->company_id]['cents'] = ($byCompany[$account->company_id]['cents'] ?? 0) + AccountBalance::cents($balance);
-            $byCompany[$account->company_id]['accounts'] = ($byCompany[$account->company_id]['accounts'] ?? 0) + 1;
-        }
+        $balances = CashBalances::forAccounts($accounts);
 
-        return $byCompany;
+        return $accounts->groupBy('company_id')->map(fn (Collection $group): array => [
+            'cents' => $group->sum(fn (CashAccount $account): int => $balances[$account->id]['total']),
+            'accounts' => $group->count(),
+        ])->all();
     }
 
     /**
@@ -233,10 +235,10 @@ class CompanyLedgerController extends LedgerController
      * those of its group companies.
      *
      * @param  array<int, list<Company>>  $children
-     * @param  array<int, array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}>  $own
+     * @param  array<int, array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}>  $own
      * @param  list<array<string, mixed>>  $rows
      * @param  list<int>  $path
-     * @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}
+     * @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}
      */
     private function walk(Company $company, int $depth, bool $included, array $children, array $own, array &$rows, array $path): array
     {
@@ -270,16 +272,16 @@ class CompanyLedgerController extends LedgerController
         return $consolidated;
     }
 
-    /** @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int} */
+    /** @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int} */
     private function zero(): array
     {
-        return ['opening' => 0, 'received' => 0, 'paid' => 0, 'entries' => 0, 'bank' => 0, 'accounts' => 0];
+        return ['opening' => 0, 'received' => 0, 'paid' => 0, 'entries' => 0, 'bank' => 0, 'accounts' => 0, 'cash' => 0, 'cash_accounts' => 0];
     }
 
     /**
-     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}  $a
-     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}  $b
-     * @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}
+     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}  $a
+     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}  $b
+     * @return array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}
      */
     private function add(array $a, array $b): array
     {
@@ -289,8 +291,8 @@ class CompanyLedgerController extends LedgerController
     /**
      * Totals as amounts; the balance is the opening balances plus money received less money paid.
      *
-     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int}  $totals
-     * @return array{opening_balance: string, total_received: string, total_paid: string, balance: string, entry_count: int, bank_balance: string, bank_accounts: int}
+     * @param  array{opening: int, received: int, paid: int, entries: int, bank: int, accounts: int, cash: int, cash_accounts: int}  $totals
+     * @return array{opening_balance: string, total_received: string, total_paid: string, balance: string, entry_count: int, bank_balance: string, bank_accounts: int, cash_balance: string, cash_accounts: int}
      */
     private function figures(array $totals): array
     {
@@ -302,6 +304,8 @@ class CompanyLedgerController extends LedgerController
             'entry_count' => $totals['entries'],
             'bank_balance' => AccountBalance::amount($totals['bank']),
             'bank_accounts' => $totals['accounts'],
+            'cash_balance' => AccountBalance::amount($totals['cash']),
+            'cash_accounts' => $totals['cash_accounts'],
         ];
     }
 }

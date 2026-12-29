@@ -143,6 +143,18 @@ class EntityRegistry
                 'party_person_id' => $ref('Party', 'people'), 'person_classification_id' => $ref('Khata', 'classifications', false),
                 'received_on' => ['label' => 'Received / issued on', 'type' => 'date'], 'deposit_account_id' => $ref('Deposit into', 'bank-accounts', false), 'description' => ['label' => 'Description', 'type' => 'textarea', 'max' => 5000],
             ]),
+            'cash-accounts' => $def('Cash accounts', Models\CashAccount::class, 'cash-accounts', 'CSA', [
+                'name' => ['label' => 'Cash account name', 'required' => true, 'max' => 255], 'company_id' => $ref('Company', 'companies'), 'city_id' => $ref('City', 'cities', false),
+                'currency' => ['label' => 'Currency', 'type' => 'combobox', 'options' => Models\CashAccount::CURRENCIES, 'required' => true, 'max' => 10, 'default' => 'PKR'],
+                'opening_balance' => ['label' => 'Opening balance', 'type' => 'money'], 'notes' => ['label' => 'Notes', 'type' => 'textarea', 'max' => 5000], 'status' => $status,
+            ]),
+            'expense-categories' => $def('Expense categories', Models\ExpenseCategory::class, 'cash-accounts', 'EXC', ['name' => $name + ['unique' => true], 'status' => $status]),
+            'cash-entries' => $def('Cash entries', Models\CashEntry::class, 'cash-entries', 'CSE', [
+                'entry_date' => ['label' => 'Date', 'type' => 'date', 'required' => true], 'type' => ['label' => 'Entry type', 'type' => 'combobox', 'options' => Models\CashEntry::TYPES, 'required' => true, 'max' => 40],
+                'cash_account_id' => $ref('Cash account', 'cash-accounts'), 'to_cash_account_id' => $ref('To cash account', 'cash-accounts', false),
+                'person_id' => $ref('Person', 'people', false), 'person_bank_account_id' => $ref('Bank account', 'bank-accounts', false), 'expense_category_id' => $ref('Expense category', 'expense-categories', false),
+                'amount' => ['label' => 'Amount', 'type' => 'money', 'required' => true], 'to_amount' => ['label' => 'Amount received', 'type' => 'money'], 'notes' => ['label' => 'Notes', 'type' => 'textarea', 'max' => 5000],
+            ]),
         ]);
     }
 

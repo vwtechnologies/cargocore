@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AppearanceController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\BankOfficerPersonController;
 use App\Http\Controllers\Api\BankStatementController;
+use App\Http\Controllers\Api\CashController;
 use App\Http\Controllers\Api\ChequeController;
 use App\Http\Controllers\Api\CompanyLedgerController;
 use App\Http\Controllers\Api\DashboardController;
@@ -60,6 +61,8 @@ Route::middleware(['auth:sanctum', EnsureAccountReady::class, HoldForAuthorizati
     Route::get('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'show'])->whereNumber(['account', 'statement']);
     Route::get('bank-accounts/{account}/statements/{statement}/download', [BankStatementController::class, 'download'])->whereNumber(['account', 'statement']);
     Route::delete('bank-accounts/{account}/statements/{statement}', [BankStatementController::class, 'destroy'])->whereNumber(['account', 'statement']);
+    Route::get('cash/summary', [CashController::class, 'summary']);
+    Route::get('cash/accounts/{account}/book', [CashController::class, 'book'])->whereNumber('account');
     Route::get('ledgers/companies', [CompanyLedgerController::class, 'overview']);
     Route::get('ledgers/companies/{company}', [CompanyLedgerController::class, 'ledger'])->whereNumber('company');
     Route::get('ledgers/people/{person}', [LedgerController::class, 'companies'])->whereNumber('person');

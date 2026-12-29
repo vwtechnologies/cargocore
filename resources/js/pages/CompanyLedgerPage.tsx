@@ -30,6 +30,8 @@ type Figures = {
     entry_count: number;
     bank_balance: string;
     bank_accounts: number;
+    cash_balance: string;
+    cash_accounts: number;
 };
 
 type CompanyRow = {
@@ -49,6 +51,7 @@ type Overview = {
     companies: CompanyRow[];
     total: Figures;
     bank_balances_shown: boolean;
+    cash_balances_shown: boolean;
 };
 
 type Entry = {
@@ -125,6 +128,7 @@ function CompanyLedgerOverview() {
     });
     const data = overview.data?.data;
     const bank = data?.bank_balances_shown ?? false;
+    const cash = data?.cash_balances_shown ?? false;
     return (
         <>
             <SectionHeader
@@ -155,6 +159,11 @@ function CompanyLedgerOverview() {
                                     <th className="numeric">Received</th>
                                     <th className="numeric">Paid</th>
                                     <th className="numeric">Own Balance</th>
+                                    {cash && (
+                                        <th className="numeric">
+                                            Cash in Hand
+                                        </th>
+                                    )}
                                     {bank && (
                                         <th className="numeric">
                                             Bank Balance
@@ -168,7 +177,11 @@ function CompanyLedgerOverview() {
                             <tbody>
                                 {data.companies.length === 0 && (
                                     <tr>
-                                        <td colSpan={bank ? 7 : 6}>
+                                        <td
+                                            colSpan={
+                                                6 + Number(bank) + Number(cash)
+                                            }
+                                        >
                                             <p className="muted">
                                                 No companies to show.
                                             </p>
@@ -250,6 +263,23 @@ function CompanyLedgerOverview() {
                                                     value={row.own.balance}
                                                 />
                                             </td>
+                                            {cash && (
+                                                <td
+                                                    data-label="Cash in Hand"
+                                                    className="numeric"
+                                                >
+                                                    {row.own.cash_accounts ? (
+                                                        <Amount
+                                                            value={
+                                                                row.own
+                                                                    .cash_balance
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        "—"
+                                                    )}
+                                                </td>
+                                            )}
                                             {bank && (
                                                 <td
                                                     data-label="Bank Balance"
@@ -316,6 +346,15 @@ function CompanyLedgerOverview() {
                                             />
                                         </td>
                                         <td />
+                                        {cash && (
+                                            <td className="numeric">
+                                                <Amount
+                                                    value={
+                                                        data.total.cash_balance
+                                                    }
+                                                />
+                                            </td>
+                                        )}
                                         {bank && (
                                             <td className="numeric">
                                                 <Amount

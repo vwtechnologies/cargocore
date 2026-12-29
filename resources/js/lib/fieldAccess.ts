@@ -60,6 +60,7 @@ const DERIVED: Record<string, Record<string, string[]>> = {
         company_address_id: ["company_address_title", "company_address"],
     },
     officers: { bank_branch_id: ["branch_name"] },
+    "cash-entries": { cash_account_id: ["currency"] },
     "person-markas": { marka_id: ["marka_code", "marka_description"] },
 };
 const SAME_RULES_AS: Record<string, string> = { accounts: "bank-accounts" };

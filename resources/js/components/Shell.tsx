@@ -41,6 +41,7 @@ import {
     Warehouse,
     UserCheck,
     Wallet,
+    Coins,
 } from "./icons";
 import { useDirty } from "../lib/dirty";
 import { useSession } from "../lib/session";
@@ -139,6 +140,18 @@ const navigationGroups = [
                 path: "/company-ledger",
                 icon: Building2,
                 module: "ledgers",
+            },
+            {
+                label: "Cash in Hand",
+                path: "/cash",
+                icon: Coins,
+                module: "cash-accounts",
+            },
+            {
+                label: "Cash Accounts",
+                path: "/cash-accounts",
+                icon: Database,
+                module: "cash-accounts",
             },
             {
                 label: "Cheques",
@@ -411,7 +424,7 @@ export function Shell() {
                 </div>
 
                 <div className="topbar-right">
-                    {navigationPage && (
+                    {(navigationPage || entityPage) && (
                         <FormAccessButton forms={pageForms[pagePath] ?? []} />
                     )}
                     <AuthorizationsButton />

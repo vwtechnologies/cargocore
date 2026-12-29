@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerVoucher;
 use App\Models\PersonBankAccount;
@@ -62,7 +63,7 @@ class LedgerVoucherController extends Controller
 
     /**
      * Every active bank account the money can go through, whoever it belongs to: the business's own accounts and
-     * other people's, each named with its owner.
+     * other people's, each named with its owner. The active PKR cash accounts are listed beside them.
      */
     public function bankAccounts(Request $request): JsonResponse
     {
@@ -71,6 +72,10 @@ class LedgerVoucherController extends Controller
             ->with(['person:id,name', 'branch.bank:id,name,short_name'])
             ->whereHas('person', fn ($people) => $people->where('status', true))
             ->orderBy('account_title')->orderBy('id')
+            ->get();
+        $cashAccounts = VisibleRecords::apply(Access::query('cash-accounts', $request->user()), 'cash-accounts')
+            ->with('company:id,name')->where('currency', 'PKR')
+            ->orderBy('display_sequence')->orderBy('id')
             ->get();
 
         return response()->json(['data' => [
@@ -86,6 +91,12 @@ class LedgerVoucherController extends Controller
                 'bank_short_name' => $account->branch?->bank?->short_name,
                 'branch_name' => $account->branch?->name,
                 'label' => Vouchers::accountLabel($account),
+            ])->values(),
+            'cash_accounts' => $cashAccounts->map(fn (CashAccount $account): array => [
+                'id' => $account->id,
+                'name' => $account->name,
+                'company_id' => $account->company_id,
+                'company_name' => $account->company?->name,
             ])->values(),
         ]]);
     }

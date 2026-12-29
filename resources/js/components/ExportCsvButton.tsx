@@ -13,7 +13,10 @@ export type ExportEntity =
     | "godowns"
     | "ports"
     | "trade-parties"
-    | "people";
+    | "people"
+    | "cash-accounts"
+    | "expense-categories"
+    | "cash-entries";
 
 /** Downloads the whole list, inactive records included, as a CSV that opens in Excel. */
 export function ExportCsvButton({

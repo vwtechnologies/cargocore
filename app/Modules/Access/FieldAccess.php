@@ -43,6 +43,7 @@ class FieldAccess
         'trade-parties' => ['company_id' => ['company', 'country_name', 'telephone', 'owner_name']],
         'bank-accounts' => ['bank_branch_id' => ['branch_name', 'branch_code', 'bank_code', 'swift_code'], 'company_address_id' => ['company_address_title', 'company_address']],
         'officers' => ['bank_branch_id' => ['branch_name']],
+        'cash-entries' => ['cash_account_id' => ['currency']],
         'person-markas' => ['marka_id' => ['marka_code', 'marka_description']],
     ];
 

@@ -22,6 +22,7 @@ import {
     Boxes,
     Warehouse,
     Wallet,
+    Coins,
 } from "../components/icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, formatDate } from "../lib/api";
@@ -52,6 +53,12 @@ const dashboardGroups = [
                 path: "/ledgers",
                 icon: BookOpen,
                 module: "ledgers",
+            },
+            {
+                label: "Cash in Hand",
+                path: "/cash",
+                icon: Coins,
+                module: "cash-accounts",
             },
             {
                 label: "Cheques",

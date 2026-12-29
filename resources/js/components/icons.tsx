@@ -10,6 +10,7 @@ import {
     faArrowTrendUp,
     faScaleBalanced,
     faWallet,
+    faCoins,
     faPalette,
     faRotateLeft,
     faAnglesLeft,
@@ -186,6 +187,7 @@ export const UserCog = makeIcon(faUserGear);
 export const Users = makeIcon(faUsers);
 export const X = makeIcon(faXmark);
 export const Wallet = makeIcon(faWallet);
+export const Coins = makeIcon(faCoins);
 export const TrendDown = makeIcon(faArrowTrendDown);
 export const TrendUp = makeIcon(faArrowTrendUp);
 export const ScaleBalanced = makeIcon(faScaleBalanced);

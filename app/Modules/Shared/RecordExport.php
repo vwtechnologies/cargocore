@@ -4,6 +4,8 @@ namespace App\Modules\Shared;
 
 use App\Models\Bank;
 use App\Models\BankBranch;
+use App\Models\CashAccount;
+use App\Models\CashEntry;
 use App\Models\City;
 use App\Models\Company;
 use App\Models\Country;
@@ -16,6 +18,7 @@ use App\Models\SubItem;
 use App\Models\TradeParty;
 use App\Models\User;
 use App\Modules\Access\FieldAccess;
+use App\Modules\Ledgers\Vouchers;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +33,7 @@ use Illuminate\Database\Eloquent\Model;
 class RecordExport
 {
     /** Lists that can be exported, in the order they appear in the menu. */
-    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns', 'ports', 'trade-parties'];
+    public const ENTITIES = ['companies', 'countries', 'banks', 'bank-accounts', 'employee-types', 'business-types', 'markas', 'people', 'items', 'godowns', 'ports', 'trade-parties', 'cash-accounts', 'expense-categories', 'cash-entries'];
 
     /**
      * @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>}
@@ -50,6 +53,9 @@ class RecordExport
             'godowns' => self::godowns(),
             'ports' => self::ports(),
             'trade-parties' => self::tradeParties(),
+            'cash-accounts' => self::cashAccounts(),
+            'expense-categories' => self::named('expense-categories', 'expense-categories', 'Expense Category'),
+            'cash-entries' => self::cashEntries(),
             default => abort(404, 'This list cannot be exported.'),
         };
     }
@@ -274,6 +280,37 @@ class RecordExport
             'rows' => fn (Port $port): array => [[
                 $port->code, $port->name, $port->country?->name, $port->otherCountry?->name, $port->city?->name, $port->godown?->name,
                 implode(', ', $port->transport_modes ?? []), self::status($port),
+            ]],
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function cashAccounts(): array
+    {
+        return [
+            'modules' => ['cash-accounts'],
+            'filename' => 'cash-accounts',
+            'headings' => ['Code', 'Cash Account', 'Company', 'City', 'Currency', 'Opening Balance', 'Notes', 'Status'],
+            'columns' => self::prefixed('cash-accounts', [[], ['name'], ['company_id'], ['city_id'], ['currency'], ['opening_balance'], ['notes'], ['status']]),
+            'query' => CashAccount::query()->with(['company:id,name', 'city:id,name'])->orderBy('display_sequence')->orderBy('id'),
+            'rows' => fn (CashAccount $account): array => [[
+                $account->code, $account->name, $account->company?->name, $account->city?->name, $account->currency, $account->opening_balance, $account->notes, self::status($account),
+            ]],
+        ];
+    }
+
+    /** @return array{modules: list<string>, filename: string, headings: list<string>, columns: list<list<string>>, query: Builder, rows: Closure(Model): iterable<list<mixed>>} */
+    private static function cashEntries(): array
+    {
+        return [
+            'modules' => ['cash-entries'],
+            'filename' => 'cash-entries',
+            'headings' => ['Entry', 'Date', 'Type', 'Cash Account', 'Currency', 'Amount', 'Person', 'Expense Category', 'Bank Account', 'To Cash Account', 'Amount Received', 'Notes', 'Entered By'],
+            'columns' => self::prefixed('cash-entries', [[], ['entry_date'], ['type'], ['cash_account_id'], ['cash_account_id'], ['amount'], ['person_id'], ['expense_category_id'], ['person_bank_account_id'], ['to_cash_account_id'], ['to_amount'], ['notes'], []]),
+            'query' => CashEntry::query()->with(CashEntry::DETAIL_RELATIONS)->orderBy('entry_date')->orderBy('id'),
+            'rows' => fn (CashEntry $entry): array => [[
+                $entry->code, $entry->entry_date, $entry->type, $entry->cashAccount?->name, $entry->cashAccount?->currency, $entry->amount, $entry->person?->displayName(),
+                $entry->expenseCategory?->name, Vouchers::accountLabel($entry->bankAccount), $entry->toCashAccount?->name, $entry->to_amount, $entry->notes, $entry->creator?->name,
             ]],
         ];
     }

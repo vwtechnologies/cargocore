@@ -10689,6 +10689,92 @@ fieldset.field {
     font-weight: 600;
     cursor: pointer;
 }
+.cash-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.cash-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+.cash-table > header h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.cash-table > header p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+.cash-table .record-table-wrap {
+    min-height: 0;
+}
+.record-form .payment-voucher-notice,
+.cash-entry-balance {
+    margin-top: 12px;
+}
+.cash-in-amount {
+    color: #15803d;
+}
+.ledger-total.amanat {
+    --accent: #b45309;
+}
+.cash-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 18px 24px 24px;
+}
+.cash-choices h3 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+.cash-choice-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.cash-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+}
+.cash-choice:hover,
+.cash-choice:focus-visible {
+    border-color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 5%, #fff);
+}
+.cash-choice span {
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+.cash-entry-balance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+@media (max-width: 768px) {
+    .cash-table .company-ledger-table td.numeric {
+        text-align: left;
+    }
+    .cash-choice-list {
+        grid-template-columns: 1fr;
+    }
+}
 .company-ledger-pages {
     display: flex;
     justify-content: flex-end;

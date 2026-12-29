@@ -22,6 +22,7 @@ class VisibleRecords
             'person-markas' => ['person' => 'people', 'marka' => 'markas'],
             'accounts' => ['person' => 'people', 'branch' => 'branches'],
             'bank-accounts' => ['branch' => 'branches'],
+            'cash-accounts' => ['company' => 'companies'],
             'associations' => ['person' => 'people', 'company' => 'companies'],
             'classifications' => ['association' => 'associations', 'businessType' => 'business-types'],
             default => [],

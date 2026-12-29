@@ -3,6 +3,7 @@
 namespace App\Modules\Shared;
 
 use App\Models\Bank;
+use App\Models\CashEntry;
 use App\Models\Company;
 use App\Models\CompanyContact;
 use App\Models\CompanyEmail;
@@ -18,7 +19,9 @@ use App\Models\Record;
 use App\Models\TradeParty;
 use App\Modules\Access\Access;
 use App\Modules\Access\FieldAccess;
+use App\Modules\Cash\CashRules;
 use App\Modules\Cheques\ChequeAlerts;
+use App\Modules\Ledgers\Vouchers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -160,6 +163,21 @@ class RecordService
         if ($entity === 'cheques') {
             $data += ChequeAlerts::describe($record);
             $data['clearing_type'] = $record->currentClearingType();
+        }
+        if ($entity === 'cash-accounts') {
+            $record->loadMissing('company:id,name', 'city:id,name');
+            $data['company_name'] = $record->company?->name;
+            $data['city_name'] = $record->city?->name;
+        }
+        if ($entity === 'cash-entries') {
+            $record->loadMissing(CashEntry::DETAIL_RELATIONS);
+            $data['cash_account_name'] = $record->cashAccount?->name;
+            $data['currency'] = $record->cashAccount?->currency;
+            $data['to_cash_account_name'] = $record->toCashAccount?->name;
+            $data['person_name'] = $record->person?->displayName();
+            $data['person_bank_account_name'] = Vouchers::accountLabel($record->bankAccount);
+            $data['expense_category_name'] = $record->expenseCategory?->name;
+            $data['entered_by'] = $record->creator?->name;
         }
         if ($entity === 'associations') {
             $data['company_name'] = $record->company?->name;
@@ -624,6 +642,9 @@ class RecordService
             if ($entity === 'cities' || $entity === 'branches') {
                 DomainRules::assertNoDuplicateCodes($entity, $record->getAttributes(), $record->id);
             }
+            if ($record instanceof CashEntry) {
+                CashRules::assertDateOpen($record, 'restored');
+            }
             if ($entity !== 'countries' && array_key_exists('display_sequence', $definition['fields'])) {
                 $scope = DisplayOrder::scope($definition['model']);
                 $record->display_sequence = DisplayOrder::place($definition['model'], $record, $scope ? $record->getAttribute($scope) : null, max(1, (int) $record->display_sequence));
@@ -651,7 +672,7 @@ class RecordService
     public function companyId(string $entity, Record $record): ?int
     {
         return match ($entity) {
-            'companies' => $record->id,'associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,'cheques' => $record->companyId(),default => null
+            'companies' => $record->id,'associations','company-contacts','company-emails','company-addresses','company-owners','accounts','bank-accounts' => $record->company_id,'classifications' => PersonCompany::find($record->person_company_id)?->company_id,'cheques' => $record->companyId(),'cash-accounts' => $record->company_id,'cash-entries' => $record->cashAccount?->company_id,default => null
         };
     }
 }

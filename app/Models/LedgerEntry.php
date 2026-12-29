@@ -86,6 +86,12 @@ class LedgerEntry extends Record
         return $this->belongsTo(PersonBankAccount::class, 'party_bank_account_id');
     }
 
+    /** The cash account the money went into or came out of, on a cash payment. */
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
+    }
+
     public function voucher(): BelongsTo
     {
         return $this->belongsTo(LedgerVoucher::class, 'ledger_voucher_id');

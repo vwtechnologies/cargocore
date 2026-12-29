@@ -45,6 +45,8 @@ type VoucherLine = {
     bank_label: string | null;
     party_bank_account_id: number | null;
     party_bank_label: string | null;
+    cash_account_id: number | null;
+    cash_account_name: string | null;
     payment_mode: PaymentMode;
     amount: string;
     bank_comment: string | null;
@@ -93,6 +95,13 @@ type BankAccountsResponse = {
     payment_modes: { key: PaymentMode; label: string }[];
     controls: LedgerControls;
     bank_accounts: BankAccountOption[];
+    /** The cash accounts a cash payment can go through. */
+    cash_accounts: {
+        id: number;
+        name: string;
+        company_id: number;
+        company_name: string | null;
+    }[];
 };
 
 type PartyOptions = {
@@ -138,6 +147,7 @@ type FormLine = {
     person_classification_id: number | null;
     person_bank_account_id: number | null;
     party_bank_account_id: number | null;
+    cash_account_id: number | null;
     payment_mode: PaymentMode;
     amount: string;
     bank_comment: string;
@@ -157,9 +167,29 @@ export type VoucherPrefill = {
     /** The party and khata, when the form is opened from a party's ledger. */
     partyPersonId?: number | null;
     khataId?: number | null;
+    /** The cash account the money went into or out of. */
+    cashAccountId?: number | null;
 };
 
-const BANK_FIELDS = ["person_bank_account_id", "payment_mode"] as const;
+const BANK_FIELDS = [
+    "person_bank_account_id",
+    "payment_mode",
+    "cash_account_id",
+] as const;
+
+/** Every page a ledger entry shows on, refreshed after one is saved or deleted. */
+const AFFECTED_QUERIES = [
+    "ledger-company",
+    "ledger-person",
+    "ledger-voucher",
+    "company-ledgers",
+    "company-ledger",
+    "cash",
+    "bank-transactions",
+    "bank-unmatched",
+    "bank-reconciliation",
+    "bank-balance",
+];
 const PARTY_FIELDS = [
     "party_person_id",
     "person_classification_id",
@@ -212,6 +242,7 @@ function emptyLine(mode: PaymentMode): FormLine {
         person_classification_id: null,
         person_bank_account_id: null,
         party_bank_account_id: null,
+        cash_account_id: null,
         payment_mode: mode,
         amount: "",
         bank_comment: "",
@@ -318,6 +349,9 @@ function VoucherForm({
     const row = prefill?.statementRow;
     const locked = !voucher && row !== undefined;
     const defaultMode: PaymentMode = openedFrom === "bank" ? "bank" : "cash";
+    /** With a single cash account there is nothing to choose. */
+    const onlyCashAccountId =
+        setup.cash_accounts.length === 1 ? setup.cash_accounts[0].id : null;
 
     const [direction, setDirection] = useState<VoucherDirection>(
         voucher?.direction ??
@@ -345,6 +379,7 @@ function VoucherForm({
                 person_classification_id: line.person_classification_id,
                 person_bank_account_id: line.person_bank_account_id,
                 party_bank_account_id: line.party_bank_account_id,
+                cash_account_id: line.cash_account_id,
                 payment_mode: line.payment_mode,
                 amount: line.amount,
                 bank_comment: line.bank_comment ?? "",
@@ -355,6 +390,9 @@ function VoucherForm({
         }
         const first = emptyLine(defaultMode);
         first.person_bank_account_id = prefill?.bankAccountId ?? null;
+        if (defaultMode === "cash") {
+            first.cash_account_id = prefill?.cashAccountId ?? onlyCashAccountId;
+        }
         first.party_person_id = prefill?.partyPersonId ?? null;
         first.person_classification_id = prefill?.khataId ?? null;
         if (row) {
@@ -372,6 +410,7 @@ function VoucherForm({
         const khatas: Record<number, SelectOption> = {};
         const partyBanks: Record<number, string> = {};
         const banks: Record<number, string> = {};
+        const cashAccounts: Record<number, string> = {};
         voucher?.lines.forEach((line) => {
             if (line.party_name) names[line.party_person_id] = line.party_name;
             if (line.person_classification_id !== null) {
@@ -391,8 +430,11 @@ function VoucherForm({
             if (line.person_bank_account_id && line.bank_label) {
                 banks[line.person_bank_account_id] = line.bank_label;
             }
+            if (line.cash_account_id && line.cash_account_name) {
+                cashAccounts[line.cash_account_id] = line.cash_account_name;
+            }
         });
-        return { names, khatas, partyBanks, banks };
+        return { names, khatas, partyBanks, banks, cashAccounts };
     }, [voucher]);
 
     const transfer = direction === "transfer";
@@ -498,6 +540,8 @@ function VoucherForm({
                     ...line,
                     payment_mode:
                         next === "transfer" ? "bank" : line.payment_mode,
+                    cash_account_id:
+                        next === "transfer" ? null : line.cash_account_id,
                 };
                 /* A transfer is posted to the holder's khata; a payment needs the party picked again. */
                 if (next === "transfer") {
@@ -585,12 +629,27 @@ function VoucherForm({
         );
     }
 
-    /** A new bank or party bank unlinks the line from its statement row; a new party clears the khata. */
+    /**
+     * Cash goes through a cash account and everything else through a bank, so changing the mode swaps one for the
+     * other. A new bank or party bank unlinks the line from its statement row; a new party clears the khata.
+     */
     function applyChanges(
         line: FormLine,
         changes: Partial<FormLine>,
     ): FormLine {
         const next = { ...line, ...changes };
+        if (
+            "payment_mode" in changes &&
+            changes.payment_mode !== line.payment_mode
+        ) {
+            const cash = changes.payment_mode === "cash";
+            if (!cash) {
+                next.cash_account_id = null;
+            } else if (line.bank_statement_line_id === null) {
+                next.person_bank_account_id = null;
+                next.cash_account_id ??= onlyCashAccountId;
+            }
+        }
         if (
             "person_bank_account_id" in changes &&
             changes.person_bank_account_id !== line.person_bank_account_id
@@ -649,6 +708,7 @@ function VoucherForm({
         setLines((current) => {
             const first = current[0];
             const line = emptyLine(first?.payment_mode ?? defaultMode);
+            line.cash_account_id = first?.cash_account_id ?? null;
             if (first && bank) {
                 line.person_bank_account_id = first.person_bank_account_id;
                 line.payment_mode = first.payment_mode;
@@ -699,6 +759,16 @@ function VoucherForm({
         }
     }
 
+    /** A cash payment saved before cash accounts existed can stay without one. */
+    const savedWithoutCashAccount = new Set(
+        voucher?.lines
+            .filter(
+                (line) =>
+                    line.payment_mode === "cash" &&
+                    line.cash_account_id === null,
+            )
+            .map((line) => line.id),
+    );
     const problem = (() => {
         if (!entryDate) return "Enter the date.";
         for (const [index, line] of lines.entries()) {
@@ -725,6 +795,12 @@ function VoucherForm({
                 line.person_bank_account_id === null
             )
                 return `Select the bank on ${label}.`;
+            if (
+                needsCashAccount(line) &&
+                line.cash_account_id === null &&
+                !savedWithoutCashAccount.has(line.id ?? 0)
+            )
+                return `Select the cash account on ${label}.`;
             if (!((cents(line.amount) ?? 0) > 0))
                 return `Enter the amount on ${label}.`;
         }
@@ -753,6 +829,7 @@ function VoucherForm({
                                 line.person_classification_id,
                             person_bank_account_id: line.person_bank_account_id,
                             party_bank_account_id: line.party_bank_account_id,
+                            cash_account_id: line.cash_account_id,
                             payment_mode: line.payment_mode,
                             amount: line.amount.trim(),
                             bank_comment: line.bank_comment.trim() || null,
@@ -774,17 +851,7 @@ function VoucherForm({
                       ? "Payment updated"
                       : "Payment saved",
             );
-            [
-                "ledger-company",
-                "ledger-person",
-                "ledger-voucher",
-                "bank-transactions",
-                "bank-unmatched",
-                "bank-reconciliation",
-                "bank-balance",
-            ].forEach(
-                (key) => void cache.invalidateQueries({ queryKey: [key] }),
-            );
+            refreshLedgers();
             onSaved?.(response.data);
             onClose();
         },
@@ -798,15 +865,9 @@ function VoucherForm({
     });
 
     const refreshLedgers = () =>
-        [
-            "ledger-company",
-            "ledger-person",
-            "ledger-voucher",
-            "bank-transactions",
-            "bank-unmatched",
-            "bank-reconciliation",
-            "bank-balance",
-        ].forEach((key) => void cache.invalidateQueries({ queryKey: [key] }));
+        AFFECTED_QUERIES.forEach(
+            (key) => void cache.invalidateQueries({ queryKey: [key] }),
+        );
     const remove = useMutation({
         mutationFn: () =>
             api(`/api/v1/ledgers/vouchers/${voucher!.id}`, {
@@ -841,6 +902,7 @@ function VoucherForm({
                 "person_classification_id",
                 "person_bank_account_id",
                 "party_bank_account_id",
+                "cash_account_id",
                 "payment_mode",
                 "amount",
                 "bank_comment",
@@ -1124,6 +1186,13 @@ function VoucherForm({
     );
 }
 
+/** Cash goes through a cash account, unless the line already names the bank it was put into or taken from. */
+function needsCashAccount(
+    line: Pick<FormLine, "payment_mode" | "person_bank_account_id">,
+): boolean {
+    return line.payment_mode === "cash" && line.person_bank_account_id === null;
+}
+
 function VoucherLineFields({
     index,
     count,
@@ -1151,6 +1220,7 @@ function VoucherLineFields({
         khatas: Record<number, SelectOption>;
         partyBanks: Record<number, string>;
         banks: Record<number, string>;
+        cashAccounts: Record<number, string>;
     };
     transfer: boolean;
     bankLocked: boolean;
@@ -1226,6 +1296,21 @@ function VoucherLineFields({
         banks.push({
             value: line.person_bank_account_id,
             label: known.banks[line.person_bank_account_id],
+        });
+    }
+    const cashAccounts: SelectOption[] = setup.cash_accounts.map((account) => ({
+        value: account.id,
+        label: account.name,
+        cells: [account.company_name],
+    }));
+    if (
+        line.cash_account_id !== null &&
+        !cashAccounts.some((item) => item.value === line.cash_account_id) &&
+        known.cashAccounts[line.cash_account_id]
+    ) {
+        cashAccounts.push({
+            value: line.cash_account_id,
+            label: known.cashAccounts[line.cash_account_id],
         });
     }
     const modes: SelectOption[] = setup.payment_modes.map((mode, at) => ({
@@ -1371,40 +1456,72 @@ function VoucherLineFields({
                     />
                     {error("amount")}
                 </div>
-                <div className="field">
-                    <label htmlFor={id("bank")}>
-                        Bank{" "}
-                        {line.payment_mode !== "cash" && (
-                            <span className="required">*</span>
+                {needsCashAccount(line) ? (
+                    <div className="field">
+                        <label htmlFor={id("cash-account")}>
+                            Cash Account <span className="required">*</span>
+                        </label>
+                        <OptionSelect
+                            id={id("cash-account")}
+                            label="Cash account"
+                            placeholder={
+                                cashAccounts.length
+                                    ? "Select the cash account"
+                                    : "No PKR cash account yet"
+                            }
+                            searchPlaceholder="Search cash accounts…"
+                            columns={["Cash Account", "Company"]}
+                            disabled={bankLocked || !cashAccounts.length}
+                            value={line.cash_account_id}
+                            options={cashAccounts}
+                            onChange={(next) =>
+                                onChange({ cash_account_id: next })
+                            }
+                        />
+                        {!cashAccounts.length && (
+                            <small className="field-hint">
+                                Add one first under Cash Accounts, such as Pindi
+                                Cash.
+                            </small>
                         )}
-                    </label>
-                    <OptionSelect
-                        id={id("bank")}
-                        label="Bank account"
-                        placeholder={
-                            line.payment_mode === "cash"
-                                ? "None for cash"
-                                : "Select the bank account"
-                        }
-                        searchPlaceholder="Search bank accounts…"
-                        columns={[
-                            "Account",
-                            "Holder",
-                            "Account No.",
-                            "Bank",
-                            "Branch",
-                        ]}
-                        disabled={bankLocked}
-                        clearable={!bankLocked}
-                        value={line.person_bank_account_id}
-                        options={banks}
-                        onChange={(next) =>
-                            onChange({ person_bank_account_id: next })
-                        }
-                    />
-                    {error("person_bank_account_id")}
-                    {error("bank_statement_line_id")}
-                </div>
+                        {error("cash_account_id")}
+                    </div>
+                ) : (
+                    <div className="field">
+                        <label htmlFor={id("bank")}>
+                            Bank{" "}
+                            {line.payment_mode !== "cash" && (
+                                <span className="required">*</span>
+                            )}
+                        </label>
+                        <OptionSelect
+                            id={id("bank")}
+                            label="Bank account"
+                            placeholder={
+                                line.payment_mode === "cash"
+                                    ? "None for cash"
+                                    : "Select the bank account"
+                            }
+                            searchPlaceholder="Search bank accounts…"
+                            columns={[
+                                "Account",
+                                "Holder",
+                                "Account No.",
+                                "Bank",
+                                "Branch",
+                            ]}
+                            disabled={bankLocked}
+                            clearable={!bankLocked}
+                            value={line.person_bank_account_id}
+                            options={banks}
+                            onChange={(next) =>
+                                onChange({ person_bank_account_id: next })
+                            }
+                        />
+                        {error("person_bank_account_id")}
+                        {error("bank_statement_line_id")}
+                    </div>
+                )}
                 <div className="field">
                     <label htmlFor={id("party-bank")}>Party&apos;s Bank</label>
                     <OptionSelect

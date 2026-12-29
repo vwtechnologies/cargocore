@@ -34,7 +34,7 @@ class LedgerController extends Controller
     protected const ENTRY_RELATIONS = [
         'sender:id,name', 'receiver:id,name', 'creator:id,name', 'businessRole.businessType:id,name',
         'bankAccount:id,person_id,account_title,account_number,bank_branch_id', 'bankAccount.branch:id,bank_id', 'bankAccount.branch.bank:id,name',
-        'partyBankAccount:id,account_title,account_number,bank_branch_id', 'partyBankAccount.branch:id,bank_id', 'partyBankAccount.branch.bank:id,name',
+        'cashAccount:id,name', 'partyBankAccount:id,account_title,account_number,bank_branch_id', 'partyBankAccount.branch:id,bank_id', 'partyBankAccount.branch.bank:id,name',
     ];
 
     /**
@@ -233,7 +233,7 @@ class LedgerController extends Controller
     }
 
     /**
-     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, particulars: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
+     * @return array{id: int, transaction_date: string, value_date: null, entry_type: string, entry_type_label: string, description: string, particulars: string, reference: null, debit: ?string, credit: ?string, party_name: ?string, sender_name: ?string, receiver_name: ?string, amount: string, payment_mode: string, payment_mode_label: string, bank_account_title: ?string, bank_name: ?string, cash_account_name: ?string, party_bank_account_title: ?string, party_bank_name: ?string, notes: ?string, bank_comment: ?string, voucher_id: ?int, on_statement: bool, business_role_name: ?string, entered_by: ?string, entered_at: ?string}
      */
     protected function entrySummary(LedgerEntry $entry): array
     {
@@ -261,7 +261,7 @@ class LedgerController extends Controller
             'value_date' => null,
             'entry_type' => $received ? 'credit' : 'debit',
             'entry_type_label' => LedgerEntry::LEDGER_TYPES[$received ? 'credit' : 'debit'],
-            'description' => implode(' · ', array_filter([$particulars, $transfer ? 'Own account transfer' : $mode, $account, $entry->notes])),
+            'description' => implode(' · ', array_filter([$particulars, $transfer ? 'Own account transfer' : $mode, $account, $entry->cashAccount?->name, $entry->notes])),
             'particulars' => $particulars,
             'reference' => null,
             'debit' => $received ? null : $amount,
@@ -274,6 +274,7 @@ class LedgerController extends Controller
             'payment_mode_label' => $mode,
             'bank_account_title' => $account,
             'bank_name' => $entry->bankAccount?->branch?->bank?->name,
+            'cash_account_name' => $entry->cashAccount?->name,
             'party_bank_account_title' => $partyAccount,
             'party_bank_name' => $entry->partyBankAccount?->branch?->bank?->name,
             'notes' => $entry->notes,

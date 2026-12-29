@@ -109,7 +109,18 @@ export function ModulePage() {
             <SectionHeader
                 title={id && record ? recordLabel(record) : definition.label}
                 icon={<Layers3 size={22} />}
-                backTo={id ? `/${entity}` : "/"}
+                backTo={
+                    id
+                        ? `/${entity}`
+                        : [
+                                "cash-accounts",
+                                "cash-entries",
+                                "expense-categories",
+                            ].includes(entity) &&
+                            session.permissions.includes("cash-accounts.view")
+                          ? "/cash"
+                          : "/"
+                }
             />
             {!id ? (
                 <>

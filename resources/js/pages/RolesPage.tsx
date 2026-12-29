@@ -69,6 +69,8 @@ const groups = [
             ["bank-statements", "Bank Statements"],
             ["ledgers", "Ledger Entries"],
             ["cheques", "Cheques"],
+            ["cash-accounts", "Cash Accounts & Expense Categories"],
+            ["cash-entries", "Cash Entries"],
             ["documents", "Person Documents, Pictures & Signatures"],
             ["business-types", "Business Roles"],
         ],

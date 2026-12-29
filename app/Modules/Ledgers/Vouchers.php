@@ -3,6 +3,7 @@
 namespace App\Modules\Ledgers;
 
 use App\Models\BankStatementLine;
+use App\Models\CashAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerVoucher;
 use App\Models\Person;
@@ -28,6 +29,7 @@ use Illuminate\Validation\Rule;
  *   is for the first line's party.
  * - A line through a bank is linked to the unassigned statement row it matches, so the row moves into the ledger.
  *   With the bank side combined, lines added to an entry already linked to a row share that row.
+ * - A cash payment names the cash account it went into or came out of, so it moves that account's Cash in Hand.
  * - On a closed or backdated date, new money must match an unassigned bank statement row. Moving the same money
  *   between parties or accounts on that date is still allowed.
  * - A transfer moves money between two bank accounts of the same holder. Each line posts two entries to the
@@ -41,7 +43,7 @@ class Vouchers
     public const MAX_LINES = 50;
 
     private const LINE_FIELDS = [
-        'party_person_id', 'person_classification_id', 'person_bank_account_id', 'party_bank_account_id', 'payment_mode',
+        'party_person_id', 'person_classification_id', 'person_bank_account_id', 'party_bank_account_id', 'cash_account_id', 'payment_mode',
         'amount', 'bank_comment', 'party_comment', 'bank_statement_line_id', 'party_statement_line_id',
     ];
 
@@ -63,6 +65,7 @@ class Vouchers
             'lines.*.person_classification_id' => ['required', 'integer', 'min:1'],
             'lines.*.person_bank_account_id' => ['nullable', 'integer', 'min:1'],
             'lines.*.party_bank_account_id' => ['nullable', 'integer', 'min:1'],
+            'lines.*.cash_account_id' => ['nullable', 'integer', 'min:1'],
             'lines.*.payment_mode' => ['required', 'string', Rule::in(array_keys(LedgerEntry::PAYMENT_MODES))],
             'lines.*.amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:99999999999.99'],
             'lines.*.bank_comment' => ['nullable', 'string', 'max:1000'],
@@ -226,6 +229,7 @@ class Vouchers
         if ($line['payment_mode'] !== 'cash' && $bank === null && $partyBank === null) {
             DomainRules::fail($field('person_bank_account_id'), 'Select the bank for a bank transfer, cheque or card payment.');
         }
+        $cash = $line['payment_mode'] === 'cash' && $bank === null && $partyBank === null ? self::cashAccount($user, $index, $line, $before) : null;
 
         $other = $bank?->person_id;
         if ($other === null && $before !== null && $before->person_bank_account_id === null) {
@@ -247,6 +251,7 @@ class Vouchers
                 'person_classification_id' => $role->id,
                 'person_bank_account_id' => $bank?->id,
                 'party_bank_account_id' => $partyBank?->id,
+                'cash_account_id' => $cash?->id,
                 'payment_mode' => $line['payment_mode'],
                 'amount' => AccountBalance::amount(AccountBalance::cents($line['amount'])),
                 'bank_comment' => self::text($line['bank_comment'] ?? null),
@@ -327,6 +332,7 @@ class Vouchers
                 'person_classification_id' => $role->id,
                 'person_bank_account_id' => $from->id,
                 'party_bank_account_id' => $to->id,
+                'cash_account_id' => null,
                 'payment_mode' => 'bank',
                 'amount' => AccountBalance::amount(AccountBalance::cents($line['amount'])),
                 'bank_comment' => self::text($line['bank_comment'] ?? null),
@@ -335,6 +341,36 @@ class Vouchers
                 'party_statement_line_id' => empty($line['party_statement_line_id']) ? null : (int) $line['party_statement_line_id'],
             ],
         ];
+    }
+
+    /**
+     * The cash account a cash line moves. Ledgers are in PKR, so it must be a PKR one. Cash lines saved before there
+     * were cash accounts can stay without one, and then don't count in any cash account.
+     *
+     * @param  array<string, mixed>  $line
+     */
+    private static function cashAccount(User $user, int $index, array $line, ?LedgerEntry $before): ?CashAccount
+    {
+        $field = "lines.{$index}.cash_account_id";
+        if (empty($line['cash_account_id'])) {
+            if ($before !== null && self::isCashWithoutAccount($before)) {
+                return null;
+            }
+            DomainRules::fail($field, 'Select the cash account.');
+        }
+        $id = (int) $line['cash_account_id'];
+        $kept = $before !== null && (int) $before->cash_account_id === $id;
+        $account = ($kept ? Access::query('cash-accounts', $user) : VisibleRecords::apply(Access::query('cash-accounts', $user), 'cash-accounts'))->find($id);
+        if ($account === null || $account->currency !== 'PKR') {
+            DomainRules::fail($field, 'Select an active PKR cash account.');
+        }
+
+        return $account;
+    }
+
+    private static function isCashWithoutAccount(LedgerEntry $entry): bool
+    {
+        return $entry->payment_mode === 'cash' && $entry->cash_account_id === null && $entry->person_bank_account_id === null && $entry->party_bank_account_id === null;
     }
 
     private static function account(User $user, int $id, bool $kept): ?PersonBankAccount
@@ -465,7 +501,8 @@ class Vouchers
 
     /**
      * On a closed or backdated date only money that matches the bank statement can be added. Splitting or moving
-     * money already entered on that date is fine as long as the totals through each bank stay the same.
+     * money already entered on that date is fine as long as the totals through each bank and cash account stay the
+     * same. Naming the cash account of an old cash line that had none is also allowed.
      *
      * @param  array<string, mixed>  $data
      * @param  list<array<string, mixed>>  $lines
@@ -485,15 +522,18 @@ class Vouchers
         $totals = function (iterable $entries): array {
             $sums = [];
             foreach ($entries as $entry) {
-                $key = ($entry['person_bank_account_id'] ?? 0).'|'.($entry['party_bank_account_id'] ?? 0);
+                $key = ($entry['person_bank_account_id'] ?? 0).'|'.($entry['party_bank_account_id'] ?? 0).'|'.($entry['cash_account_id'] ?? 0);
                 $sums[$key] = ($sums[$key] ?? 0) + AccountBalance::cents($entry['amount']);
             }
             ksort($sums);
 
             return $sums;
         };
+        $after = array_map(fn (array $line): array => $line['before'] !== null && self::isCashWithoutAccount($line['before'])
+            ? [...$line['values'], 'cash_account_id' => null]
+            : $line['values'], $lines);
         $unchanged = $voucher !== null && $voucher->direction === $data['direction']
-            && $totals($previous->map(fn (LedgerEntry $entry): array => $entry->only(['person_bank_account_id', 'party_bank_account_id', 'amount']))) === $totals(array_column($lines, 'values'));
+            && $totals($previous->map(fn (LedgerEntry $entry): array => $entry->only(['person_bank_account_id', 'party_bank_account_id', 'cash_account_id', 'amount']))) === $totals($after);
         if ($unchanged) {
             return;
         }
@@ -528,7 +568,7 @@ class Vouchers
             'combine_bank' => (bool) $voucher->combine_bank,
             'combine_party' => (bool) $voucher->combine_party,
             'lines' => array_map(fn (LedgerEntry $entry): array => $entry->only([
-                'id', 'sender_person_id', 'receiver_person_id', 'company_id', 'person_classification_id', 'person_bank_account_id', 'party_bank_account_id',
+                'id', 'sender_person_id', 'receiver_person_id', 'company_id', 'person_classification_id', 'person_bank_account_id', 'party_bank_account_id', 'cash_account_id',
                 'payment_mode', 'amount', 'bank_comment', 'notes', 'bank_statement_line_id', 'party_statement_line_id',
             ]), $entries),
         ];
@@ -557,6 +597,7 @@ class Vouchers
                 'person_classification_id' => $line['person_classification_id'],
                 'person_bank_account_id' => $line['person_bank_account_id'],
                 'party_bank_account_id' => $line['party_bank_account_id'],
+                'cash_account_id' => $line['cash_account_id'] ?? null,
                 'payment_mode' => $line['payment_mode'],
                 'amount' => $line['amount'],
                 'bank_comment' => $line['bank_comment'],
@@ -578,7 +619,7 @@ class Vouchers
             'creator:id,name', 'editor:id,name',
             'entries.sender:id,name', 'entries.receiver:id,name', 'entries.company:id,code,name', 'entries.businessRole.businessType:id,name',
             'entries.bankAccount.branch.bank:id,name,short_name', 'entries.partyBankAccount.branch.bank:id,name,short_name',
-            'entries.bankStatementLine', 'entries.partyStatementLine',
+            'entries.bankStatementLine', 'entries.partyStatementLine', 'entries.cashAccount:id,name',
         ]);
         $canSeeStatements = $user->permits('bank-statements.view');
         $entries = collect(self::formEntries($voucher->entries->all()));
@@ -621,6 +662,8 @@ class Vouchers
                 'bank_label' => self::accountLabel($entry->bankAccount),
                 'party_bank_account_id' => $entry->party_bank_account_id,
                 'party_bank_label' => self::accountLabel($entry->partyBankAccount),
+                'cash_account_id' => $entry->cash_account_id,
+                'cash_account_name' => $entry->cashAccount?->name,
                 'payment_mode' => $entry->payment_mode,
                 'amount' => AccountBalance::amount(AccountBalance::cents($entry->amount)),
                 'bank_comment' => $entry->bank_comment,

@@ -326,5 +326,28 @@ Generated from EntityRegistry. Internal numeric IDs and immutable business codes
 | Cheques | Description | `cheques.description` | textarea |
 | Cheques | Display sequence | `cheques.display_sequence` | number |
 | Cheques | Generated business code | `cheques.code` | Read-only header |
+| Cash accounts | Cash account name | `cash_accounts.name` | text |
+| Cash accounts | Company | `cash_accounts.company_id` | reference |
+| Cash accounts | City | `cash_accounts.city_id` | reference |
+| Cash accounts | Currency | `cash_accounts.currency` | combobox |
+| Cash accounts | Opening balance | `cash_accounts.opening_balance` | money |
+| Cash accounts | Notes | `cash_accounts.notes` | textarea |
+| Cash accounts | Status | `cash_accounts.status` | boolean |
+| Cash accounts | Display sequence | `cash_accounts.display_sequence` | number |
+| Cash accounts | Generated business code | `cash_accounts.code` | Read-only header |
+| Expense categories | Name | `expense_categories.name` | text |
+| Expense categories | Status | `expense_categories.status` | boolean |
+| Expense categories | Generated business code | `expense_categories.code` | Read-only header |
+| Cash entries | Date | `cash_entries.entry_date` | date |
+| Cash entries | Entry type | `cash_entries.type` | combobox |
+| Cash entries | Cash account | `cash_entries.cash_account_id` | reference |
+| Cash entries | To cash account | `cash_entries.to_cash_account_id` | reference |
+| Cash entries | Person | `cash_entries.person_id` | reference |
+| Cash entries | Bank account | `cash_entries.person_bank_account_id` | reference |
+| Cash entries | Expense category | `cash_entries.expense_category_id` | reference |
+| Cash entries | Amount | `cash_entries.amount` | money |
+| Cash entries | Amount received | `cash_entries.to_amount` | money |
+| Cash entries | Notes | `cash_entries.notes` | textarea |
+| Cash entries | Generated business code | `cash_entries.code` | Read-only header |
 
 Additional dedicated sections: employee_profiles.salary (PKR), employee_profile_type (multiple employee types); documents (kind, document_type, document_number, expires_on, private file metadata) for profile/signature/identification upload/view/replace; users (username, password hash, role, active status, person link), company_user and permission_role. These fields are exposed through dedicated person/administration screens. Officer name comes from the selected person's name; account country/city/bank come from its branch. Marka codes are shared masters; person_markas links multiple codes to each person without duplicating master records.

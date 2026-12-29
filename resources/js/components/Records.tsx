@@ -31,14 +31,7 @@ import {
     X,
 } from "./icons";
 import { toast } from "../lib/toast";
-import {
-    api,
-    managementApi,
-    display,
-    endpoint,
-    money,
-    params,
-} from "../lib/api";
+import { api, managementApi, display, endpoint, params } from "../lib/api";
 import { useDirty } from "../lib/dirty";
 import { useRecordShortcuts } from "../lib/record-shortcuts";
 import { useSession } from "../lib/session";
@@ -60,6 +53,7 @@ import {
     useDebounced,
 } from "./ui";
 import { BankAccountSummary } from "./BankAccountSummary";
+import { moneyIn } from "../lib/cash";
 import { hiddenKeys } from "../lib/fieldAccess";
 const columnsByEntity: Record<string, string[]> = {
     companies: ["name", "code", "short_name", "status"],
@@ -89,6 +83,24 @@ const columnsByEntity: Record<string, string[]> = {
         "company_name",
         "status",
     ],
+    "cash-accounts": [
+        "name",
+        "company_name",
+        "city_name",
+        "currency",
+        "opening_balance",
+        "status",
+    ],
+    "cash-entries": [
+        "entry_date",
+        "type",
+        "cash_account_name",
+        "person_name",
+        "expense_category_name",
+        "amount",
+        "notes",
+        "entered_by",
+    ],
     associations: ["company_name", "status"],
     classifications: ["business_type_name", "opening_balance", "status"],
     "person-markas": ["marka_code", "marka_description", "status"],
@@ -101,10 +113,15 @@ const extraLabels: Record<string, string> = {
     bank_name: "Bank",
     company_name: "Company",
     business_type_name: "Business role",
+    cash_account_name: "Cash account",
+    expense_category_name: "Expense category",
+    entered_by: "Entered by",
 };
 export function recordLabel(record: RecordData) {
+    // A cash entry has no name of its own, so it goes by its kind, such as "Amanat Given".
     return String(
-        record.name ??
+        (record.cash_account_id ? record.type : undefined) ??
+            record.name ??
             record.account_title ??
             record.company_name ??
             record.business_type_name ??
@@ -189,10 +206,21 @@ export function RecordGrid({
     const [page, setPage] = useState(Number(initial("page", "1")) || 1);
     const [status, setStatus] = useState(initial("status", ""));
     const hasSequence = !!definition.fields.display_sequence;
+    const hasStatus = !!definition.fields.status;
+    const isCashEntries = entity === "cash-entries";
     const [sort, setSort] = useState(
-        initial("sort", hasSequence ? "display_sequence" : "id"),
+        initial(
+            "sort",
+            hasSequence
+                ? "display_sequence"
+                : isCashEntries
+                  ? "entry_date"
+                  : "id",
+        ),
     );
-    const [direction, setDirection] = useState(initial("direction", "asc"));
+    const [direction, setDirection] = useState(
+        initial("direction", isCashEntries ? "desc" : "asc"),
+    );
     const [creating, setCreating] = useState(false);
     const shortcutScope = useRef<HTMLElement>(null);
     const [dirty, setDirty] = useState(false);
@@ -250,9 +278,11 @@ export function RecordGrid({
                     key === "display_sequence" && entity !== "countries"
                         ? "#"
                         : titleCaseLabel(
-                              definition.fields[key]?.label ??
-                                  extraLabels[key] ??
-                                  key,
+                              isCashEntries && key === "person_name"
+                                  ? "Person"
+                                  : (definition.fields[key]?.label ??
+                                        extraLabels[key] ??
+                                        key),
                           ),
                 cell: ({ row }) =>
                     key === "status" ? (
@@ -266,8 +296,9 @@ export function RecordGrid({
                         ) : (
                             "—"
                         )
-                    ) : key === "opening_balance" ? (
-                        money(row.original[key])
+                    ) : definition.fields[key]?.type === "money" ||
+                      key === "opening_balance" ? (
+                        moneyIn(row.original.currency, row.original[key])
                     ) : key === "name" ? (
                         <div className="name-cell">
                             <span
@@ -360,18 +391,20 @@ export function RecordGrid({
                             }}
                         />
                     </div>
-                    <select
-                        aria-label="Filter status"
-                        value={status}
-                        onChange={(event) => {
-                            setStatus(event.target.value);
-                            setPage(1);
-                        }}
-                    >
-                        <option value="">All statuses</option>
-                        <option value="1">Active</option>
-                        <option value="0">Inactive</option>
-                    </select>
+                    {hasStatus && (
+                        <select
+                            aria-label="Filter status"
+                            value={status}
+                            onChange={(event) => {
+                                setStatus(event.target.value);
+                                setPage(1);
+                            }}
+                        >
+                            <option value="">All statuses</option>
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    )}
                     {!title && definition.capabilities.create && (
                         <PageActions sticky={!parent}>
                             <button
@@ -635,7 +668,9 @@ export function RecordDetails({
                                     Default
                                 </span>
                             )}
-                            <Badge active={record.status} />
+                            {!!definition.fields.status && (
+                                <Badge active={record.status} />
+                            )}
                             {editing && (
                                 <>
                                     <button
@@ -707,8 +742,12 @@ export function RecordDetails({
                     <dl className="detail-grid">
                         {Object.entries(definition.fields)
                             .filter(
-                                ([key, f]) =>
-                                    key !== "status" && key !== "is_default",
+                                ([key]) =>
+                                    key !== "status" &&
+                                    key !== "is_default" &&
+                                    // A cash entry only has the details of its own kind.
+                                    (entity !== "cash-entries" ||
+                                        record[key] !== null),
                             )
                             .map(([key, field]) => (
                                 <div
@@ -750,7 +789,10 @@ export function RecordDetails({
                                                       : null,
                                               )
                                             : field.type === "money"
-                                              ? money(record[key])
+                                              ? moneyIn(
+                                                    record.currency,
+                                                    record[key],
+                                                )
                                               : field.type === "list"
                                                 ? Array.isArray(record[key])
                                                     ? (
