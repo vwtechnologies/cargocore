@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { nextFieldOnEnter } from "../lib/enter-key";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ExportCsvButton } from "../components/ExportCsvButton";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -572,10 +573,10 @@ export function CompaniesPage() {
             (el) => el.offsetParent !== null && !el.hasAttribute("disabled"),
         );
 
-        const currentIndex = fields.indexOf(target);
-        if (currentIndex !== -1 && currentIndex + 1 < fields.length) {
+        const next = nextFieldOnEnter(fields, target);
+        if (next) {
             e.preventDefault();
-            fields[currentIndex + 1].focus();
+            next.focus();
         }
     };
 

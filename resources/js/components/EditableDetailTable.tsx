@@ -98,6 +98,10 @@ export function EditableDetailTable<T extends object>({
                 !!fieldEntity &&
                 fieldAccess(session.fields, fieldEntity, column.key) === "read",
         }));
+    /** Where a row starts being edited: its first real field, never the display sequence. */
+    const firstColumn =
+        columns.find((column) => column.key !== "display_sequence")?.key ??
+        columns[0].key;
     const cache = useQueryClient();
     const [conflicts, setConflicts] = useState<Record<string, boolean>>({});
     const [drafts, setDrafts] = useState<Record<string, Draft<T>>>({});
@@ -133,7 +137,12 @@ export function EditableDetailTable<T extends object>({
         },
         onEdit: () => {
             if (shortcutRecord) {
-                activate(shortcutRecord, active?.column);
+                activate(
+                    shortcutRecord,
+                    active?.column === "display_sequence"
+                        ? undefined
+                        : active?.column,
+                );
                 setFocusRevision((value) => value + 1);
             }
         },
@@ -142,7 +151,7 @@ export function EditableDetailTable<T extends object>({
         },
     });
 
-    function activate(record?: RecordData, column: string = columns[0].key) {
+    function activate(record?: RecordData, column: string = firstColumn) {
         if (saving) return;
         if (disabled || (record ? !canUpdate : !canCreate)) {
             if (record) {
@@ -172,7 +181,7 @@ export function EditableDetailTable<T extends object>({
      * Selects a row without editing it. A row that still holds unsaved changes reopens for editing instead, so
      * those changes stay in front of the user.
      */
-    function select(record?: RecordData, column: string = columns[0].key) {
+    function select(record?: RecordData, column: string = firstColumn) {
         if (saving) return;
         const key = record ? String(record.id) : "new";
         if (draftsRef.current[key]) {
@@ -193,7 +202,7 @@ export function EditableDetailTable<T extends object>({
             setActive((current) =>
                 current?.key === key
                     ? rows[0]
-                        ? { key: String(rows[0].id), column: columns[0].key }
+                        ? { key: String(rows[0].id), column: firstColumn }
                         : null
                     : current,
             );
@@ -351,11 +360,14 @@ export function EditableDetailTable<T extends object>({
             const index = columns.findIndex(
                 (column) => column.key === active.column,
             );
-            if (index < columns.length - 1) {
+            const next = columns
+                .slice(index + 1)
+                .find((column) => column.key !== "display_sequence");
+            if (next) {
                 const record =
                     draftsRef.current[active.key]?.record ??
                     rows.find((record) => String(record.id) === active.key);
-                activate(record, columns[index + 1].key);
+                activate(record, next.key);
             } else {
                 tableRef.current
                     ?.querySelector<HTMLButtonElement>(
@@ -619,7 +631,14 @@ export function EditableDetailTable<T extends object>({
                                 aria-disabled={
                                     !canCreate || disabled || saving !== null
                                 }
-                                onClick={() => activate(undefined, column.key)}
+                                onClick={() =>
+                                    activate(
+                                        undefined,
+                                        column.key === "display_sequence"
+                                            ? undefined
+                                            : column.key,
+                                    )
+                                }
                             >
                                 <button
                                     type="button"

@@ -10406,6 +10406,10 @@ fieldset.field {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
+.cheque-presented {
+    display: block;
+    color: var(--danger);
+}
 .cheque-split-status {
     font-size: var(--text-xs);
     font-weight: 600;

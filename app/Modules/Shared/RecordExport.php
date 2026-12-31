@@ -113,6 +113,12 @@ class RecordExport
         return array_map(fn (array $fields): array => array_map(fn (string $field): string => "$entity.$field", $fields), $columns);
     }
 
+    /** A CNIC with its dashes, as it is shown on screen. */
+    private static function cnic(?string $cnic): ?string
+    {
+        return $cnic === null ? null : preg_replace('/^(\d{5})(\d{7})(\d)$/', '$1-$2-$3', $cnic);
+    }
+
     private static function status(Model $record, string $key = 'status'): string
     {
         return $record->getAttribute($key) ? 'Active' : 'Inactive';
@@ -198,7 +204,7 @@ class RecordExport
                 $account->account_title, $account->short_title, $account->account_number, $account->iban, $account->account_type, $account->currency,
                 $account->branch?->bank?->name, $account->branch?->name, $account->branch?->city?->name, $account->branch?->city?->country?->name,
                 implode(', ', array_values(array_filter($categories, fn (string $label, string $flag): bool => (bool) $account->getAttribute($flag), ARRAY_FILTER_USE_BOTH))),
-                $account->held_as, $account->person?->name, $account->secondPerson?->name, $account->thirdPerson?->name, $account->company?->name, $account->account_holder_name, $account->account_holder_cnic, $account->account_ntn, $account->father_name, $account->mother_name, $account->authorized_signatory_name, $account->authorized_signatory_cnic, $account->authorized_signatory_type, $account->second_signatory_name, $account->second_signatory_cnic, $account->second_signatory_type, $account->third_signatory_name, $account->third_signatory_cnic, $account->third_signatory_type, $account->signing_rule, $account->address, $account->mobile_number,
+                $account->held_as, $account->person?->name, $account->secondPerson?->name, $account->thirdPerson?->name, $account->company?->name, $account->account_holder_name, self::cnic($account->account_holder_cnic), $account->account_ntn, $account->father_name, $account->mother_name, $account->authorized_signatory_name, self::cnic($account->authorized_signatory_cnic), $account->authorized_signatory_type, $account->second_signatory_name, self::cnic($account->second_signatory_cnic), $account->second_signatory_type, $account->third_signatory_name, self::cnic($account->third_signatory_cnic), $account->third_signatory_type, $account->signing_rule, $account->address, $account->mobile_number,
                 $account->opening_balance_date, $account->opening_balance, self::status($account),
             ]],
         ];
@@ -331,7 +337,7 @@ class RecordExport
                 return [[
                     $party->code, $company['name'] ?? null, implode(', ', $party->party_types ?? []), $company['address'] ?? null, $company['country_name'] ?? null, $company['city_name'] ?? null, $company['postal_code'] ?? null,
                     $company['contact_number'] ?? null, $company['fax_number'] ?? null, $company['email'] ?? null, $company['ntn'] ?? null, $company['strn'] ?? null,
-                    $owner['name'] ?? null, $owner['cnic'] ?? null, $owner['passport_number'] ?? null, self::status($party),
+                    $owner['name'] ?? null, self::cnic($owner['cnic'] ?? null), $owner['passport_number'] ?? null, self::status($party),
                 ]];
             },
         ];
@@ -347,7 +353,7 @@ class RecordExport
             'columns' => self::prefixed('people', [[], ['name'], ['father_husband_name'], ['mother_name'], ['cnic'], ['passport_number'], ['date_of_birth'], ['gender'], ['ntn'], ['strn'], ['city_id', 'place'], ['is_employee'], ['status']]),
             'query' => Person::query()->with('city:id,name')->orderBy('name')->orderBy('id'),
             'rows' => fn (Person $person): array => [[
-                $person->code, $person->name, $person->father_husband_name, $person->mother_name, $person->cnic, $person->passport_number, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
+                $person->code, $person->name, $person->father_husband_name, $person->mother_name, self::cnic($person->cnic), $person->passport_number, $person->date_of_birth, $person->gender, $person->ntn, $person->strn,
                 $person->city?->name ?? $person->place, (bool) $person->is_employee, self::status($person),
             ]],
         ];

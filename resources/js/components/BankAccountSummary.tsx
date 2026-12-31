@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { formatCnic } from "../lib/cnic";
 import { display, money } from "../lib/api";
 import type { RecordData } from "../lib/types";
 import {
@@ -202,7 +203,7 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                 ["Account Holder Name", display(record.account_holder_name)],
                 [
                     "Account Holder CNIC / NIC",
-                    display(record.account_holder_cnic),
+                    display(formatCnic(record.account_holder_cnic)),
                     "code-value",
                 ],
                 ["Account NTN", display(record.account_ntn), "code-value"],
@@ -221,7 +222,9 @@ export function BankAccountSummary({ record }: { record: RecordData }) {
                     ],
                     [
                         `Account Holder Signatory${number} CNIC`,
-                        display(record[`${signatory}_signatory_cnic`]),
+                        display(
+                            formatCnic(record[`${signatory}_signatory_cnic`]),
+                        ),
                         "code-value",
                     ],
                     [

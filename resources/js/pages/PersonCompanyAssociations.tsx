@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo, useState } from "react";
+import { formatCnic } from "../lib/cnic";
 import {
     useMutation,
     useQuery,
@@ -562,7 +563,9 @@ function RolePeople({ company, role }: { company: number; role: number }) {
                                     <tr key={person.id}>
                                         <td>{person.name}</td>
                                         <td>{person.code}</td>
-                                        <td>{String(person.cnic ?? "—")}</td>
+                                        <td>
+                                            {formatCnic(person.cnic) || "—"}
+                                        </td>
                                     </tr>
                                 ))}
                                 {!query.data.data.length && (

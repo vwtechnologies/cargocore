@@ -140,7 +140,7 @@ class ChequeTest extends ErpTestCase
         $cheque = $this->enter();
         $this->assertStringStartsWith('CHQ-', $cheque['code']);
         $this->assertSame(['in_hand', 'In Hand', '2026-12-18', 'HBL', 'Nasir Traders · 0011223344 · HBL'], [$cheque['stage'], $cheque['stage_label'], substr($cheque['received_on'], 0, 10), $cheque['bank_name'], $cheque['cheque_account_label']]);
-        $this->assertSame(['deposit', 'return', 'cancel'], $cheque['actions']);
+        $this->assertSame(['present', 'deposit', 'return', 'cancel'], $cheque['actions']);
         $this->assertSame('2027-06-18', $cheque['expires_on']);
 
         $this->postJson('/api/v1/cheques', $this->input())->assertUnprocessable()->assertJsonValidationErrors(['cheque_number' => "already entered ({$cheque['code']})"]);
@@ -250,11 +250,65 @@ class ChequeTest extends ErpTestCase
         $received = $this->enter();
         $deposited = $this->step($received, 'deposit', ['deposit_account_id' => $this->ourUbl->id])->json('data');
         $bounced = $this->step($deposited, 'bounce', ['note' => 'Insufficient funds'])->assertOk()
-            ->assertJsonPath('data.stage', 'bounced')->assertJsonPath('data.stage_note', 'Insufficient funds')->assertJsonPath('data.actions', ['deposit', 'return', 'cancel'])->json('data');
+            ->assertJsonPath('data.stage', 'bounced')->assertJsonPath('data.stage_note', 'Insufficient funds')->assertJsonPath('data.actions', ['present', 'deposit', 'return', 'cancel'])->json('data');
         $returned = $this->step($bounced, 'return')->assertOk()->assertJsonPath('data.stage', 'returned')->json('data');
         $bounced = $this->step($returned, 'undo')->assertOk()->assertJsonPath('data.stage', 'bounced')->json('data');
         $this->step($bounced, 'deposit', ['deposit_account_id' => $this->ourHbl->id])->assertOk()->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Online');
         $this->step($bounced, 'teleport')->assertNotFound();
+    }
+
+    public function test_a_received_cheque_the_bank_refuses_stays_with_us_with_every_attempt_kept_until_it_is_accepted(): void
+    {
+        $this->administrator();
+        $this->books();
+        $cheque = $this->enter();
+        $refused = ['deposit_account_id' => $this->ourUbl->id, 'result' => 'Refused'];
+        $this->step($cheque, 'present')->assertUnprocessable()->assertJsonValidationErrors('result');
+        $this->step($cheque, 'present', ['result' => 'Refused', 'reason' => 'No Funds'])->assertUnprocessable()->assertJsonValidationErrors('deposit_account_id');
+        $this->step($cheque, 'present', [...$refused, 'deposit_account_id' => $this->partyAccount->id, 'reason' => 'No Funds'])->assertUnprocessable()->assertJsonValidationErrors('deposit_account_id');
+        $this->step($cheque, 'present', $refused)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->step($cheque, 'present', [...$refused, 'reason' => 'Bad weather'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->step($cheque, 'present', [...$refused, 'reason' => 'Other'])->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->assertNull(Cheque::find($cheque['id'])->presentations);
+
+        $first = $this->step($cheque, 'present', [...$refused, 'reason' => 'No Funds'])->assertOk()
+            ->assertJsonPath('data.stage', 'in_hand')->assertJsonPath('data.deposit_account_id', null)->assertJsonPath('data.last_refusal', 'No Funds')
+            ->assertJsonPath('data.actions', ['present', 'deposit', 'return', 'cancel', 'undo'])->json('data');
+        $event = AuditEvent::where('entity', 'cheques')->latest('id')->firstOrFail();
+        $this->getJson("/api/v1/audit/{$event->id}")->assertOk()->assertJsonPath('data.revert.available', false)
+            ->assertJsonPath('data.revert.reason', 'This recorded the cheque being presented at the bank. Use Undo on the cheque instead.');
+        $this->putJson("/api/v1/cheques/{$cheque['id']}", $this->input(['direction' => 'Issued', 'person_bank_account_id' => $this->ourHbl->id, 'version' => $first['version']]))
+            ->assertUnprocessable()->assertJsonValidationErrors('direction');
+
+        $second = $this->step($first, 'present', [...$refused, 'reason' => 'Other', 'note' => 'Date overwritten'])->assertOk()
+            ->assertJsonPath('data.presentation_count', 2)->assertJsonPath('data.last_refusal', 'Other')->assertJsonPath('data.presentation_lines.1.note', 'Date overwritten')->json('data');
+        $this->getJson('/api/v1/cheques?view=waiting')->assertOk()->assertJsonPath('data.0.presentation_count', 2)->assertJsonPath('data.0.last_refusal', 'Other');
+        $undone = $this->step($second, 'undo')->assertOk()->assertJsonPath('data.stage', 'in_hand')->assertJsonPath('data.presentation_count', 1)->assertJsonPath('data.last_refusal', 'No Funds')->json('data');
+
+        $deposited = $this->step($undone, 'present', ['deposit_account_id' => $this->ourUbl->id, 'result' => 'Deposited'])->assertOk()
+            ->assertJsonPath('data.stage', 'deposited')->assertJsonPath('data.clearing_type', 'Clearing')->assertJsonPath('data.deposited_on', '2026-12-18')
+            ->assertJsonPath('data.last_refusal', null)->assertJsonPath('data.presentation_lines.1.result', 'Deposited')->json('data');
+        $this->assertStringContainsString('Our UBL', $deposited['presentation_lines'][1]['account_label']);
+        $this->assertSame(0, LedgerEntry::count());
+
+        $back = $this->step($deposited, 'undo')->assertOk()->assertJsonPath('data.stage', 'in_hand')->assertJsonPath('data.presentation_count', 1)->json('data');
+        $returned = $this->step($back, 'return')->assertOk()->assertJsonPath('data.last_refusal', null)->json('data');
+        $this->step($returned, 'undo')->assertOk()->assertJsonPath('data.stage', 'in_hand')->assertJsonPath('data.presentation_count', 1);
+    }
+
+    public function test_a_bounced_cheque_can_be_presented_again_and_a_refusal_waits_for_authorization(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->books();
+        $cheque = Cheque::factory()->create(['bank_id' => $this->hbl->id, 'country_id' => $this->country->id, 'party_person_id' => $this->party->id, 'person_classification_id' => $this->khata->id, 'stage' => 'bounced', 'deposited_on' => '2026-12-17', 'deposit_account_id' => $this->ourUbl->id])->refresh();
+        $payload = ['version' => $cheque->version, 'date' => '2026-12-18', 'deposit_account_id' => $this->ourUbl->id, 'result' => 'Refused', 'reason' => 'Signature Doesn\'t Match'];
+
+        $this->actingAs($this->operator(['cheques.view']))->postJson("/api/v1/cheques/{$cheque->id}/actions/present", $payload)->assertForbidden();
+        $id = $this->actingAs($this->operator(['cheques.view', 'cheques.update'], 'Cheque inputter', inputsAuthorized: false))
+            ->postJson("/api/v1/cheques/{$cheque->id}/actions/present", $payload)->assertStatus(202)->json('pending_change.id');
+        $this->assertNull($cheque->fresh()->presentations);
+        $this->actingAs($this->admin(['cheques.view', 'cheques.update', 'cheques.authorize_others']))->postJson("/api/v1/pending-changes/$id/authorize")->assertOk();
+        $this->assertSame(['bounced', 'Signature Doesn\'t Match'], [$cheque->fresh()->stage, $cheque->fresh()->presentations[0]['reason']]);
     }
 
     public function test_alerts_show_cheques_due_today_clearing_a_working_day_ahead_overdue_awaiting_clearing_and_expiring(): void

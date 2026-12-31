@@ -124,6 +124,38 @@ type SplitLine = {
 const splitLinesOf = (record: RecordData): SplitLine[] =>
     (record.split_lines as SplitLine[] | undefined) ?? [];
 
+/** One time a received cheque was taken to the bank. */
+type Presentation = {
+    date: string;
+    deposit_account_id: number;
+    result: "Deposited" | "Refused";
+    reason: string | null;
+    note: string | null;
+    account_label: string | null;
+};
+
+const presentationsOf = (record: RecordData): Presentation[] =>
+    (record.presentation_lines as Presentation[] | undefined) ?? [];
+
+/** How often the cheque was presented and why the bank last refused it, e.g. "Presented 2 times · No Funds". */
+export function presentedText(record: RecordData): string {
+    const count = Number(record.presentation_count ?? 0);
+    if (count === 0) return "";
+    return [
+        `Presented ${count} ${count === 1 ? "time" : "times"}`,
+        record.last_refusal,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+}
+
+/** What the bank can do with a presented cheque, and why it may refuse it. */
+const presentationResults = [
+    ["Deposited", "Accepted (deposited)"],
+    ["Refused", "Refused by the bank"],
+] as const;
+const refusalReasons = ["No Funds", "Signature Doesn't Match", "Other"];
+
 export function StageBadge({ record }: { record: RecordData }) {
     return (
         <span className={`cheque-stage ${String(record.stage)}`}>
@@ -151,6 +183,11 @@ const directoryColumns = [
         key: "stage",
         label: "Stage",
         render: (item: RecordData) => <StageBadge record={item} />,
+    },
+    {
+        key: "presentation_count",
+        label: "Presented",
+        render: (item: RecordData) => presentedText(item) || "—",
     },
 ];
 
@@ -394,6 +431,11 @@ export function ChequesPage() {
                             <span className="muted">
                                 {partyWithShares(item)}
                             </span>
+                            {!!item.last_refusal && (
+                                <small className="cheque-presented">
+                                    {presentedText(item)}
+                                </small>
+                            )}
                         </button>
                     ),
                 },
@@ -597,6 +639,7 @@ function ChequeCard({
     const [splitting, setSplitting] = useState(false);
     const actions = (record.actions as string[] | undefined) ?? [];
     const split = splitLinesOf(record);
+    const presentations = presentationsOf(record);
     const canSplit = canStep && record.stage !== "cleared";
     const splitLabel = split.length ? "Edit Split" : "Split Between Parties";
     const alerts = (record.alerts as string[] | undefined) ?? [];
@@ -747,6 +790,50 @@ function ChequeCard({
                     </table>
                 </section>
             )}
+            {presentations.length > 0 && (
+                <section
+                    className="cheque-split"
+                    aria-labelledby={`cheque-presented-${String(record.id)}`}
+                >
+                    <h3 id={`cheque-presented-${String(record.id)}`}>
+                        {presentedText(record)}
+                    </h3>
+                    <table className="cheque-split-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Date</th>
+                                <th>Our Account</th>
+                                <th>Result</th>
+                                <th>Reason</th>
+                                <th>Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {presentations.map((presentation, index) => (
+                                <tr key={index}>
+                                    <td>{index + 1}</td>
+                                    <td>{display(presentation.date)}</td>
+                                    <td>
+                                        {display(presentation.account_label)}
+                                    </td>
+                                    <td>
+                                        <span
+                                            className={`cheque-split-status ${presentation.result === "Refused" ? "over" : "done"}`}
+                                        >
+                                            {presentation.result}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {display(presentation.reason) || "—"}
+                                    </td>
+                                    <td>{display(presentation.note) || "—"}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
             {splitting && (
                 <ChequeSplitModal
                     record={record}
@@ -784,10 +871,14 @@ function ChequeStepModal({
     onDone: (record?: RecordData) => void;
 }) {
     const issued = record.direction === "Issued";
+    /** Presenting a cheque we received asks what the bank did with it. */
+    const presenting = action === "present" && !issued;
     const [StepIcon] = actionStyles[action] ?? [Check];
     const [date, setDate] = useState(today());
     const [note, setNote] = useState("");
     const [account, setAccount] = useState<unknown>(record.deposit_account_id);
+    const [result, setResult] = useState("");
+    const [reason, setReason] = useState("");
     const [statementLine, setStatementLine] = useState("");
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     const clearsInto = issued
@@ -815,7 +906,14 @@ function ChequeStepModal({
                         date: action === "undo" ? null : date,
                         note: note || null,
                         deposit_account_id:
-                            action === "deposit" ? account : undefined,
+                            action === "deposit" || presenting
+                                ? account
+                                : undefined,
+                        result: presenting ? result || null : undefined,
+                        reason:
+                            presenting && result === "Refused"
+                                ? reason || null
+                                : undefined,
                         bank_statement_line_id:
                             action === "clear" && statementLine
                                 ? Number(statementLine)
@@ -826,13 +924,15 @@ function ChequeStepModal({
         onSuccess: (response) => {
             const updated = response.data;
             toast.success(
-                action === "deposit" || action === "present"
-                    ? `Cheque ${action === "deposit" ? "deposited" : "presented"}${updated.clearing_type ? ` · ${String(updated.clearing_type)}` : ""}${updated.expected_on ? ` · money expected ${String(updated.expected_on)}` : ""}`
-                    : action === "clear"
-                      ? "Cheque cleared and posted to the khata"
-                      : action === "undo"
-                        ? "Last step undone"
-                        : `Cheque marked ${String(updated.stage_label).toLowerCase()}`,
+                presenting && updated.last_refusal
+                    ? `Refused by the bank · ${String(updated.last_refusal)}. The cheque can be presented again.`
+                    : action === "deposit" || action === "present"
+                      ? `Cheque ${action === "deposit" || presenting ? "deposited" : "presented"}${updated.clearing_type ? ` · ${String(updated.clearing_type)}` : ""}${updated.expected_on ? ` · money expected ${String(updated.expected_on)}` : ""}`
+                      : action === "clear"
+                        ? "Cheque cleared and posted to the khata"
+                        : action === "undo"
+                          ? "Last step undone"
+                          : `Cheque marked ${String(updated.stage_label).toLowerCase()}`,
             );
             onDone(updated);
         },
@@ -863,9 +963,11 @@ function ChequeStepModal({
             title={title}
             description={
                 action === "undo"
-                    ? record.stage === "cleared"
-                        ? "This removes the khata entry made when the cheque cleared and puts the cheque back to deposited."
-                        : "This puts the cheque back to the step before."
+                    ? record.last_refusal
+                        ? "This removes the last time the cheque was presented and refused. The cheque stays where it is."
+                        : record.stage === "cleared"
+                          ? "This removes the khata entry made when the cheque cleared and puts the cheque back to deposited."
+                          : "This puts the cheque back to the step before."
                     : action === "clear"
                       ? splitLinesOf(record).length
                           ? `Posts ${money(record.amount)} as ${issued ? "paid" : "received"}, split between ${splitLinesOf(
@@ -900,20 +1002,62 @@ function ChequeStepModal({
                         {fieldError("date")}
                     </div>
                 )}
-                {action === "deposit" && (
+                {(action === "deposit" || presenting) && (
                     <div className="field">
                         <label htmlFor="cheque-step-account">
-                            Deposit into (our account)
+                            {presenting
+                                ? "Presented for (our account)"
+                                : "Deposit into (our account)"}
                         </label>
                         <ReferenceSelect
                             id="cheque-step-account"
-                            label="Deposit into"
+                            label={
+                                presenting ? "Presented for" : "Deposit into"
+                            }
                             entity="bank-accounts"
                             value={account}
                             filters={{ is_our_account: 1 }}
                             onChange={setAccount}
                         />
                         {fieldError("deposit_account_id")}
+                    </div>
+                )}
+                {presenting && (
+                    <div className="field">
+                        <label htmlFor="cheque-step-result">Result</label>
+                        <select
+                            id="cheque-step-result"
+                            value={result}
+                            required
+                            onChange={(event) => setResult(event.target.value)}
+                        >
+                            <option value="">Select</option>
+                            {presentationResults.map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                        {fieldError("result")}
+                    </div>
+                )}
+                {presenting && result === "Refused" && (
+                    <div className="field">
+                        <label htmlFor="cheque-step-reason">Reason</label>
+                        <select
+                            id="cheque-step-reason"
+                            value={reason}
+                            required
+                            onChange={(event) => setReason(event.target.value)}
+                        >
+                            <option value="">Select</option>
+                            {refusalReasons.map((value) => (
+                                <option key={value} value={value}>
+                                    {value}
+                                </option>
+                            ))}
+                        </select>
+                        {fieldError("reason")}
                     </div>
                 )}
                 {action === "clear" && (
@@ -942,7 +1086,10 @@ function ChequeStepModal({
                         {fieldError("bank_statement_line_id")}
                     </div>
                 )}
-                {["bounce", "return", "stop", "cancel"].includes(action) && (
+                {(presenting ||
+                    ["bounce", "return", "stop", "cancel"].includes(
+                        action,
+                    )) && (
                     <div className="field">
                         <label htmlFor="cheque-step-note">
                             {action === "bounce" ? "Reason" : "Note"}
@@ -952,8 +1099,14 @@ function ChequeStepModal({
                             rows={2}
                             maxLength={1000}
                             value={note}
+                            required={
+                                presenting &&
+                                result === "Refused" &&
+                                reason === "Other"
+                            }
                             onChange={(event) => setNote(event.target.value)}
                         />
+                        {fieldError("note")}
                     </div>
                 )}
                 {fieldError("action")}

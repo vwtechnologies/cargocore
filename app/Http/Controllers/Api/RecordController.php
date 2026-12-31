@@ -155,7 +155,9 @@ class RecordController extends Controller
             $search = mb_substr($request->string('search')->toString(), 0, 200);
             $query->where(function (Builder $q) use ($fields, $search, $relatedSearch, $entity, $hidden) {
                 foreach (array_intersect($fields, ['name', 'code', 'description', 'cnic', 'email', 'phone', 'mobile', 'account_title', 'short_title', 'account_holder_name', 'iban', 'account_number', 'designation', 'label', 'title', 'number', 'address_line_1', 'address_line_2', 'postal_code', 'cheque_number']) as $field) {
-                    $q->orWhere($field, 'like', '%'.addcslashes($search, '%_\\').'%');
+                    /* A CNIC is kept as digits only, so it is found with or without its dashes. */
+                    $term = $field === 'cnic' && preg_match('/^[\d\s-]*\d[\d\s-]*$/', $search) === 1 ? preg_replace('/[\s-]+/', '', $search) : $search;
+                    $q->orWhere($field, 'like', '%'.addcslashes($term, '%_\\').'%');
                 }
                 foreach ($relatedSearch as $relation) {
                     $q->orWhereHas($relation, fn (Builder $related) => $related->where('name', 'like', '%'.addcslashes($search, '%_\\').'%'));

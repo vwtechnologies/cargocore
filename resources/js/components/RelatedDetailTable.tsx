@@ -1,4 +1,5 @@
 import { titleCaseLabel } from "../lib/labels";
+import { displayField, formatCnic, isCnicField, typeCnic } from "../lib/cnic";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
@@ -177,7 +178,7 @@ export function RelatedDetailTable({
                     onChange={() => {}}
                 />
             ) : (
-                display(value[key] || null)
+                displayField(key, value[key] || null)
             ),
         editor: (value, change) => {
             if (field.readonly)
@@ -196,7 +197,7 @@ export function RelatedDetailTable({
                                 onChange={() => {}}
                             />
                         ) : (
-                            display(value[key] || null)
+                            displayField(key, value[key] || null)
                         )}
                     </span>
                 );
@@ -307,10 +308,21 @@ export function RelatedDetailTable({
                     }
                     inputMode={field.type === "money" ? "decimal" : undefined}
                     required={field.required}
-                    maxLength={field.max}
+                    maxLength={isCnicField(key) ? 15 : field.max}
                     min={field.min}
-                    value={String(value[key] ?? "")}
-                    onChange={(event) => change(key, event.target.value)}
+                    value={
+                        isCnicField(key)
+                            ? formatCnic(value[key])
+                            : String(value[key] ?? "")
+                    }
+                    onChange={(event) =>
+                        change(
+                            key,
+                            isCnicField(key)
+                                ? typeCnic(event.target)
+                                : event.target.value,
+                        )
+                    }
                 />
             );
         },
@@ -545,7 +557,7 @@ function OwnerIdentity({ person, field }: { person: number; field: string }) {
                 ? "Loading…"
                 : query.error
                   ? "Person unavailable"
-                  : String(query.data?.data[field] ?? "—")}
+                  : displayField(field, query.data?.data[field])}
         </span>
     );
 }

@@ -1,4 +1,6 @@
 import { titleCaseLabel } from "../lib/labels";
+import { displayField } from "../lib/cnic";
+import { nextFieldOnEnter } from "../lib/enter-key";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -452,10 +454,10 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
             (el) => el.offsetParent !== null && !el.hasAttribute("disabled"),
         );
 
-        const currentIndex = fields.indexOf(target);
-        if (currentIndex !== -1 && currentIndex + 1 < fields.length) {
+        const next = nextFieldOnEnter(fields, target);
+        if (next) {
             e.preventDefault();
-            fields[currentIndex + 1].focus();
+            next.focus();
         }
     };
 
@@ -785,7 +787,10 @@ function MasterDetailLayout<T extends RecordData = RecordData>({
                                                             )}
                                                         </button>
                                                     ) : (
-                                                        display(item[col.key])
+                                                        displayField(
+                                                            col.key,
+                                                            item[col.key],
+                                                        )
                                                     )}
                                                 </td>
                                             ))}

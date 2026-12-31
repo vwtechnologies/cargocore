@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { displayField } from "../lib/cnic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
 import {
@@ -50,12 +51,12 @@ type RecordFilter = { entity: string; id: number; label: string };
 const formLabel = (entity: unknown) =>
     titleCaseLabel(String(entity ?? "").replaceAll("-", " "));
 
-function AuditValue({ value }: { value: unknown }) {
+function AuditValue({ field, value }: { field: string; value: unknown }) {
     return (
         <pre>
             {value !== null && typeof value === "object"
                 ? JSON.stringify(value, null, 2)
-                : display(value)}
+                : displayField(field, value)}
         </pre>
     );
 }
@@ -449,6 +450,7 @@ function AuditDetailModal({
                                                     </td>
                                                     <td>
                                                         <AuditValue
+                                                            field={key}
                                                             value={
                                                                 change.before
                                                             }
@@ -456,6 +458,7 @@ function AuditDetailModal({
                                                     </td>
                                                     <td>
                                                         <AuditValue
+                                                            field={key}
                                                             value={change.after}
                                                         />
                                                     </td>

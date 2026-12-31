@@ -1,4 +1,5 @@
 import { FieldGate } from "./FieldGate";
+import { skipOnEnter } from "../lib/enter-key";
 import type { DetailColumn } from "./EditableDetailTable";
 import type { RecordData } from "../lib/types";
 
@@ -59,6 +60,7 @@ export function DisplaySequenceField({
             <div className={className}>
                 <label htmlFor={id}>Display Sequence</label>
                 <input
+                    {...skipOnEnter}
                     id={id}
                     type="number"
                     min={1}

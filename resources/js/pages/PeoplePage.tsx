@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from "react";
+import { formatCnic } from "../lib/cnic";
 import {
     useMutation,
     useQuery,
@@ -327,7 +328,7 @@ export function PeoplePage() {
                                         <BankOfficerTag />
                                     ) : null}
                                     {item.cnic ? (
-                                        <small>{String(item.cnic)}</small>
+                                        <small>{formatCnic(item.cnic)}</small>
                                     ) : null}
                                 </span>
                             </button>

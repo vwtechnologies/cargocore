@@ -1,4 +1,5 @@
 import { titleCaseLabel } from "../lib/labels";
+import { displayField } from "../lib/cnic";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -808,7 +809,10 @@ export function RecordDetails({
                                                           </span>
                                                       ))
                                                     : "—"
-                                                : display(record[key])}
+                                                : displayField(
+                                                      key,
+                                                      record[key],
+                                                  )}
                                     </dd>
                                 </div>
                             ))}

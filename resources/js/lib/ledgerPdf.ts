@@ -1,4 +1,5 @@
 import { dateTime } from "./api";
+import { formatCnic } from "./cnic";
 import {
     loadPdfMake,
     pdfAmount,
@@ -384,7 +385,7 @@ export function ledgerDocument(
                         [
                             details([
                                 ["Person", person.name],
-                                ["CNIC", person.cnic ?? ""],
+                                ["CNIC", formatCnic(person.cnic)],
                                 [
                                     "Employee Types",
                                     person.employeeTypes.join(", "),

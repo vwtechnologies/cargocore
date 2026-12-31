@@ -1,4 +1,5 @@
 import { FieldGate } from "../components/FieldGate";
+import { skipOnEnter } from "../lib/enter-key";
 import {
     sequenceDetailColumn,
     sequenceOf,
@@ -651,6 +652,7 @@ export function CountriesPage() {
                                     Display Order
                                 </label>
                                 <select
+                                    {...skipOnEnter}
                                     id="country-display-order"
                                     aria-label="Display Order"
                                     disabled={!isEditing && !isCreating}

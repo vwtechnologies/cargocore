@@ -4,6 +4,7 @@ namespace App\Modules\Cheques;
 
 use App\Models\Cheque;
 use App\Models\Person;
+use App\Models\PersonBankAccount;
 use App\Models\PersonClassification;
 use App\Models\User;
 use App\Modules\Access\Access;
@@ -162,14 +163,13 @@ class ChequeAlerts
     public static function describe(Cheque $cheque): array
     {
         $cheque->loadMissing('country', 'bank', 'branch', 'chequeAccount.branch.bank', 'depositAccount.branch.bank', 'party', 'khata.businessType', 'khata.association.company');
-        $account = fn ($bankAccount): ?string => $bankAccount === null ? null : trim($bankAccount->account_title.' · '.($bankAccount->account_number ?? '').' · '.($bankAccount->branch?->bank?->name ?? ''), ' ·');
 
         return [
             'country_name' => $cheque->country?->name,
             'bank_name' => $cheque->bank?->name,
             'branch_name' => $cheque->branch?->name,
-            'cheque_account_label' => $account($cheque->chequeAccount),
-            'deposit_account_label' => $account($cheque->depositAccount),
+            'cheque_account_label' => self::accountLabel($cheque->chequeAccount),
+            'deposit_account_label' => self::accountLabel($cheque->depositAccount),
             'party_name' => $cheque->party?->displayName(),
             'khata_name' => $cheque->khata === null ? null : trim(($cheque->khata->businessType?->name ?? '').' · '.($cheque->khata->association?->company?->name ?? ''), ' ·'),
             'company_id' => $cheque->khata?->association?->company_id,
@@ -179,7 +179,34 @@ class ChequeAlerts
             'alerts' => self::groupsOf($cheque),
             'actions' => ChequeActions::available($cheque),
             ...self::describeSplit($cheque),
+            ...self::describePresentations($cheque),
         ];
+    }
+
+    /**
+     * Each time a received cheque was taken to the bank, oldest first, how many times that was, and the bank's reason
+     * while the cheque is still with us after being refused.
+     *
+     * @return array{presentation_lines: list<array<string, mixed>>, presentation_count: int, last_refusal: string|null}
+     */
+    private static function describePresentations(Cheque $cheque): array
+    {
+        $presentations = array_values($cheque->presentations ?? []);
+        $accounts = $presentations === [] ? collect() : PersonBankAccount::withTrashed()->with('branch.bank')->whereKey(array_column($presentations, 'deposit_account_id'))->get()->keyBy('id');
+
+        return [
+            'presentation_lines' => array_map(fn (array $presentation): array => [
+                ...$presentation,
+                'account_label' => self::accountLabel($accounts->get($presentation['deposit_account_id'])),
+            ], $presentations),
+            'presentation_count' => count($presentations),
+            'last_refusal' => $cheque->wasRefused() ? $cheque->lastPresentation()['reason'] : null,
+        ];
+    }
+
+    private static function accountLabel(?PersonBankAccount $account): ?string
+    {
+        return $account === null ? null : trim($account->account_title.' · '.($account->account_number ?? '').' · '.($account->branch?->bank?->name ?? ''), ' ·');
     }
 
     /**

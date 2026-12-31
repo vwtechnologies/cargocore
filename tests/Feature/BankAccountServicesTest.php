@@ -164,7 +164,7 @@ class BankAccountServicesTest extends ErpTestCase
 
         $event = AuditEvent::where(['entity' => 'bank-accounts', 'action' => 'create', 'record_id' => $account['id']])->latest('id')->firstOrFail();
         $export = $this->get('/api/v1/exports/bank-accounts')->assertOk()->streamedContent();
-        $this->assertStringContainsString('3520212345673', $export);
+        $this->assertStringContainsString('35202-1234567-3', $export);
         $this->actingAs($this->operator(['audit.view']))->getJson("/api/v1/audit/{$event->id}")->assertOk()->assertJsonPath('data.changes.third_signatory_cnic.after', '[hidden]');
     }
 

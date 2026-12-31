@@ -1,4 +1,5 @@
 import { FieldGate } from "../components/FieldGate";
+import { formatCnic } from "../lib/cnic";
 import {
     DisplaySequenceField,
     sequenceOf,
@@ -909,7 +910,7 @@ function CompanyCard({
                                             "—"}
                                     </td>
                                     <td className="code-value">
-                                        {display(owner.cnic) || "—"}
+                                        {display(formatCnic(owner.cnic))}
                                     </td>
                                     <td className="code-value">
                                         {display(owner.passport_number) || "—"}

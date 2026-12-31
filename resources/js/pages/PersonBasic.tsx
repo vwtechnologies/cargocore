@@ -1,4 +1,5 @@
 import { FieldGate } from "../components/FieldGate";
+import { formatCnic, typeCnic } from "../lib/cnic";
 import { FormSection } from "../components/FormSection";
 import {
     DisplaySequenceField,
@@ -61,18 +62,20 @@ function fields(person?: RecordData) {
     return Object.fromEntries(
         Object.entries(empty).map(([key, fallback]) => [
             key,
-            key === "gender"
-                ? canonicalGender(String(person?.[key] ?? ""))
-                : key === "date_of_birth"
-                  ? String(person?.[key] ?? "").slice(0, 10)
-                  : key === "linked_person_ids"
-                    ? (
-                          (person?.linked_person_ids as number[] | undefined) ??
-                          []
-                      )
-                          .map(Number)
-                          .sort((a, b) => a - b)
-                    : (person?.[key] ?? fallback),
+            key === "cnic"
+                ? formatCnic(person?.[key])
+                : key === "gender"
+                  ? canonicalGender(String(person?.[key] ?? ""))
+                  : key === "date_of_birth"
+                    ? String(person?.[key] ?? "").slice(0, 10)
+                    : key === "linked_person_ids"
+                      ? (
+                            (person?.linked_person_ids as
+                                number[] | undefined) ?? []
+                        )
+                            .map(Number)
+                            .sort((a, b) => a - b)
+                      : (person?.[key] ?? fallback),
         ]),
     );
 }
@@ -358,7 +361,14 @@ export function PersonBasic({
                         aria-describedby={
                             errors[key] ? `person-error-${key}` : undefined
                         }
-                        onChange={(event) => update(key, event.target.value)}
+                        onChange={(event) =>
+                            update(
+                                key,
+                                key === "cnic"
+                                    ? typeCnic(event.target)
+                                    : event.target.value,
+                            )
+                        }
                     />
                 )}
                 {errors[key] && (

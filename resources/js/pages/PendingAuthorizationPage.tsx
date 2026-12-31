@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { displayField } from "../lib/cnic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, dateTime, display } from "../lib/api";
 import { formTitles } from "../lib/forms";
@@ -46,14 +47,14 @@ export const formName = (module: string) =>
 const actionName = (action: string) =>
     actionLabels[action] ?? titleCaseLabel(action.replaceAll("_", " "));
 
-function ChangeValue({ value }: { value: unknown }) {
+function ChangeValue({ field, value }: { field: string; value: unknown }) {
     if (value === null || value === undefined || value === "")
         return <span className="muted">—</span>;
     return (
         <pre>
             {typeof value === "object"
                 ? JSON.stringify(value, null, 2)
-                : display(value)}
+                : displayField(field, value)}
         </pre>
     );
 }
@@ -388,11 +389,13 @@ export function PendingChangeModal({
                                                 </td>
                                                 <td>
                                                     <ChangeValue
+                                                        field={field.key}
                                                         value={field.before}
                                                     />
                                                 </td>
                                                 <td>
                                                     <ChangeValue
+                                                        field={field.key}
                                                         value={field.after}
                                                     />
                                                 </td>

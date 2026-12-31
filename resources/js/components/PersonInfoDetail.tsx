@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { formatCnic } from "../lib/cnic";
 import { api, display, params } from "../lib/api";
 import type { PageResult, RecordData } from "../lib/types";
 
@@ -133,7 +134,7 @@ export function PersonInfoRows({
                 `person-${id}`,
                 [
                     ["Name", person ? person.name : knownNames[id]],
-                    ["CNIC / NIC", person?.cnic],
+                    ["CNIC / NIC", formatCnic(person?.cnic)],
                     ...(firmId
                         ? [["NTN", person?.ntn] as [string, unknown]]
                         : []),

@@ -6,6 +6,7 @@ import {
     type KeyboardEvent,
     type ReactNode,
 } from "react";
+import { formatCnic } from "../lib/cnic";
 import {
     Link,
     useNavigate,
@@ -522,7 +523,8 @@ function LedgerPeople() {
                                 key: "cnic",
                                 label: "CNIC",
                                 className: "record-nowrap-cell",
-                                render: (person) => display(person.cnic),
+                                render: (person) =>
+                                    display(formatCnic(person.cnic)),
                             },
                             {
                                 key: "companies",
@@ -675,7 +677,7 @@ function PersonFacts({ person }: { person: LedgerPerson }) {
         <dl className="ledger-facts">
             <div>
                 <dt>CNIC</dt>
-                <dd>{display(person.cnic)}</dd>
+                <dd>{display(formatCnic(person.cnic))}</dd>
             </div>
             <div>
                 <dt>Employee Types</dt>

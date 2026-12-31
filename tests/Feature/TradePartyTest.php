@@ -53,7 +53,7 @@ class TradePartyTest extends ErpTestCase
 
         $csv = $this->get('/api/v1/exports/trade-parties')->assertOk()->streamedContent();
         $this->assertStringContainsString('"Party Code","Company Name","Party Type",Address,Country,City,"Postal Code",Telephone,Fax,Email,NTN,STRN,Owner,"Owner CNIC","Owner Passport",Status', $csv);
-        $this->assertStringContainsString('"Silk Road Traders",Client,"Market Road",China,Urumqi,830000,0991-555,0991-558,trade@silkroad.test,1234567-8,17-00-1234,"Li Wei",3520212345671,EH1234567,Active', $csv);
+        $this->assertStringContainsString('"Silk Road Traders",Client,"Market Road",China,Urumqi,830000,0991-555,0991-558,trade@silkroad.test,1234567-8,17-00-1234,"Li Wei",35202-1234567-1,EH1234567,Active', $csv);
     }
 
     public function test_a_trade_party_needs_an_active_company_not_already_a_party_and_a_known_type(): void

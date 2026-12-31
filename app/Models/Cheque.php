@@ -13,7 +13,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * per party when the cheque is split (`split`) between several parties' khatas.
  *
  * - A received cheque is In Hand, then Deposited into one of our accounts (`deposit_account_id`), then Cleared. It
- *   can bounce (and be deposited again), be returned to the party, or be cancelled.
+ *   can bounce (and be deposited again), be returned to the party, or be cancelled. Each time it is taken to the bank
+ *   is kept in `presentations`; when the bank refuses it, the cheque stays where it was and can be presented again.
  * - An issued cheque is drawn on one of our accounts (`person_bank_account_id`). It is Issued, then Presented by the
  *   payee, then Cleared. It can bounce, be stopped or be cancelled.
  * - The clearing type says whether the money goes through inter-bank clearing (about a working day) or moves Online
@@ -40,6 +41,12 @@ class Cheque extends Record
     /** Stages a cheque can no longer move on from, except by undoing the last step. */
     public const CLOSED_STAGES = ['cleared', 'returned', 'stopped', 'cancelled'];
 
+    /** What the bank did with a received cheque that was taken to it. */
+    public const PRESENTATION_RESULTS = ['Deposited', 'Refused'];
+
+    /** Why the bank refused a cheque. */
+    public const REFUSAL_REASONS = ['No Funds', 'Signature Doesn\'t Match', 'Other'];
+
     /** How long a cheque stays valid after its date, in months. */
     public const VALID_MONTHS = 6;
 
@@ -53,6 +60,7 @@ class Cheque extends Record
             'deposited_on' => 'date:Y-m-d',
             'cleared_on' => 'date:Y-m-d',
             'split' => 'array',
+            'presentations' => 'array',
         ];
     }
 
@@ -118,6 +126,24 @@ class Cheque extends Record
             ->whereColumn('bank_branches.bank_id', 'cheques.bank_id')->whereNull('bank_branches.deleted_at')
             ->where('person_bank_accounts.is_our_account', true)->where('person_bank_accounts.status', true)
             ->whereNull('person_bank_accounts.deleted_at'));
+    }
+
+    /**
+     * The last time the cheque was taken to the bank, or null when it hasn't been.
+     *
+     * @return array{date: string, deposit_account_id: int, result: string, reason: string|null, note: string|null}|null
+     */
+    public function lastPresentation(): ?array
+    {
+        $presentations = $this->presentations ?? [];
+
+        return $presentations === [] ? null : $presentations[array_key_last($presentations)];
+    }
+
+    /** Whether the cheque is still with us because the bank refused it the last time it was presented. */
+    public function wasRefused(): bool
+    {
+        return $this->followsOurAccounts() && ($this->lastPresentation()['result'] ?? null) === 'Refused';
     }
 
     /** Whether the cheque is shared between several party lines. */

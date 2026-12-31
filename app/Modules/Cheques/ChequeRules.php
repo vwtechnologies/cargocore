@@ -107,6 +107,9 @@ class ChequeRules
                 DomainRules::fail($key, 'This cheque is '.mb_strtolower(Cheque::STAGES[$cheque->stage]).", so {$label} can't be changed. Undo the last step on the cheque first.");
             }
         }
+        if ($data['direction'] !== $cheque->direction && $cheque->lastPresentation() !== null) {
+            DomainRules::fail('direction', 'This cheque was already presented at the bank, so this can\'t be changed. Undo the last step on the cheque first.');
+        }
         if ($data['direction'] !== $cheque->direction && $cheque->stage === Cheque::firstStage($cheque->direction)) {
             $data['stage'] = Cheque::firstStage($data['direction']);
         }

@@ -21,10 +21,12 @@ use Illuminate\Validation\ValidationException;
  * The steps a cheque goes through after it is entered.
  *
  * - Received: In Hand → Deposited → Cleared. It may bounce (and be deposited again), go back to the party or be cancelled.
+ *   Present records a visit to the bank: accepted, it is deposited; refused, it stays where it was with the reason.
  * - Issued: Issued → Presented → Cleared. It may bounce, be stopped or be cancelled.
  *
  * Clearing posts the cheque through the payment entry, so every ledger rule still applies: one line to the party's
- * khata, or one line per party when the cheque is split. Undo steps back once; undoing a clearing deletes its entry.
+ * khata, or one line per party when the cheque is split. Undo steps back once; undoing a clearing deletes its entry,
+ * and undoing on a refused cheque removes that visit to the bank.
  * Each step, and each change to the split, is a cheque edit in the history, so maker-checker holds it like any other
  * save.
  */
@@ -45,7 +47,7 @@ class ChequeActions
         $issued = $cheque->isIssued();
 
         return match ($cheque->stage) {
-            'in_hand', 'issued', 'bounced' => $issued ? ['present', 'stop', 'cancel'] : ['deposit', 'return', 'cancel'],
+            'in_hand', 'issued', 'bounced' => $issued ? ['present', 'stop', 'cancel'] : ['present', 'deposit', 'return', 'cancel', ...($cheque->wasRefused() ? ['undo'] : [])],
             'deposited', 'presented' => ['clear', 'bounce', 'undo'],
             'cleared', 'returned', 'stopped', 'cancelled' => ['undo'],
             default => [],
@@ -63,6 +65,8 @@ class ChequeActions
             'note' => ['nullable', 'string', 'max:1000'],
             'deposit_account_id' => [Rule::requiredIf($action === 'deposit'), 'nullable', 'integer', 'min:1'],
             'bank_statement_line_id' => ['nullable', 'integer', 'min:1'],
+            'result' => ['nullable', Rule::in(Cheque::PRESENTATION_RESULTS)],
+            'reason' => ['nullable', Rule::in(Cheque::REFUSAL_REASONS)],
         ], [
             'date.required' => 'Enter the date.',
             'deposit_account_id.required' => 'Select the account the cheque is deposited into.',
@@ -82,9 +86,11 @@ class ChequeActions
 
             if ($action === 'undo') {
                 self::undo($request, $cheque);
+            } elseif ($action === 'present' && ! $cheque->isIssued()) {
+                self::presentAtBank($cheque, $data, $date);
             } else {
                 match ($action) {
-                    'deposit' => self::deposit($cheque, (int) $data['deposit_account_id'], $date),
+                    'deposit' => self::deposit($cheque, (int) $data['deposit_account_id'], $date, $data['note'] ?? null),
                     'present' => self::present($cheque, $date),
                     'clear' => self::clear($request, $cheque, $date, $data['bank_statement_line_id'] ?? null),
                     default => null,
@@ -102,10 +108,47 @@ class ChequeActions
         });
     }
 
-    private static function deposit(Cheque $cheque, int $accountId, string $date): void
+    /**
+     * Records a received cheque being taken to the bank. When the bank takes it, it is deposited in the same step.
+     * When the bank refuses it, only the visit and its reason are kept, so the cheque can be presented again.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function presentAtBank(Cheque $cheque, array $data, string $date): void
     {
-        $account = PersonBankAccount::with('branch')->where('status', true)->where('is_our_account', true)->find($accountId)
+        $result = $data['result'] ?? DomainRules::fail('result', 'Select whether the bank took the cheque.');
+        $accountId = (int) ($data['deposit_account_id'] ?? DomainRules::fail('deposit_account_id', 'Select the account the cheque was presented for.'));
+        $note = trim((string) ($data['note'] ?? '')) ?: null;
+        if ($result === 'Deposited') {
+            self::deposit($cheque, $accountId, $date, $note);
+            $cheque->stage = 'deposited';
+            $cheque->stage_date = $date;
+            $cheque->stage_note = $note;
+
+            return;
+        }
+        $reason = $data['reason'] ?? DomainRules::fail('reason', 'Select why the bank refused the cheque.');
+        if ($reason === 'Other' && $note === null) {
+            DomainRules::fail('note', 'Write what the bank said.');
+        }
+        self::addPresentation($cheque, self::ourAccount($accountId), $date, 'Refused', $reason, $note);
+    }
+
+    private static function addPresentation(Cheque $cheque, PersonBankAccount $account, string $date, string $result, ?string $reason, ?string $note): void
+    {
+        $cheque->presentations = [...($cheque->presentations ?? []), ['date' => $date, 'deposit_account_id' => $account->id, 'result' => $result, 'reason' => $reason, 'note' => $note]];
+    }
+
+    private static function ourAccount(int $accountId): PersonBankAccount
+    {
+        return PersonBankAccount::with('branch')->where('status', true)->where('is_our_account', true)->find($accountId)
             ?? DomainRules::fail('deposit_account_id', 'Select one of our active accounts.');
+    }
+
+    private static function deposit(Cheque $cheque, int $accountId, string $date, ?string $note): void
+    {
+        $account = self::ourAccount($accountId);
+        self::addPresentation($cheque, $account, $date, 'Deposited', null, $note);
         $cheque->deposit_account_id = $account->id;
         $cheque->clearing_type = Cheque::clearingTypeFor($cheque->bank_id, $account) ?? $cheque->clearing_type;
         $cheque->deposited_on = $date;
@@ -244,6 +287,14 @@ class ChequeActions
     /** Steps back once. Undoing a clearing deletes its payment entry. */
     private static function undo(Request $request, Cheque $cheque): void
     {
+        if ($cheque->wasRefused()) {
+            self::removeLastPresentation($cheque);
+
+            return;
+        }
+        if ($cheque->stage === 'deposited' && ($cheque->lastPresentation()['result'] ?? null) === 'Deposited') {
+            self::removeLastPresentation($cheque);
+        }
         $sentStage = $cheque->isIssued() ? 'presented' : 'deposited';
         $previous = match ($cheque->stage) {
             'cleared', 'bounced' => $sentStage,
@@ -268,6 +319,12 @@ class ChequeActions
             default => $cheque->received_on,
         };
         $cheque->stage_note = null;
+    }
+
+    private static function removeLastPresentation(Cheque $cheque): void
+    {
+        $presentations = array_slice($cheque->presentations ?? [], 0, -1);
+        $cheque->presentations = $presentations === [] ? null : $presentations;
     }
 
     /** How the cheque reads in the ledger, e.g. "Cheque #123456 · HBL". */

@@ -8,6 +8,7 @@ use App\Models\BankBranch;
 use App\Models\City;
 use App\Models\Country;
 use App\Models\EmployeeType;
+use App\Models\Person;
 use App\Models\PersonBankAccount;
 use App\Modules\Shared\RecordExport;
 use Tests\ErpTestCase;
@@ -64,6 +65,18 @@ class RecordExportTest extends ErpTestCase
         $this->assertSame('\'=HYPERLINK("x")', $account['Account Title']);
         $this->assertSame('Our Account, Cheque', $account['Categories']);
         $this->assertSame('Main Branch', $account['Branch']);
+    }
+
+    public function test_a_cnic_is_exported_with_dashes_and_found_with_or_without_them(): void
+    {
+        $this->administrator();
+        $person = Person::factory()->create(['name' => 'Asif Khan', 'cnic' => '4210112345671']);
+        Person::factory()->create(['name' => 'Bilal', 'cnic' => null]);
+        $this->assertStringContainsString('42101-1234567-1', json_encode($this->export('people'), JSON_THROW_ON_ERROR));
+
+        foreach (['42101-1234567-1', '4210112345671', '42101-12'] as $search) {
+            $this->getJson('/api/v1/people?search='.$search)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $person->id);
+        }
     }
 
     public function test_every_list_exports_and_named_lists_include_inactive_records(): void

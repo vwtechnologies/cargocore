@@ -1,5 +1,7 @@
 import { titleCaseLabel } from "../lib/labels";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { formatCnic, isCnicField, typeCnic } from "../lib/cnic";
+import { nextFieldOnEnter, skipOnEnter } from "../lib/enter-key";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { formSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -142,7 +144,10 @@ export function RecordForm({
             Object.fromEntries(
                 Object.entries(definition.fields).map(([k, f]) => [
                     k,
-                    record?.[k] ??
+                    (isCnicField(k)
+                        ? formatCnic(record?.[k] ?? defaults[k]) || null
+                        : null) ??
+                        record?.[k] ??
                         defaults[k] ??
                         f.default ??
                         (f.type === "boolean"
@@ -258,11 +263,29 @@ export function RecordForm({
         for (const [key, personKey] of Object.entries(COPIED_FROM_PERSON)) {
             const field = definition.fields[key];
             if (field && !field.readonly && mainPerson?.[personKey])
-                setValue(key, mainPerson[personKey], {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                });
+                setValue(
+                    key,
+                    isCnicField(key)
+                        ? formatCnic(mainPerson[personKey])
+                        : mainPerson[personKey],
+                    {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                    },
+                );
         }
+    }
+    /** Registers a text input. A CNIC gets its dashes as it is typed. */
+    function inputProps(key: string) {
+        const registered = register(key);
+        if (!isCnicField(key)) return registered;
+        return {
+            ...registered,
+            onChange: (event: ChangeEvent<HTMLInputElement>) => {
+                typeCnic(event.target);
+                return registered.onChange(event);
+            },
+        };
     }
     /** An account typed in before its person exists can create that person from its own holder details. */
     const canAddToPersonInfo =
@@ -592,10 +615,10 @@ export function RecordForm({
             (el) => el.offsetParent !== null && !el.hasAttribute("disabled"),
         );
 
-        const currentIndex = fields.indexOf(target);
-        if (currentIndex !== -1 && currentIndex + 1 < fields.length) {
+        const next = nextFieldOnEnter(fields, target);
+        if (next) {
             e.preventDefault();
-            fields[currentIndex + 1].focus();
+            next.focus();
         }
     };
     /** Keeps the linked people without gaps, so removing one moves the next up. */
@@ -1324,13 +1347,17 @@ export function RecordForm({
                                                     }
                                                     min={field.min}
                                                     maxLength={
-                                                        key.endsWith("cnic")
+                                                        isCnicField(key)
                                                             ? 15
                                                             : field.max
                                                     }
                                                     disabled={disabled}
                                                     required={field.required}
-                                                    {...register(key)}
+                                                    {...(key ===
+                                                    "display_sequence"
+                                                        ? skipOnEnter
+                                                        : {})}
+                                                    {...inputProps(key)}
                                                 />
                                             )}{" "}
                                             {errors[key] && (
